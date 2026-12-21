@@ -1505,14 +1505,48 @@ const SFX = {
 
 // ===== [HẾT PHẦN 1/3 — DÁN PHẦN 2/3 NGAY DƯỚI DÒNG NÀY] =====
     /* =====================================================================
-   PHẦN 2/3: KHO SÚNG 3D (PROCEDURAL PBR), KHUNG XƯƠNG CẦU KHỚP KÍN
-             (2-BONE IK + TÁCH KHỚP 3D) & PHÒNG SẢNH / TỦ ĐỒ 3D
+   PHẦN 2/3 (V2 — ARTICULATED IK RIG & FULL PROCEDURAL GESTURE ENGINE):
+   - Súng 3D chi tiết + băng đạn trượt thật khi nạp + chốt khóa nòng
+   - Khung xương 22 khớp: Pelvis -> Legs (2-Bone IK + Mũi giày gập)
+     & Waist -> Chest -> Clavicles -> Arms (2-Bone IK không trễ 1 frame)
+   - X-Ray Skeleton & Slow-Mo 0.25x & Bảng thử 13 cử chỉ trực tiếp
    ===================================================================== */
 
-/* ===== HÀM PHỤ DỰNG HÌNH HỌC CHUẨN ===== */
 const _V3_DOWN = new THREE.Vector3(0, -1, 0);
-const _V3_FWD  = new THREE.Vector3(0, 0, 1);
+const _V3_ZERO = new THREE.Vector3(0, 0, 0);
 
+/* Thông số giải phẫu mở rộng tương thích trực tiếp với RIG_SPEC Phần 1 */
+const RIG_EX = {
+  ...RIG_SPEC,
+  footSoleH:     0.080,
+  footHeelZ:     0.075,
+  footBallZ:     0.095,
+  thighLen:      0.440,
+  shinLen:       0.420,
+  hipYStand:     0.916, // Mềm gối tự nhiên (< 0.940 max reach -> không khóa cứng gối)
+  hipX:          0.112,
+  spineFromHip:  0.075,
+  chestFromSpine:0.245,
+  neckFromChest: 0.255,
+  headFromNeck:  0.088,
+  clavX:         0.082,
+  clavY:         0.195,
+  clavToShX:     0.156, // Tổng vai = 0.238m mỗi bên
+  clavToShY:    -0.012,
+  upperArmLen:   0.290,
+  forearmLen:    0.265,
+  handLen:       0.095,
+  rHip:          0.096,
+  rKnee:         0.074,
+  rAnkle:        0.056,
+  rClav:         0.064,
+  rShoulder:     0.079,
+  rElbow:        0.061,
+  rWrist:        0.047,
+  rNeck:         0.066
+};
+
+/* Helper dựng Mesh AN TOÀN (không bao giờ trả nhầm Vector3 từ .scale.set) */
 function mkPart(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
@@ -1521,17 +1555,24 @@ function mkPart(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = tr
   m.receiveShadow = true;
   return m;
 }
+function mkScaled(geo, mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, cast = true) {
+  const m = mkPart(geo, mat, x, y, z, rx, ry, rz, cast);
+  m.scale.set(sx, sy, sz);
+  return m;
+}
+function clearGroup(grp) {
+  while (grp.children.length) grp.remove(grp.children[0]);
+}
 
 function mkJointPin(radius) {
   const grp = new THREE.Group();
-  const pinMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.45,
-    metalness: 0.8, roughness: 0.22
-  });
-  const core = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.42, 10, 8), pinMat);
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(radius * 0.44, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
   const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(radius * 0.72, radius * 0.09, 6, 16),
-    new THREE.MeshStandardMaterial({ color: 0xf5b942, metalness: 0.85, roughness: 0.25 })
+    new THREE.TorusGeometry(radius * 0.72, Math.max(0.004, radius * 0.09), 6, 16),
+    new THREE.MeshBasicMaterial({ color: 0xf5b942 })
   );
   ring.rotation.y = Math.PI * 0.5;
   grp.add(core, ring);
@@ -1539,7 +1580,56 @@ function mkJointPin(radius) {
   return grp;
 }
 
-/* ===== XÂY DỰNG VŨ KHÍ 3D CHI TIẾT (GỐC = VỊ TRÍ TAY PHẢI NẮM, NÒNG = +Z) ===== */
+/* ===== BỘ GIẢI ANALYTICAL 2-BONE IK (THUẦN QUATERNION, ZERO GIMBAL LOCK) ===== */
+const _ikU = new THREE.Vector3();
+const _ikN = new THREE.Vector3();
+const _ikE = new THREE.Vector3();
+const _ikD1 = new THREE.Vector3();
+const _ikD2 = new THREE.Vector3();
+const _ikQ1 = new THREE.Quaternion();
+const _ikQ2 = new THREE.Quaternion();
+const _ikInv = new THREE.Quaternion();
+const _ikFb = new THREE.Vector3();
+
+function solve2BoneIK(origin, target, L1, L2, poleDir, outQUpper, outQLower, outMid = null) {
+  _ikU.subVectors(target, origin);
+  const rawD = _ikU.length();
+  const minD = Math.abs(L1 - L2) + 0.018;
+  const maxD = L1 + L2 - 0.004;
+  const d = clamp(rawD, minD, maxD);
+  if (rawD > 1e-5) _ikU.multiplyScalar(1 / rawD);
+  else _ikU.set(0, -1, 0);
+
+  // Vuông góc hóa hướng gập gối/khuỷu (pole vector)
+  _ikN.copy(poleDir).addScaledVector(_ikU, -poleDir.dot(_ikU));
+  if (_ikN.lengthSq() < 1e-5) {
+    _ikFb.set(Math.abs(_ikU.x) < 0.8 ? 1 : 0, 0, Math.abs(_ikU.z) < 0.8 ? 1 : 0);
+    _ikN.copy(_ikFb).addScaledVector(_ikU, -_ikFb.dot(_ikU));
+  }
+  _ikN.normalize();
+
+  const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+  _ikE.copy(origin).addScaledVector(_ikU, L1 * cosA).addScaledVector(_ikN, L1 * sinA);
+  if (outMid) outMid.copy(_ikE);
+
+  _ikD1.subVectors(_ikE, origin).normalize();
+  _ikD2.subVectors(target, _ikE);
+  if (_ikD2.lengthSq() > 1e-6) _ikD2.normalize();
+  else _ikD2.copy(_ikD1);
+
+  _ikQ1.setFromUnitVectors(_V3_DOWN, _ikD1);
+  _ikInv.copy(_ikQ1).invert();
+  _ikD2.applyQuaternion(_ikInv).normalize();
+  _ikQ2.setFromUnitVectors(_V3_DOWN, _ikD2);
+
+  outQUpper.copy(_ikQ1);
+  outQLower.copy(_ikQ2);
+}
+
+/* =====================================================================
+   KHO VŨ KHÍ 3D (GỐC = TAY NẮM PHẢI, NÒNG = +Z, CÓ BĂNG ĐẠN TRƯỢT THẬT)
+   ===================================================================== */
 function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
   const scale = opts.scale || 1.0;
   const g = new THREE.Group();
@@ -1558,7 +1648,9 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
   let muzzlePos = new THREE.Vector3(0, 0.055, 0.58);
   let fgPos = new THREE.Vector3(0, 0.015, 0.29);
   let magPos = new THREE.Vector3(0, -0.09, 0.13);
+  let boltPos = new THREE.Vector3(0.032, 0.068, 0.08);
   let centerOffset = new THREE.Vector3(0, 0.03, 0.14);
+  let magMesh = null;
 
   const addRedDot = (y, z) => {
     body.add(mkPart(new THREE.BoxGeometry(0.034, 0.014, 0.075), darkMat, 0, y, z));
@@ -1568,37 +1660,31 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
   };
 
   const addScope8x = (y, z) => {
-    // 2 chân đế gắn ray
     body.add(mkPart(new THREE.BoxGeometry(0.024, 0.026, 0.02), darkMat, 0, y + 0.01, z - 0.05));
     body.add(mkPart(new THREE.BoxGeometry(0.024, 0.026, 0.02), darkMat, 0, y + 0.01, z + 0.05));
-    // Thân ống ngắm
     body.add(mkPart(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 12), darkMat, 0, y + 0.034, z, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.026, 0.019, 0.055, 12), darkMat, 0, y + 0.034, z + 0.115, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.023, 0.018, 0.045, 12), darkMat, 0, y + 0.034, z - 0.11, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.022, 0.022, 0.004, 12), lensMat, 0, y + 0.034, z + 0.143, Math.PI * 0.5, 0, 0, false));
-    // Núm chỉnh gió/tâm
     body.add(mkPart(new THREE.CylinderGeometry(0.009, 0.009, 0.024, 8), steelMat, 0, y + 0.056, z));
     body.add(mkPart(new THREE.CylinderGeometry(0.009, 0.009, 0.022, 8), steelMat, -0.024, y + 0.034, z, 0, 0, Math.PI * 0.5));
   };
 
   if (weaponId === 'm416') {
-    body.add(mkPart(new THREE.BoxGeometry(0.036, 0.088, 0.048), rubberMat, 0, -0.032, -0.01, -0.22)); // Tay nắm
-    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.068, 0.21), skinMat, 0, 0.044, 0.095));             // Receiver
-    body.add(mkPart(new THREE.BoxGeometry(0.042, 0.052, 0.22), skinMat, 0, 0.046, 0.305));             // Ốp tay rail
-    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.012, 0.38), darkMat, 0, 0.08, 0.21));               // Ray Picatinny
-    body.add(mkPart(new THREE.CylinderGeometry(0.013, 0.013, 0.19, 10), steelMat, 0, 0.048, 0.50, Math.PI * 0.5)); // Nòng
-    body.add(mkPart(new THREE.CylinderGeometry(0.017, 0.016, 0.048, 10), darkMat, 0, 0.048, 0.60, Math.PI * 0.5)); // Đầu giảm chớp
-    // Báng súng điều chỉnh
+    body.add(mkPart(new THREE.BoxGeometry(0.036, 0.088, 0.048), rubberMat, 0, -0.032, -0.01, -0.22));
+    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.068, 0.21), skinMat, 0, 0.044, 0.095));
+    body.add(mkPart(new THREE.BoxGeometry(0.042, 0.052, 0.22), skinMat, 0, 0.046, 0.305));
+    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.012, 0.38), darkMat, 0, 0.08, 0.21));
+    body.add(mkPart(new THREE.CylinderGeometry(0.013, 0.013, 0.19, 10), steelMat, 0, 0.048, 0.50, Math.PI * 0.5));
+    body.add(mkPart(new THREE.CylinderGeometry(0.017, 0.016, 0.048, 10), darkMat, 0, 0.048, 0.60, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.016, 0.016, 0.18, 10), darkMat, 0, 0.048, -0.09, Math.PI * 0.5));
     body.add(mkPart(new THREE.BoxGeometry(0.04, 0.098, 0.095), skinMat, 0, 0.025, -0.195));
     body.add(mkPart(new THREE.BoxGeometry(0.042, 0.105, 0.018), rubberMat, 0, 0.025, -0.245));
-    // Băng đạn cong nhẹ + tay cầm dọc
-    body.add(mkPart(new THREE.BoxGeometry(0.030, 0.145, 0.064), darkMat, 0, -0.042, 0.145, 0.18));
+    magMesh = mkPart(new THREE.BoxGeometry(0.030, 0.145, 0.064), darkMat, 0, -0.042, 0.145, 0.18);
+    body.add(magMesh);
     body.add(mkPart(new THREE.BoxGeometry(0.028, 0.075, 0.032), rubberMat, 0, -0.012, 0.305, 0.08));
     addRedDot(0.092, 0.09);
-    muzzlePos.set(0, 0.048, 0.635);
-    fgPos.set(0, -0.018, 0.305);
-    magPos.set(0, -0.085, 0.145);
+    muzzlePos.set(0, 0.048, 0.635); fgPos.set(0, -0.016, 0.305); magPos.set(0, -0.085, 0.145); boltPos.set(0.034, 0.068, 0.03);
     centerOffset.set(0, 0.025, 0.17);
 
   } else if (weaponId === 'akm' || weaponId === 'beryl') {
@@ -1607,56 +1693,50 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
     body.add(mkPart(new THREE.BoxGeometry(0.036, 0.09, 0.048), isBeryl ? rubberMat : woodMat, 0, -0.032, -0.01, -0.24));
     body.add(mkPart(new THREE.BoxGeometry(0.048, 0.068, 0.25), skinMat, 0, 0.044, 0.11));
     body.add(mkPart(new THREE.BoxGeometry(0.044, 0.048, 0.18), gripGuardMat, 0, 0.038, 0.315));
-    body.add(mkPart(new THREE.CylinderGeometry(0.012, 0.012, 0.17, 10), steelMat, 0, 0.072, 0.31, Math.PI * 0.5)); // Ống trích khí
-    body.add(mkPart(new THREE.CylinderGeometry(0.013, 0.014, 0.23, 10), steelMat, 0, 0.048, 0.49, Math.PI * 0.5)); // Nòng
-    body.add(mkPart(new THREE.CylinderGeometry(0.018, 0.016, 0.055, 10), darkMat, 0, 0.048, 0.61, Math.PI * 0.5)); // Đầu bù giật
-    body.add(mkPart(new THREE.BoxGeometry(0.012, 0.045, 0.014), darkMat, 0, 0.074, 0.56)); // Đầu ruồi
-    // Báng gỗ / tactical
+    body.add(mkPart(new THREE.CylinderGeometry(0.012, 0.012, 0.17, 10), steelMat, 0, 0.072, 0.31, Math.PI * 0.5));
+    body.add(mkPart(new THREE.CylinderGeometry(0.013, 0.014, 0.23, 10), steelMat, 0, 0.048, 0.49, Math.PI * 0.5));
+    body.add(mkPart(new THREE.CylinderGeometry(0.018, 0.016, 0.055, 10), darkMat, 0, 0.048, 0.61, Math.PI * 0.5));
+    body.add(mkPart(new THREE.BoxGeometry(0.012, 0.045, 0.014), darkMat, 0, 0.074, 0.56));
     body.add(mkPart(new THREE.BoxGeometry(0.038, 0.088, 0.23), isBeryl ? darkMat : gripGuardMat, 0, 0.022, -0.125, -0.09));
     body.add(mkPart(new THREE.BoxGeometry(0.040, 0.096, 0.022), rubberMat, 0, 0.014, -0.24));
-    // Băng đạn chuối 7.62 cong đặc trưng
-    body.add(mkPart(new THREE.BoxGeometry(0.032, 0.09, 0.064), skinMat, 0, -0.022, 0.165, 0.22));
-    body.add(mkPart(new THREE.BoxGeometry(0.031, 0.095, 0.062), darkMat, 0, -0.095, 0.205, 0.48));
+    magMesh = new THREE.Group();
+    magMesh.add(mkPart(new THREE.BoxGeometry(0.032, 0.09, 0.064), skinMat, 0, -0.022, 0.165, 0.22));
+    magMesh.add(mkPart(new THREE.BoxGeometry(0.031, 0.095, 0.062), darkMat, 0, -0.095, 0.205, 0.48));
+    body.add(magMesh);
     if (isBeryl) {
       body.add(mkPart(new THREE.BoxGeometry(0.03, 0.078, 0.032), rubberMat, 0, -0.018, 0.315, 0.06));
       addRedDot(0.086, 0.11);
     } else {
       body.add(mkPart(new THREE.BoxGeometry(0.03, 0.014, 0.06), darkMat, 0, 0.082, 0.22));
     }
-    muzzlePos.set(0, 0.048, 0.645);
-    fgPos.set(0, isBeryl ? -0.02 : 0.018, 0.315);
-    magPos.set(0, -0.095, 0.195);
+    muzzlePos.set(0, 0.048, 0.645); fgPos.set(0, isBeryl ? -0.018 : 0.016, 0.315); magPos.set(0, -0.095, 0.195); boltPos.set(0.038, 0.062, 0.11);
     centerOffset.set(0, 0.02, 0.18);
 
   } else if (weaponId === 'aug') {
-    // Bullpup — băng đạn sau tay nắm
     body.add(mkPart(new THREE.BoxGeometry(0.048, 0.095, 0.46), skinMat, 0, 0.036, 0.03));
     body.add(mkPart(new THREE.BoxGeometry(0.038, 0.09, 0.052), darkMat, 0, -0.03, 0.02, -0.18));
     body.add(mkPart(new THREE.BoxGeometry(0.042, 0.065, 0.06), darkMat, 0, -0.01, 0.09));
-    body.add(mkPart(new THREE.BoxGeometry(0.032, 0.135, 0.064), darkMat, 0, -0.045, -0.105, -0.06)); // Băng đạn sau
-    body.add(mkPart(new THREE.BoxGeometry(0.028, 0.082, 0.03), rubberMat, 0, -0.022, 0.255, 0.14)); // Tay trước
+    magMesh = mkPart(new THREE.BoxGeometry(0.032, 0.135, 0.064), darkMat, 0, -0.045, -0.105, -0.06);
+    body.add(magMesh);
+    body.add(mkPart(new THREE.BoxGeometry(0.028, 0.082, 0.03), rubberMat, 0, -0.022, 0.255, 0.14));
     body.add(mkPart(new THREE.CylinderGeometry(0.013, 0.013, 0.27, 10), steelMat, 0, 0.056, 0.39, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.018, 0.017, 0.055, 10), darkMat, 0, 0.056, 0.53, Math.PI * 0.5));
     addRedDot(0.092, 0.11);
-    muzzlePos.set(0, 0.056, 0.57);
-    fgPos.set(0, -0.025, 0.255);
-    magPos.set(0, -0.075, -0.105);
+    muzzlePos.set(0, 0.056, 0.57); fgPos.set(0, -0.025, 0.255); magPos.set(0, -0.075, -0.105); boltPos.set(0.034, 0.068, 0.22);
     centerOffset.set(0, 0.025, 0.14);
 
   } else if (weaponId === 'ump45') {
     body.add(mkPart(new THREE.BoxGeometry(0.034, 0.086, 0.044), rubberMat, 0, -0.03, -0.005, -0.2));
     body.add(mkPart(new THREE.BoxGeometry(0.046, 0.072, 0.28), skinMat, 0, 0.044, 0.125));
     body.add(mkPart(new THREE.CylinderGeometry(0.014, 0.014, 0.13, 10), darkMat, 0, 0.048, 0.32, Math.PI * 0.5));
-    body.add(mkPart(new THREE.BoxGeometry(0.030, 0.155, 0.044), darkMat, 0, -0.048, 0.145, 0.05)); // Băng thẳng .45
-    // Báng gập khung rỗng
+    magMesh = mkPart(new THREE.BoxGeometry(0.030, 0.155, 0.044), darkMat, 0, -0.048, 0.145, 0.05);
+    body.add(magMesh);
     body.add(mkPart(new THREE.BoxGeometry(0.022, 0.018, 0.20), darkMat, 0, 0.06, -0.11));
     body.add(mkPart(new THREE.BoxGeometry(0.022, 0.018, 0.20), darkMat, 0, 0.005, -0.11, 0.18));
     body.add(mkPart(new THREE.BoxGeometry(0.030, 0.092, 0.024), rubberMat, 0, 0.024, -0.215));
     body.add(mkPart(new THREE.BoxGeometry(0.026, 0.065, 0.030), rubberMat, 0, -0.012, 0.23));
     addRedDot(0.086, 0.09);
-    muzzlePos.set(0, 0.048, 0.40);
-    fgPos.set(0, -0.016, 0.23);
-    magPos.set(0, -0.095, 0.145);
+    muzzlePos.set(0, 0.048, 0.40); fgPos.set(0, -0.016, 0.23); magPos.set(0, -0.095, 0.145); boltPos.set(0.034, 0.066, 0.22);
     centerOffset.set(0, 0.015, 0.09);
 
   } else if (weaponId === 's12k') {
@@ -1666,10 +1746,9 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
     body.add(mkPart(new THREE.CylinderGeometry(0.020, 0.020, 0.27, 12), steelMat, 0, 0.052, 0.45, Math.PI * 0.5));
     body.add(mkPart(new THREE.BoxGeometry(0.042, 0.09, 0.22), skinMat, 0, 0.022, -0.125, -0.08));
     body.add(mkPart(new THREE.BoxGeometry(0.044, 0.098, 0.022), rubberMat, 0, 0.015, -0.238));
-    body.add(mkPart(new THREE.BoxGeometry(0.042, 0.14, 0.088), darkMat, 0, -0.044, 0.165, 0.08)); // Băng hộp 12G
-    muzzlePos.set(0, 0.052, 0.60);
-    fgPos.set(0, 0.012, 0.32);
-    magPos.set(0, -0.088, 0.165);
+    magMesh = mkPart(new THREE.BoxGeometry(0.042, 0.14, 0.088), darkMat, 0, -0.044, 0.165, 0.08);
+    body.add(magMesh);
+    muzzlePos.set(0, 0.052, 0.60); fgPos.set(0, 0.012, 0.32); magPos.set(0, -0.088, 0.165); boltPos.set(0.038, 0.06, 0.12);
     centerOffset.set(0, 0.02, 0.17);
 
   } else if (weaponId === 'kar98k') {
@@ -1679,67 +1758,51 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
     body.add(mkPart(new THREE.BoxGeometry(0.044, 0.095, 0.020), rubberMat, 0, -0.008, -0.28));
     body.add(mkPart(new THREE.CylinderGeometry(0.017, 0.017, 0.20, 12), steelMat, 0, 0.064, 0.12, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.012, 0.014, 0.52, 10), steelMat, 0, 0.062, 0.46, Math.PI * 0.5));
-    // Tay khóa nòng
     body.add(mkPart(new THREE.CylinderGeometry(0.006, 0.006, 0.048, 8), steelMat, -0.030, 0.056, 0.04, 0, 0, 1.1));
     body.add(mkPart(new THREE.SphereGeometry(0.012, 8, 8), steelMat, -0.052, 0.038, 0.04));
     addScope8x(0.072, 0.12);
-    muzzlePos.set(0, 0.062, 0.735);
-    fgPos.set(0, 0.005, 0.34);
-    magPos.set(0, 0.02, 0.13);
+    muzzlePos.set(0, 0.062, 0.735); fgPos.set(0, 0.005, 0.33); magPos.set(0, 0.02, 0.13); boltPos.set(-0.042, 0.06, 0.04);
     centerOffset.set(0, 0.03, 0.22);
 
   } else if (weaponId === 'awm') {
     body.add(mkPart(new THREE.BoxGeometry(0.046, 0.078, 0.54), skinMat, 0, 0.030, 0.19));
-    body.add(mkPart(new THREE.BoxGeometry(0.042, 0.092, 0.26), skinMat, 0, 0.018, -0.15)); // Báng thumbhole
-    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.022, 0.11), rubberMat, 0, 0.068, -0.16)); // Đệm má
+    body.add(mkPart(new THREE.BoxGeometry(0.042, 0.092, 0.26), skinMat, 0, 0.018, -0.15));
+    body.add(mkPart(new THREE.BoxGeometry(0.046, 0.022, 0.11), rubberMat, 0, 0.068, -0.16));
     body.add(mkPart(new THREE.BoxGeometry(0.046, 0.10, 0.022), rubberMat, 0, 0.016, -0.285));
     body.add(mkPart(new THREE.BoxGeometry(0.034, 0.088, 0.046), rubberMat, 0, -0.032, -0.015, -0.18));
     body.add(mkPart(new THREE.CylinderGeometry(0.016, 0.018, 0.56, 12), steelMat, 0, 0.064, 0.51, Math.PI * 0.5));
-    body.add(mkPart(new THREE.BoxGeometry(0.038, 0.032, 0.082), darkMat, 0, 0.064, 0.81)); // Đầu hãm lùi to
-    // Băng đạn .300 + chân chống gập
-    body.add(mkPart(new THREE.BoxGeometry(0.034, 0.095, 0.095), darkMat, 0, -0.032, 0.145));
+    body.add(mkPart(new THREE.BoxGeometry(0.038, 0.032, 0.082), darkMat, 0, 0.064, 0.81));
+    magMesh = mkPart(new THREE.BoxGeometry(0.034, 0.095, 0.095), darkMat, 0, -0.032, 0.145);
+    body.add(magMesh);
     body.add(mkPart(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), darkMat, -0.032, 0.002, 0.42, Math.PI * 0.5));
     body.add(mkPart(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 8), darkMat,  0.032, 0.002, 0.42, Math.PI * 0.5));
-    // Tay khóa nòng
     body.add(mkPart(new THREE.CylinderGeometry(0.007, 0.007, 0.052, 8), steelMat, -0.034, 0.06, 0.05, 0, 0, 1.05));
     body.add(mkPart(new THREE.SphereGeometry(0.014, 8, 8), darkMat, -0.058, 0.042, 0.05));
     addScope8x(0.078, 0.14);
-    muzzlePos.set(0, 0.064, 0.865);
-    fgPos.set(0, -0.008, 0.36);
-    magPos.set(0, -0.065, 0.145);
+    muzzlePos.set(0, 0.064, 0.865); fgPos.set(0, -0.006, 0.35); magPos.set(0, -0.065, 0.145); boltPos.set(-0.045, 0.06, 0.05);
     centerOffset.set(0, 0.03, 0.25);
 
   } else {
-    // Chảo Gang (pan)
     const panMat = skinId === 'default' ? darkMat : skinMat;
     body.add(mkPart(new THREE.BoxGeometry(0.032, 0.022, 0.16), darkMat, 0, 0.0, 0.04));
-    body.add(mkPart(new THREE.CylinderGeometry(0.145, 0.125, 0.042, 20), panMat, 0, 0.0, 0.23, 0, 0, 0));
+    body.add(mkPart(new THREE.CylinderGeometry(0.145, 0.125, 0.042, 20), panMat, 0, 0.0, 0.23));
     body.add(mkPart(new THREE.CylinderGeometry(0.126, 0.118, 0.032, 20), new THREE.MeshStandardMaterial({ color: 0x0f1215, roughness: 0.55, metalness: 0.7 }), 0, 0.012, 0.23));
-    muzzlePos.set(0, 0.01, 0.36);
-    fgPos.set(0, 0, 0.08);
+    muzzlePos.set(0, 0.01, 0.36); fgPos.set(0, 0, 0.08);
     centerOffset.set(0, 0, 0.17);
   }
 
-  // Điểm mốc nòng súng, ốp tay trước & băng đạn
-  const muzzle = new THREE.Object3D();
-  muzzle.position.copy(muzzlePos);
-  body.add(muzzle);
+  const magBasePos = magMesh ? magMesh.position.clone() : null;
 
-  const foregrip = new THREE.Object3D();
-  foregrip.position.copy(fgPos);
-  body.add(foregrip);
+  const muzzle = new THREE.Object3D(); muzzle.position.copy(muzzlePos); body.add(muzzle);
+  const foregrip = new THREE.Object3D(); foregrip.position.copy(fgPos); body.add(foregrip);
+  const magPoint = new THREE.Object3D(); magPoint.position.copy(magPos); body.add(magPoint);
+  const boltPoint = new THREE.Object3D(); boltPoint.position.copy(boltPos); body.add(boltPoint);
 
-  const magPoint = new THREE.Object3D();
-  magPoint.position.copy(magPos);
-  body.add(magPoint);
-
-  // Chớp lửa đầu nòng (chữ thập 3D rực sáng)
   const flash = new THREE.Group();
   flash.position.copy(muzzlePos);
-  const fMat = new THREE.MeshBasicMaterial({ color: 0xffd266, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
-  const fp1 = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.19, 6), fMat);
-  fp1.rotation.x = Math.PI * 0.5; fp1.position.z = 0.08;
-  const fp2 = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.19), new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  const fp1 = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.22, 6), new THREE.MeshBasicMaterial({ color: 0xffd266, transparent: true, opacity: 0.92, side: THREE.DoubleSide }));
+  fp1.rotation.x = Math.PI * 0.5; fp1.position.z = 0.09;
+  const fp2 = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.21), new THREE.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
   fp2.position.z = 0.02;
   const fp3 = fp2.clone(); fp3.rotation.z = Math.PI * 0.25;
   flash.add(fp1, fp2, fp3);
@@ -1749,19 +1812,33 @@ function createWeaponMesh(weaponId, skinId = 'default', opts = {}) {
   g.scale.setScalar(scale);
   g.userData = {
     weaponId, skinId,
-    muzzle, foregrip, magPoint, flash,
-    centerOffset,
-    setFlash(on) { flash.visible = !!on; if (on) flash.rotation.z = Math.random() * Math.PI * 2; }
+    muzzle, foregrip, magPoint, boltPoint, flash,
+    fgPos, magPos, boltPos, centerOffset,
+    setFlash(on) { flash.visible = !!on; if (on) flash.rotation.z = Math.random() * Math.PI * 2; },
+    setMagOffset(dx, dy, dz) {
+      if (magMesh && magBasePos) {
+        magMesh.position.set(magBasePos.x + dx, magBasePos.y + dy, magBasePos.z + dz);
+      }
+    }
   };
   return g;
 }
 
-/* ===== HỆ THỐNG KHUNG XƯƠNG NHÂN VẬT CHUẨN GIẢI PHẪU (KHÔNG HỞ KHỚP) ===== */
+/* =====================================================================
+   KHUNG XƯƠNG NHÂN VẬT 22 KHỚP CẦU KÍN + 2-BONE IK HAI TAY HAI CHÂN
+   + MŨI GIÀY GẬP + XƯƠNG ĐÒN + X-RAY SKELETON + 13 CỬ CHỈ TỰ NHIÊN
+   ===================================================================== */
 function createCharacterRig(initialOutfit = {}, opts = {}) {
-  const S = RIG_SPEC;
+  const S = RIG_EX;
   const root = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  root.add(bodyPivot);
+
+  // Trọng tâm chuyển động quanh XƯƠNG CHẬU (không bao giờ xoay cả thân quanh bàn chân!)
+  const hipMotion = new THREE.Group();
+  hipMotion.position.set(0, S.hipYStand, 0);
+  root.add(hipMotion);
+
+  const pelvisPivot = new THREE.Group();
+  hipMotion.add(pelvisPivot);
 
   const currentOutfit = {
     helmet: 'helm_lv2', mask: 'mask_none', jacket: 'jack_snow',
@@ -1769,11 +1846,13 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     ...initialOutfit
   };
 
-  // Danh sách vật thể lưu để đổi màu vật liệu, bật/tắt pin tách khớp & explode mượt
   const explodables = [];
   const jointPins = [];
+  const bodyMats = [];
+  const xRayBones = [];
+
   const registerExplode = (obj, key) => {
-    const off = S.explode[key] || [0, 0, 0];
+    const off = (RIG_SPEC.explode && RIG_SPEC.explode[key]) || [0, 0, 0];
     obj.userData.basePos = obj.position.clone();
     obj.userData.expOff = new THREE.Vector3(off[0], off[1], off[2]);
     explodables.push(obj);
@@ -1783,145 +1862,138 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     parent.add(pin);
     jointPins.push(pin);
   };
+  const addBoneRod = (parent, len, dir = 'down', radius = 0.015) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xfef08a, depthTest: false, transparent: true, opacity: 0.9 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius, len, 6), mat);
+    mesh.renderOrder = 999;
+    if (dir === 'down') mesh.position.set(0, -len * 0.5, 0);
+    else if (dir === 'up') mesh.position.set(0, len * 0.5, 0);
+    else if (dir === 'sideL') { mesh.rotation.z = Math.PI * 0.5; mesh.position.set(len * 0.5, 0, 0); }
+    else if (dir === 'sideR') { mesh.rotation.z = Math.PI * 0.5; mesh.position.set(-len * 0.5, 0, 0); }
+    mesh.visible = false;
+    parent.add(mesh);
+    xRayBones.push(mesh);
+  };
 
-  // Vật liệu khởi tạo (sẽ tự cập nhật qua applyOutfit)
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdcb394, roughness: 0.68, metalness: 0.04 });
-  const gearDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.65, metalness: 0.22 });
-  const gloveMat = new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.78, metalness: 0.1 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.92, metalness: 0.02 });
-  const jackMat = new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.05 });
-  const pantMat = new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.04 });
-  const bootMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.16 });
-  const soleMat = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 });
+  // Vật liệu nhân vật (hỗ trợ bật X-Ray trong suốt soi toàn bộ khung xương!)
+  const regMat = (m) => { bodyMats.push(m); return m; };
+  const skinMat = regMat(new THREE.MeshStandardMaterial({ color: 0xdcb394, roughness: 0.68, metalness: 0.04 }));
+  const gearDarkMat = regMat(new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.65, metalness: 0.22 }));
+  const gloveMat = regMat(new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.78, metalness: 0.12 }));
+  const hairMat = regMat(new THREE.MeshStandardMaterial({ color: 0x261d17, roughness: 0.92, metalness: 0.02 }));
+  const jackMat = regMat(new THREE.MeshStandardMaterial({ roughness: 0.84, metalness: 0.05 }));
+  const pantMat = regMat(new THREE.MeshStandardMaterial({ roughness: 0.88, metalness: 0.04 }));
+  const bootMat = regMat(new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.16 }));
+  const soleMat = regMat(new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.92, metalness: 0.05 }));
+  const buckleMat = regMat(new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.85, roughness: 0.3 }));
 
-  /* --- 1. XƯƠNG CHẬU (HIPS / PELVIS: Y = 0.94) --- */
-  const pelvisPivot = new THREE.Group();
-  pelvisPivot.position.set(0, S.hipY, 0);
-  bodyPivot.add(pelvisPivot);
+  /* --- 1. XƯƠNG CHẬU (PELVIS) --- */
+  pelvisPivot.add(mkScaled(new THREE.CylinderGeometry(0.156, 0.162, 0.165, 16), pantMat, 0, 0.015, 0, 1.06, 1.0, 0.78));
+  pelvisPivot.add(mkScaled(new THREE.SphereGeometry(0.148, 14, 10), pantMat, 0, -0.052, 0, 1.04, 0.62, 0.76)); // Đáy chậu tròn không hở khi bước dài
+  // Thắt lưng + khóa thép + bao súng đùi hông (đã sửa lỗi .scale.set!)
+  pelvisPivot.add(mkScaled(new THREE.CylinderGeometry(0.164, 0.166, 0.052, 16), gearDarkMat, 0, 0.070, 0, 1.07, 1.0, 0.82));
+  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.056, 0.046, 0.024), buckleMat, 0, 0.070, 0.135));
+  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.048, 0.074, 0.092), gearDarkMat, 0.175, 0.045, 0.02));
+  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.048, 0.088, 0.078), gearDarkMat, -0.175, 0.042, 0.015));
+  attachPin(pelvisPivot, 0.078);
+  addBoneRod(pelvisPivot, S.hipX, 'sideL', 0.014);
+  addBoneRod(pelvisPivot, S.hipX, 'sideR', 0.014);
+  addBoneRod(pelvisPivot, S.spineFromHip, 'up', 0.018);
 
-  const pelvisMesh = new THREE.Group();
-  pelvisMesh.add(mkPart(new THREE.CylinderGeometry(0.155, 0.162, S.pelvisH, 14), pantMat, 0, 0.015, 0, 0, 0, 0));
-  pelvisMesh.scale.set(1.06, 1.0, 0.78);
-  pelvisPivot.add(pelvisMesh);
-
-  // Thắt lưng chiến thuật + khóa kim loại + bao súng đùi hông
-  pelvisPivot.add(mkPart(new THREE.CylinderGeometry(0.162, 0.164, 0.052, 16), gearDarkMat, 0, 0.068, 0).scale.set(1.07, 1, 0.81));
-  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.055, 0.045, 0.022), new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.85, roughness: 0.3 }), 0, 0.068, 0.132));
-  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.05, 0.072, 0.09), gearDarkMat, 0.175, 0.045, 0.02));
-  pelvisPivot.add(mkPart(new THREE.BoxGeometry(0.048, 0.085, 0.075), gearDarkMat, -0.175, 0.042, 0.015));
-
-  /* --- 2. HAI CHÂN (RIGHT = -X, LEFT = +X) — CHẠM ĐẤT CHÍNH XÁC Y = 0.000 --- */
+  /* --- 2. HAI CHÂN (RIGHT = -X, LEFT = +X) CÓ KHỚP MŨI GIÀY GẬP --- */
   const buildLeg = (side) => {
     const tag = side < 0 ? 'R' : 'L';
     const hipPivot = new THREE.Group();
     hipPivot.position.set(side * S.hipX, 0, 0);
     pelvisPivot.add(hipPivot);
 
-    // Cầu khớp hông kín (đồng màu quần)
     hipPivot.add(mkPart(new THREE.SphereGeometry(S.rHip, 12, 10), pantMat, 0, 0, 0));
     attachPin(hipPivot, S.rHip);
+    addBoneRod(hipPivot, S.thighLen, 'down', 0.017);
 
-    // Đùi
     const thighGrp = new THREE.Group();
     hipPivot.add(thighGrp);
-    thighGrp.add(mkPart(new THREE.CylinderGeometry(0.092, 0.074, S.thighLen, 12), pantMat, 0, -S.thighLen * 0.5, 0));
-    // Túi hộp quần & đai đùi chiến thuật
+    thighGrp.add(mkPart(new THREE.CylinderGeometry(0.092, 0.074, S.thighLen, 14), pantMat, 0, -S.thighLen * 0.5, 0));
     thighGrp.add(mkPart(new THREE.BoxGeometry(0.028, 0.135, 0.095), pantMat, side * 0.082, -0.20, 0.01));
-    thighGrp.add(mkPart(new THREE.CylinderGeometry(0.088, 0.086, 0.032, 12), gearDarkMat, 0, -0.18, 0));
+    thighGrp.add(mkPart(new THREE.CylinderGeometry(0.088, 0.086, 0.030, 12), gearDarkMat, 0, -0.175, 0));
     registerExplode(thighGrp, 'leg' + tag);
 
-    // Gối
     const kneePivot = new THREE.Group();
     kneePivot.position.set(0, -S.thighLen, 0);
     hipPivot.add(kneePivot);
     kneePivot.add(mkPart(new THREE.SphereGeometry(S.rKnee, 12, 10), pantMat, 0, 0, 0));
-    kneePivot.add(mkPart(new THREE.SphereGeometry(0.056, 10, 8), gearDarkMat, 0, 0, 0.036).scale.set(1.0, 1.15, 0.72)); // Đệm gối cứng
+    kneePivot.add(mkScaled(new THREE.SphereGeometry(0.056, 10, 8), gearDarkMat, 0, 0, 0.038, 1.0, 1.18, 0.72)); // Đệm gối (fixed!)
     attachPin(kneePivot, S.rKnee);
+    addBoneRod(kneePivot, S.shinLen, 'down', 0.015);
 
-    // Bắp chân
     const shinGrp = new THREE.Group();
     kneePivot.add(shinGrp);
-    shinGrp.add(mkPart(new THREE.CylinderGeometry(0.072, 0.057, S.shinLen, 12), pantMat, 0, -S.shinLen * 0.5, 0));
-    shinGrp.add(mkPart(new THREE.CylinderGeometry(0.064, 0.060, 0.10, 12), bootMat, 0, -S.shinLen + 0.065, 0)); // Cổ giày bốt
+    shinGrp.add(mkPart(new THREE.CylinderGeometry(0.073, 0.057, S.shinLen, 14), pantMat, 0, -S.shinLen * 0.5, 0));
+    shinGrp.add(mkScaled(new THREE.CylinderGeometry(0.068, 0.060, 0.16, 12), pantMat, 0, -0.13, -0.014, 0.96, 1.0, 1.08)); // Bắp chân
+    shinGrp.add(mkPart(new THREE.CylinderGeometry(0.065, 0.060, 0.105, 12), bootMat, 0, -S.shinLen + 0.065, 0));
     registerExplode(shinGrp, 'shin' + tag);
 
-    // Cổ chân
     const anklePivot = new THREE.Group();
     anklePivot.position.set(0, -S.shinLen, 0);
     kneePivot.add(anklePivot);
     anklePivot.add(mkPart(new THREE.SphereGeometry(S.rAnkle, 10, 8), bootMat, 0, 0, 0));
     attachPin(anklePivot, S.rAnkle);
 
-    // Bàn chân & Đế giày (tâm cổ chân ở Y = 0.08 -> đáy đế ở local y = -0.08 => World Y = 0.000!)
     const footGrp = new THREE.Group();
     anklePivot.add(footGrp);
-    // Đế cao su: h=0.032, center y=-0.064 -> bottom = -0.080 CHÍNH XÁC!
-    footGrp.add(mkPart(new THREE.BoxGeometry(0.108, 0.032, 0.256), soleMat, 0, -0.064, 0.048));
-    // Thân giày bốt
-    footGrp.add(mkPart(new THREE.BoxGeometry(0.098, 0.066, 0.175), bootMat, 0, -0.020, 0.028));
-    // Mũi giày bo tròn hướng +Z
-    const toe = mkPart(new THREE.SphereGeometry(0.049, 10, 8), bootMat, 0, -0.028, 0.125);
-    toe.scale.set(1.0, 0.65, 1.15);
-    footGrp.add(toe);
+    // Đế giữa & gót: bottom = -0.080 CHÍNH XÁC!
+    footGrp.add(mkPart(new THREE.BoxGeometry(0.108, 0.032, 0.170), soleMat, 0, -0.064, 0.010));
+    footGrp.add(mkPart(new THREE.BoxGeometry(0.098, 0.068, 0.155), bootMat, 0, -0.018, 0.016));
+    // Khớp gập mũi giày (toe hinge) tại (0, -0.064, +0.095)
+    const toePivot = new THREE.Group();
+    toePivot.position.set(0, -0.064, S.footBallZ);
+    footGrp.add(toePivot);
+    toePivot.add(mkPart(new THREE.BoxGeometry(0.104, 0.032, 0.086), soleMat, 0, 0, 0.043));
+    toePivot.add(mkScaled(new THREE.SphereGeometry(0.049, 10, 8), bootMat, 0, 0.034, 0.036, 1.02, 0.62, 1.15));
+    attachPin(toePivot, 0.030);
     registerExplode(footGrp, 'foot' + tag);
 
-    return { hipPivot, kneePivot, anklePivot, thighGrp, shinGrp, footGrp };
+    return { hipPivot, kneePivot, anklePivot, toePivot, thighGrp, shinGrp, footGrp };
   };
   const legR = buildLeg(-1);
   const legL = buildLeg(1);
 
-  /* --- 3. THẮT LƯNG / NGỰC / VAI --- */
-  const spinePivot = new THREE.Group();
-  spinePivot.position.set(0, S.spineFromHip, 0);
-  pelvisPivot.add(spinePivot);
+  /* --- 3. THẮT LƯNG / NGỰC / CẦU VAI --- */
+  const waistPivot = new THREE.Group();
+  waistPivot.position.set(0, S.spineFromHip, 0);
+  pelvisPivot.add(waistPivot);
 
-  // Cầu nối bụng co giãn (không gãy khi cúi gập / nghiêng Q-E)
-  const bellyBridge = mkPart(new THREE.CylinderGeometry(0.155, 0.148, 0.29, 14), jackMat, 0, 0.13, 0);
-  bellyBridge.scale.set(1.06, 1.0, 0.78);
-  spinePivot.add(bellyBridge);
-  const waistBall = mkPart(new THREE.SphereGeometry(0.146, 12, 10), jackMat, 0, 0.02, 0);
-  waistBall.scale.set(1.06, 0.78, 0.78);
-  spinePivot.add(waistBall);
+  waistPivot.add(mkScaled(new THREE.SphereGeometry(0.150, 14, 10), jackMat, 0, 0.01, 0, 1.06, 0.78, 0.78));
+  waistPivot.add(mkScaled(new THREE.CylinderGeometry(0.156, 0.148, 0.27, 14), jackMat, 0, 0.135, 0, 1.06, 1.0, 0.78));
+  attachPin(waistPivot, 0.068);
+  addBoneRod(waistPivot, S.chestFromSpine, 'up', 0.019);
 
   const chestPivot = new THREE.Group();
   chestPivot.position.set(0, S.chestFromSpine, 0);
-  spinePivot.add(chestPivot);
+  waistPivot.add(chestPivot);
+  attachPin(chestPivot, 0.068);
+  addBoneRod(chestPivot, S.neckFromChest, 'up', 0.017);
 
-  // Thân áo trên + cầu vai + cổ áo
   const chestGrp = new THREE.Group();
   chestPivot.add(chestGrp);
-  const torsoCore = mkPart(new THREE.CylinderGeometry(0.195, 0.156, 0.30, 14), jackMat, 0, 0.08, 0);
-  torsoCore.scale.set(1.12, 1.0, 0.76);
-  chestGrp.add(torsoCore);
-  // Cầu vai ngang nối kín 2 hốc vai (-0.23 .. +0.23)
-  const yoke = mkPart(new THREE.CylinderGeometry(0.084, 0.084, S.shoulderX * 2, 12), jackMat, 0, S.shoulderY, 0, 0, 0, Math.PI * 0.5);
-  yoke.scale.set(1.0, 1.0, 0.92);
-  chestGrp.add(yoke);
-  // Cổ áo cao + khóa kéo trước ngực (+Z)
-  chestGrp.add(mkPart(new THREE.CylinderGeometry(0.086, 0.10, 0.068, 12), jackMat, 0, 0.238, 0));
-  chestGrp.add(mkPart(new THREE.BoxGeometry(0.018, 0.26, 0.014), gearDarkMat, 0, 0.075, 0.132));
+  chestGrp.add(mkScaled(new THREE.CylinderGeometry(0.198, 0.156, 0.30, 16), jackMat, 0, 0.08, 0, 1.12, 1.0, 0.76));
+  chestGrp.add(mkScaled(new THREE.CylinderGeometry(0.086, 0.086, S.clavX * 2 + S.clavToShX * 2, 12), jackMat, 0, S.clavY, 0, 1.0, 1.0, 0.92, 0, 0, Math.PI * 0.5));
+  chestGrp.add(mkScaled(new THREE.CylinderGeometry(0.084, 0.148, 0.095, 14), jackMat, 0, 0.235, 0, 1.08, 1.0, 0.85)); // Cơ cầu vai (trapezius) nối kín cổ!
+  chestGrp.add(mkPart(new THREE.BoxGeometry(0.018, 0.26, 0.014), gearDarkMat, 0, 0.075, 0.134));
   registerExplode(chestGrp, 'chest');
 
-  // Nhóm Giáp (Vest) & Balo (Backpack)
-  const vestGroup = new THREE.Group();
-  chestPivot.add(vestGroup);
-  registerExplode(vestGroup, 'vest');
-
-  const backpackGroup = new THREE.Group();
-  chestPivot.add(backpackGroup);
-  registerExplode(backpackGroup, 'backpack');
-
-  // Giá gắn vũ khí phụ / Chảo Gang sau lưng
-  const backWeaponMount = new THREE.Group();
-  chestPivot.add(backWeaponMount);
+  const vestGroup = new THREE.Group(); chestPivot.add(vestGroup); registerExplode(vestGroup, 'vest');
+  const backpackGroup = new THREE.Group(); chestPivot.add(backpackGroup); registerExplode(backpackGroup, 'backpack');
+  const backWeaponMount = new THREE.Group(); chestPivot.add(backWeaponMount);
 
   /* --- 4. CỔ & ĐẦU / MŨ / MẶT NẠ --- */
   const neckPivot = new THREE.Group();
   neckPivot.position.set(0, S.neckFromChest, 0);
   chestPivot.add(neckPivot);
   neckPivot.add(mkPart(new THREE.SphereGeometry(S.rNeck, 10, 8), skinMat, 0, 0, 0));
-  neckPivot.add(mkPart(new THREE.CylinderGeometry(0.056, 0.064, 0.12, 12), skinMat, 0, 0.055, 0));
+  neckPivot.add(mkPart(new THREE.CylinderGeometry(0.055, 0.066, 0.115, 12), skinMat, 0, 0.05, 0));
   attachPin(neckPivot, S.rNeck);
+  addBoneRod(neckPivot, S.headFromNeck, 'up', 0.013);
 
   const headPivot = new THREE.Group();
   headPivot.position.set(0, S.headFromNeck, 0);
@@ -1929,15 +2001,10 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
 
   const headGrp = new THREE.Group();
   headPivot.add(headGrp);
-  // Đầu tỉ lệ thực (hơi dài dọc + cằm vuông nam tính)
-  const cranium = mkPart(new THREE.SphereGeometry(0.118, 16, 14), skinMat, 0, 0.032, 0);
-  cranium.scale.set(0.92, 1.06, 0.98);
-  headGrp.add(cranium);
-  const jaw = mkPart(new THREE.BoxGeometry(0.112, 0.068, 0.095), skinMat, 0, -0.042, 0.035);
-  headGrp.add(jaw);
-  // Tai trái/phải, mũi hướng +Z, mắt & chân mày sắc nét
-  headGrp.add(mkPart(new THREE.SphereGeometry(0.024, 8, 8), skinMat, -0.105, 0.015, -0.005).scale.set(0.45, 1.15, 0.85));
-  headGrp.add(mkPart(new THREE.SphereGeometry(0.024, 8, 8), skinMat,  0.105, 0.015, -0.005).scale.set(0.45, 1.15, 0.85));
+  headGrp.add(mkScaled(new THREE.SphereGeometry(0.118, 16, 14), skinMat, 0, 0.032, 0, 0.92, 1.06, 0.98));
+  headGrp.add(mkPart(new THREE.BoxGeometry(0.112, 0.068, 0.095), skinMat, 0, -0.042, 0.035));
+  headGrp.add(mkScaled(new THREE.SphereGeometry(0.024, 8, 8), skinMat, -0.105, 0.015, -0.005, 0.45, 1.15, 0.85)); // Tai R (fixed!)
+  headGrp.add(mkScaled(new THREE.SphereGeometry(0.024, 8, 8), skinMat,  0.105, 0.015, -0.005, 0.45, 1.15, 0.85)); // Tai L (fixed!)
   headGrp.add(mkPart(new THREE.BoxGeometry(0.024, 0.044, 0.036), skinMat, 0, 0.018, 0.105, -0.22));
   const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
   const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161b22 });
@@ -1947,34 +2014,34 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     headGrp.add(mkPart(new THREE.BoxGeometry(0.036, 0.009, 0.014), hairMat, ex, 0.062, 0.099, 0, 0, ex < 0 ? -0.1 : 0.1));
   });
   headGrp.add(mkPart(new THREE.BoxGeometry(0.042, 0.008, 0.01), new THREE.MeshBasicMaterial({ color: 0x8b5a44 }), 0, -0.026, 0.096, 0, 0, 0, false));
-  // Tóc lính (luôn ẩn khi đội mũ full để không xuyên mesh)
-  const hairCap = mkPart(new THREE.SphereGeometry(0.120, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat, 0, 0.044, -0.006);
-  hairCap.scale.set(0.95, 1.0, 1.0);
+  const hairCap = mkScaled(new THREE.SphereGeometry(0.120, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat, 0, 0.044, -0.006, 0.95, 1.0, 1.0);
   headGrp.add(hairCap);
   registerExplode(headGrp, 'head');
 
-  const helmetGroup = new THREE.Group();
-  headPivot.add(helmetGroup);
-  registerExplode(helmetGroup, 'helmet');
+  const helmetGroup = new THREE.Group(); headPivot.add(helmetGroup); registerExplode(helmetGroup, 'helmet');
+  const maskGroup = new THREE.Group(); headPivot.add(maskGroup); registerExplode(maskGroup, 'mask');
 
-  const maskGroup = new THREE.Group();
-  headPivot.add(maskGroup);
-  registerExplode(maskGroup, 'mask');
-
-  /* --- 5. HAI CÁNH TAY (RIGHT = -X CẦM SÚNG, LEFT = +X DÙNG 2-BONE IK) --- */
+  /* --- 5. XƯƠNG ĐÒN & HAI CÁNH TAY (CÓ BÀN TAY + NGÓN CÁI & CÁC NGÓN NẮM) --- */
   const buildArm = (side) => {
     const tag = side < 0 ? 'R' : 'L';
+    const clavPivot = new THREE.Group();
+    clavPivot.position.set(side * S.clavX, S.clavY, 0);
+    chestPivot.add(clavPivot);
+    clavPivot.add(mkPart(new THREE.SphereGeometry(S.rClav, 10, 8), jackMat, 0, 0, 0));
+    attachPin(clavPivot, 0.045);
+    addBoneRod(clavPivot, S.clavToShX, side < 0 ? 'sideR' : 'sideL', 0.013);
+
     const shoulderPivot = new THREE.Group();
-    shoulderPivot.position.set(side * S.shoulderX, S.shoulderY, 0);
-    chestPivot.add(shoulderPivot);
+    shoulderPivot.position.set(side * S.clavToShX, S.clavToShY, 0);
+    clavPivot.add(shoulderPivot);
 
     shoulderPivot.add(mkPart(new THREE.SphereGeometry(S.rShoulder, 12, 10), jackMat, 0, 0, 0));
     attachPin(shoulderPivot, S.rShoulder);
+    addBoneRod(shoulderPivot, S.upperArmLen, 'down', 0.015);
 
     const armGrp = new THREE.Group();
     shoulderPivot.add(armGrp);
     armGrp.add(mkPart(new THREE.CylinderGeometry(0.068, 0.056, S.upperArmLen, 12), jackMat, 0, -S.upperArmLen * 0.5, 0));
-    // Miếng đệm vai chiến thuật
     armGrp.add(mkPart(new THREE.BoxGeometry(0.020, 0.068, 0.068), gearDarkMat, side * 0.062, -0.09, 0));
     registerExplode(armGrp, 'arm' + tag);
 
@@ -1982,13 +2049,14 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     elbowPivot.position.set(0, -S.upperArmLen, 0);
     shoulderPivot.add(elbowPivot);
     elbowPivot.add(mkPart(new THREE.SphereGeometry(S.rElbow, 12, 10), jackMat, 0, 0, 0));
-    elbowPivot.add(mkPart(new THREE.SphereGeometry(0.044, 8, 8), gearDarkMat, 0, 0, -0.032).scale.set(0.95, 1.1, 0.65)); // Đệm khuỷu tay
+    elbowPivot.add(mkScaled(new THREE.SphereGeometry(0.044, 8, 8), gearDarkMat, 0, 0, -0.034, 0.95, 1.12, 0.65)); // Đệm khuỷu (fixed!)
     attachPin(elbowPivot, S.rElbow);
+    addBoneRod(elbowPivot, S.forearmLen, 'down', 0.013);
 
     const foreGrp = new THREE.Group();
     elbowPivot.add(foreGrp);
     foreGrp.add(mkPart(new THREE.CylinderGeometry(0.055, 0.044, S.forearmLen, 12), jackMat, 0, -S.forearmLen * 0.5, 0));
-    foreGrp.add(mkPart(new THREE.CylinderGeometry(0.049, 0.046, 0.032, 10), gearDarkMat, 0, -S.forearmLen + 0.03, 0)); // Bó cổ tay
+    foreGrp.add(mkPart(new THREE.CylinderGeometry(0.049, 0.046, 0.034, 10), gearDarkMat, 0, -S.forearmLen + 0.03, 0));
     registerExplode(foreGrp, 'fore' + tag);
 
     const wristPivot = new THREE.Group();
@@ -1999,22 +2067,27 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
 
     const handGrp = new THREE.Group();
     wristPivot.add(handGrp);
-    handGrp.add(mkPart(new THREE.BoxGeometry(0.068, S.handLen * 0.85, 0.052), gloveMat, 0, -S.handLen * 0.45, 0.004));
-    handGrp.add(mkPart(new THREE.BoxGeometry(0.062, 0.045, 0.040), gloveMat, 0, -S.handLen * 0.78, 0.018, -0.45));
+    // Lòng bàn tay + khớp ngón nắm + ngón cái chiến thuật
+    handGrp.add(mkPart(new THREE.BoxGeometry(0.068, 0.068, 0.042), gloveMat, 0, -0.036, 0.002));
+    const fingerCurl = new THREE.Group();
+    fingerCurl.position.set(0, -0.068, 0.002);
+    fingerCurl.add(mkPart(new THREE.BoxGeometry(0.064, 0.044, 0.032), gloveMat, 0, -0.020, 0.014, -0.62));
+    handGrp.add(fingerCurl);
+    const thumb = mkPart(new THREE.BoxGeometry(0.022, 0.044, 0.022), gloveMat, -side * 0.034, -0.040, 0.020, -0.45, 0, side * 0.25);
+    handGrp.add(thumb);
     registerExplode(handGrp, 'hand' + tag);
 
-    return { shoulderPivot, elbowPivot, wristPivot, armGrp, foreGrp, handGrp };
+    return { clavPivot, shoulderPivot, elbowPivot, wristPivot, armGrp, foreGrp, handGrp, fingerCurl };
   };
   const armR = buildArm(-1);
   const armL = buildArm(1);
 
-  // Điểm gắn súng trên cổ tay phải
   const weaponMount = new THREE.Group();
-  weaponMount.position.set(0, -0.052, 0.018);
+  weaponMount.position.set(0, -0.050, 0.018);
   armR.wristPivot.add(weaponMount);
   registerExplode(weaponMount, 'weapon');
 
-  /* --- 6. DÙ NHẢY DROPZONE (ẨN KHI CHẠY BỘ) --- */
+  /* --- 6. DÙ NHẢY DROPZONE --- */
   const parachuteGroup = new THREE.Group();
   const canopyMat = new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.78, side: THREE.DoubleSide });
   const canopyAccent = new THREE.MeshStandardMaterial({ color: 0xf5b942, roughness: 0.7, side: THREE.DoubleSide });
@@ -2028,36 +2101,44 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
   const lineMat = new THREE.LineBasicMaterial({ color: 0x1e293b });
   [-1.6, -0.9, 0.9, 1.6].forEach(lx => {
     [-0.55, 0.55].forEach(lz => {
-      const lGeo = new THREE.BufferGeometry().setFromPoints([
+      parachuteGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(lx < 0 ? -0.18 : 0.18, 1.48, 0),
         new THREE.Vector3(lx, 3.35, lz)
-      ]);
-      parachuteGroup.add(new THREE.Line(lGeo, lineMat));
+      ]), lineMat));
     });
   });
   parachuteGroup.visible = false;
   root.add(parachuteGroup);
 
   /* --- 7. CẬP NHẬT TRANG PHỤC & PHỤ KIỆN 3D --- */
-  const clearGroup = (grp) => { while (grp.children.length) grp.remove(grp.children[0]); };
+  const armorMats = [];
+  const applyXRayToMat = (m, on) => {
+    if (!m) return;
+    if (on) {
+      if (m.userData._origOp === undefined) { m.userData._origOp = m.opacity; m.userData._origTr = m.transparent; }
+      m.transparent = true; m.opacity = 0.26; m.depthWrite = false;
+    } else if (m.userData._origOp !== undefined) {
+      m.transparent = m.userData._origTr; m.opacity = m.userData._origOp; m.depthWrite = true;
+    }
+    m.needsUpdate = true;
+  };
+  let xRayOn = false;
 
   const applyOutfit = (partial = {}) => {
     Object.assign(currentOutfit, partial);
+    armorMats.length = 0;
 
     const jack = OUTFIT_MAP[currentOutfit.jacket] || OUTFIT_MAP.jack_snow;
     jackMat.map = TexLib.getFabricTex(jack.color, jack.accent || null);
-    jackMat.color.setHex(0xffffff);
-    jackMat.needsUpdate = true;
+    jackMat.color.setHex(0xffffff); jackMat.needsUpdate = true;
 
     const pant = OUTFIT_MAP[currentOutfit.pants] || OUTFIT_MAP.pant_cargo;
     pantMat.map = TexLib.getFabricTex(pant.color, null);
-    pantMat.color.setHex(0xffffff);
-    pantMat.needsUpdate = true;
+    pantMat.color.setHex(0xffffff); pantMat.needsUpdate = true;
 
     const boot = OUTFIT_MAP[currentOutfit.boots] || OUTFIT_MAP.boot_combat;
     bootMat.map = TexLib.getFabricTex(boot.color, boot.accent || null);
-    bootMat.color.setHex(0xffffff);
-    bootMat.needsUpdate = true;
+    bootMat.color.setHex(0xffffff); bootMat.needsUpdate = true;
 
     // Mũ
     clearGroup(helmetGroup);
@@ -2069,21 +2150,21 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
         metalness: helm.metal ?? (helm.style === 'lv3' ? 0.62 : 0.35),
         roughness: helm.rough ?? (helm.style === 'lv3' ? 0.32 : 0.55)
       });
+      armorMats.push(hmMat);
       if (helm.style === 'cap') {
         helmetGroup.add(mkPart(new THREE.SphereGeometry(0.128, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), hmMat, 0, 0.052, 0));
         helmetGroup.add(mkPart(new THREE.BoxGeometry(0.17, 0.014, 0.11), hmMat, 0, 0.056, 0.125, 0.16));
       } else {
-        const dome = mkPart(new THREE.SphereGeometry(0.145, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hmMat, 0, 0.050, -0.004);
-        dome.scale.set(0.96, 1.04, 1.04);
-        helmetGroup.add(dome);
+        helmetGroup.add(mkScaled(new THREE.SphereGeometry(0.145, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hmMat, 0, 0.050, -0.004, 0.96, 1.04, 1.04));
         if (helm.style === 'lv2' || helm.style === 'lv3') {
-          helmetGroup.add(mkPart(new THREE.BoxGeometry(0.056, 0.044, 0.032), gearDarkMat, 0, 0.115, 0.132)); // Ngàm NVG
+          helmetGroup.add(mkPart(new THREE.BoxGeometry(0.056, 0.044, 0.032), gearDarkMat, 0, 0.115, 0.132));
         }
         if (helm.style === 'lv3') {
-          // Mặt nạ thép Spetsnaz / Altyn có khe mắt!
           helmetGroup.add(mkPart(new THREE.BoxGeometry(0.22, 0.068, 0.045), hmMat, 0, 0.072, 0.126));
           helmetGroup.add(mkPart(new THREE.BoxGeometry(0.21, 0.072, 0.042), hmMat, 0, -0.028, 0.122));
-          helmetGroup.add(mkPart(new THREE.BoxGeometry(0.17, 0.028, 0.014), new THREE.MeshStandardMaterial({ color: 0x0b1118, roughness: 0.1, metalness: 0.9 }), 0, 0.028, 0.136));
+          const visorM = new THREE.MeshStandardMaterial({ color: 0x0b1118, roughness: 0.1, metalness: 0.9 });
+          armorMats.push(visorM);
+          helmetGroup.add(mkPart(new THREE.BoxGeometry(0.17, 0.028, 0.014), visorM, 0, 0.028, 0.136));
           helmetGroup.add(mkPart(new THREE.BoxGeometry(0.038, 0.15, 0.052), hmMat, -0.125, 0.02, 0.065));
           helmetGroup.add(mkPart(new THREE.BoxGeometry(0.038, 0.15, 0.052), hmMat,  0.125, 0.02, 0.065));
         }
@@ -2095,13 +2176,16 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     const msk = OUTFIT_MAP[currentOutfit.mask] || OUTFIT_MAP.mask_none;
     if (msk.style === 'bandana') {
       const bm = new THREE.MeshStandardMaterial({ color: new THREE.Color(msk.color), roughness: 0.85 });
+      armorMats.push(bm);
       maskGroup.add(mkPart(new THREE.CylinderGeometry(0.095, 0.078, 0.088, 12), bm, 0, -0.022, 0.048));
     } else if (msk.style === 'balaclava') {
       const bm = new THREE.MeshStandardMaterial({ color: new THREE.Color(msk.color), roughness: 0.9 });
-      maskGroup.add(mkPart(new THREE.SphereGeometry(0.124, 14, 12), bm, 0, 0.028, 0).scale.set(0.93, 1.07, 1.0));
+      armorMats.push(bm);
+      maskGroup.add(mkScaled(new THREE.SphereGeometry(0.124, 14, 12), bm, 0, 0.028, 0, 0.93, 1.07, 1.0)); // fixed!
       maskGroup.add(mkPart(new THREE.BoxGeometry(0.10, 0.028, 0.02), skinMat, 0, 0.042, 0.112));
     } else if (msk.style === 'visor') {
       const vm = new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00c2a8, emissiveIntensity: 1.1, metalness: 0.7, roughness: 0.15 });
+      armorMats.push(vm);
       maskGroup.add(mkPart(new THREE.BoxGeometry(0.185, 0.042, 0.065), vm, 0, 0.042, 0.095));
     }
 
@@ -2114,20 +2198,17 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
         metalness: vst.metal ?? (vst.lv >= 3 ? 0.55 : 0.25),
         roughness: vst.lv >= 3 ? 0.36 : 0.72
       });
-      // Tấm giáp trước (+Z) & sau (-Z)
+      armorMats.push(vMat);
       vestGroup.add(mkPart(new THREE.BoxGeometry(0.32, 0.32, 0.062), vMat, 0, 0.065, 0.125));
       vestGroup.add(mkPart(new THREE.BoxGeometry(0.31, 0.30, 0.052), vMat, 0, 0.065, -0.125));
-      // Đai vai trái/phải ôm lấy cầu vai
       vestGroup.add(mkPart(new THREE.BoxGeometry(0.068, 0.042, 0.29), gearDarkMat, -0.12, 0.23, 0));
       vestGroup.add(mkPart(new THREE.BoxGeometry(0.068, 0.042, 0.29), gearDarkMat,  0.12, 0.23, 0));
-      // Túi đựng băng đạn gắn trước ngực
       if (vst.lv >= 2) {
         [-0.088, 0, 0.088].forEach(px => {
           vestGroup.add(mkPart(new THREE.BoxGeometry(0.065, 0.092, 0.042), gearDarkMat, px, -0.025, 0.165));
         });
       }
       if (vst.lv >= 3) {
-        // Cổ giáp bảo vệ gáy & hai bên sườn
         vestGroup.add(mkPart(new THREE.BoxGeometry(0.38, 0.17, 0.22), vMat, 0, 0.025, 0));
         vestGroup.add(mkPart(new THREE.CylinderGeometry(0.115, 0.13, 0.072, 12), vMat, 0, 0.225, -0.01));
       }
@@ -2140,14 +2221,16 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
       const bMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(bag.color), roughness: 0.78, metalness: bag.accent ? 0.45 : 0.1
       });
+      armorMats.push(bMat);
       const bw = bag.lv >= 3 ? 0.30 : 0.24;
       const bh = bag.lv >= 3 ? 0.39 : 0.32;
       const bd = bag.lv >= 3 ? 0.15 : 0.12;
       backpackGroup.add(mkPart(new THREE.BoxGeometry(bw, bh, bd), bMat, 0, 0.055, -0.155 - bd * 0.5));
       backpackGroup.add(mkPart(new THREE.BoxGeometry(bw * 0.78, bh * 0.45, 0.055), gearDarkMat, 0, -0.02, -0.16 - bd));
       if (bag.lv >= 3) {
-        // Túi ngủ cuộn tròn đặt ngang nóc balo Lv3
-        backpackGroup.add(mkPart(new THREE.CylinderGeometry(0.056, 0.056, bw * 0.96, 12), new THREE.MeshStandardMaterial({ color: 0x3b4d3e, roughness: 0.9 }), 0, 0.265, -0.22, 0, 0, Math.PI * 0.5));
+        const rollM = new THREE.MeshStandardMaterial({ color: 0x3b4d3e, roughness: 0.9 });
+        armorMats.push(rollM);
+        backpackGroup.add(mkPart(new THREE.CylinderGeometry(0.056, 0.056, bw * 0.96, 12), rollM, 0, 0.265, -0.22, 0, 0, Math.PI * 0.5));
       }
       if (bag.accent) {
         const glow = new THREE.MeshStandardMaterial({ color: bag.accent, emissive: bag.accent, emissiveIntensity: 1.5 });
@@ -2155,21 +2238,18 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
         backpackGroup.add(mkPart(new THREE.BoxGeometry(0.036, bh * 0.65, 0.02), glow,  0.075, 0.05, -0.162 - bd - 0.025, 0, 0, 0, false));
       }
     }
+    if (xRayOn) armorMats.forEach(m => applyXRayToMat(m, true));
     updateBackWeaponPos();
   };
 
   /* --- 8. VŨ KHÍ TRÊN TAY & SAU LƯNG --- */
-  let curWeaponMesh = null;
-  let curWeaponId = 'm416';
-  let curBackId = null;
-
+  let curWeaponMesh = null, curWeaponId = 'm416', curBackId = null;
   const setWeapon = (weaponId, skinId = 'default') => {
     clearGroup(weaponMount);
     curWeaponId = weaponId || 'm416';
     curWeaponMesh = createWeaponMesh(curWeaponId, skinId, { scale: 1.0 });
     weaponMount.add(curWeaponMesh);
   };
-
   const updateBackWeaponPos = () => {
     const bag = OUTFIT_MAP[currentOutfit.backpack] || OUTFIT_MAP.bag_none;
     const zBack = bag.lv >= 3 ? -0.34 : (bag.lv === 2 ? -0.30 : -0.175);
@@ -2181,7 +2261,6 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
       backWeaponMount.rotation.set(0.22, Math.PI * 0.5, 0.68);
     }
   };
-
   const setBackWeapon = (weaponId, skinId = 'default') => {
     clearGroup(backWeaponMount);
     curBackId = weaponId || null;
@@ -2192,230 +2271,587 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     updateBackWeaponPos();
   };
 
-  /* --- 9. BIẾN TRẠNG THÁI HOẠT ẢNH & BỘ GIẢI 2-BONE IK --- */
+  /* --- 9. BIẾN TRẠNG THÁI CHUYỂN ĐỘNG & BỘ BỘ NHỚ TẠM (ZERO GC) --- */
   let explodeTarget = 0, explodeAmt = 0;
-  let animPhase = Math.random() * 6;
-  const _tmpW = new THREE.Vector3();
-  const _tmpS = new THREE.Vector3();
-  const _tmpT = new THREE.Vector3();
-  const _tmpU = new THREE.Vector3();
-  const _tmpN = new THREE.Vector3();
-  const _tmpPole = new THREE.Vector3(0.42, -0.82, -0.28);
-  const _tmpE = new THREE.Vector3();
-  const _tmpD1 = new THREE.Vector3();
-  const _tmpD2 = new THREE.Vector3();
-  const _qShR = new THREE.Quaternion();
-  const _qElR = new THREE.Quaternion();
-  const _qWrR = new THREE.Quaternion();
-  const _qGun = new THREE.Quaternion();
-  const _qInv = new THREE.Quaternion();
-  const _qU   = new THREE.Quaternion();
-  const _qF   = new THREE.Quaternion();
-  const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  let stridePhase = Math.random() * 6.28;
+  let breathPhase = Math.random() * 6.28;
+  let landSquash = 0;
+  let prevOnGround = true;
 
-  const solveLeftArmIK = (targetLocalInChest, blend) => {
-    const L1 = S.upperArmLen, L2 = S.forearmLen;
-    _tmpS.set(S.shoulderX, S.shoulderY, 0);
-    _tmpT.copy(targetLocalInChest);
-    _tmpU.subVectors(_tmpT, _tmpS);
-    const d = clamp(_tmpU.length(), 0.08, L1 + L2 - 0.008);
-    _tmpU.normalize();
-
-    _tmpN.copy(_tmpPole).addScaledVector(_tmpU, -_tmpPole.dot(_tmpU));
-    if (_tmpN.lengthSq() < 1e-5) _tmpN.set(1, 0, 0).addScaledVector(_tmpU, -_tmpU.x);
-    _tmpN.normalize();
-
-    const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
-    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
-    _tmpE.copy(_tmpS).addScaledVector(_tmpU, L1 * cosA).addScaledVector(_tmpN, L1 * sinA);
-
-    _tmpD1.subVectors(_tmpE, _tmpS).normalize();
-    _tmpD2.subVectors(_tmpT, _tmpE).normalize();
-
-    _qU.setFromUnitVectors(_V3_DOWN, _tmpD1);
-    _qInv.copy(_qU).invert();
-    _tmpD2.applyQuaternion(_qInv).normalize();
-    _qF.setFromUnitVectors(_V3_DOWN, _tmpD2);
-
-    armL.shoulderPivot.quaternion.slerp(_qU, blend);
-    armL.elbowPivot.quaternion.slerp(_qF, blend);
-    armL.wristPivot.quaternion.slerp(_qInv.identity(), blend);
+  // Smooth state targets (tránh khựng/giật góc khi đổi tư thế đột ngột!)
+  const sm = {
+    hipPos: new THREE.Vector3(0, S.hipYStand, 0),
+    hipRot: new THREE.Vector3(0, 0, 0),
+    waistRot: new THREE.Vector3(0, 0, 0),
+    chestRot: new THREE.Vector3(0, 0, 0),
+    neckRot: new THREE.Vector3(0, 0, 0),
+    headRot: new THREE.Vector3(0, 0, 0),
+    clavRRot: new THREE.Vector3(0, 0, 0),
+    clavLRot: new THREE.Vector3(0, 0, 0),
+    gunPosChest: new THREE.Vector3(-0.14, 0.02, 0.24),
+    gunRotRoot: new THREE.Vector3(0.22, -0.45, 0.0),
+    footR: new THREE.Vector3(-0.14, S.footSoleH, -0.05),
+    footL: new THREE.Vector3( 0.14, S.footSoleH,  0.07),
+    footRPitch: 0, footLPitch: 0, footRYaw: -0.14, footLYaw: 0.16,
+    toeR: 0, toeL: 0,
+    leftHandTarget: new THREE.Vector3(0.18, -0.16, 0.14)
   };
 
+  // Biến tạm tính toán toán học quaternion
+  const _tPelvisQ = new THREE.Quaternion();
+  const _tPelvisInvQ = new THREE.Quaternion();
+  const _tWaistQ = new THREE.Quaternion();
+  const _tChestQ = new THREE.Quaternion();
+  const _tChestRootQ = new THREE.Quaternion();
+  const _tChestInvQ = new THREE.Quaternion();
+  const _tGunRootQ = new THREE.Quaternion();
+  const _tGunChestQ = new THREE.Quaternion();
+  const _tClavRQ = new THREE.Quaternion();
+  const _tClavLQ = new THREE.Quaternion();
+  const _tClavInvQ = new THREE.Quaternion();
+  const _tSh = new THREE.Vector3();
+  const _tTgt = new THREE.Vector3();
+  const _tPole = new THREE.Vector3();
+  const _tQUp = new THREE.Quaternion();
+  const _tQLow = new THREE.Quaternion();
+  const _tQParent = new THREE.Quaternion();
+  const _tQFoot = new THREE.Quaternion();
+  const _tQTemp = new THREE.Quaternion();
+  const _tEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const _tVec = new THREE.Vector3();
+
+  const applyLegIK = (leg, side, ankleRoot, footPitch, footYaw, toePitch, poleRoot) => {
+    // Đổi điểm cổ chân & hướng gập gối từ root space -> pelvisPivot local space
+    _tTgt.subVectors(ankleRoot, hipMotion.position).applyQuaternion(_tPelvisInvQ);
+    _tPole.copy(poleRoot).applyQuaternion(_tPelvisInvQ);
+    _tSh.set(side * S.hipX, 0, 0);
+
+    solve2BoneIK(_tSh, _tTgt, S.thighLen, S.shinLen, _tPole, _tQUp, _tQLow);
+    leg.hipPivot.quaternion.copy(_tQUp);
+    leg.kneePivot.quaternion.copy(_tQLow);
+
+    // Khóa đế giày song song với đất / góc nhón gót thực tế
+    _tEuler.set(footPitch, footYaw, 0, 'YXZ');
+    _tQFoot.setFromEuler(_tEuler);
+    _tQParent.copy(_tPelvisQ).multiply(_tQUp).multiply(_tQLow).invert();
+    leg.anklePivot.quaternion.copy(_tQParent).multiply(_tQFoot);
+
+    _tEuler.set(toePitch, 0, 0, 'XYZ');
+    leg.toePivot.quaternion.setFromEuler(_tEuler);
+  };
+
+  const applyArmIK = (arm, side, targetChest, poleChest) => {
+    const clavQ = side < 0 ? _tClavRQ : _tClavLQ;
+    _tSh.set(side * S.clavToShX, S.clavToShY, 0).applyQuaternion(clavQ).add(arm.clavPivot.position);
+    solve2BoneIK(_tSh, targetChest, S.upperArmLen, S.forearmLen, poleChest, _tQUp, _tQLow);
+    // Đưa góc vai từ chest space về clav local space
+    _tClavInvQ.copy(clavQ).invert();
+    arm.shoulderPivot.quaternion.copy(_tClavInvQ).multiply(_tQUp);
+    arm.elbowPivot.quaternion.copy(_tQLow);
+  };
+
+  /* --- 10. BỘ ĐIỀU KHIỂN ĐỘNG TÁC CHÍNH (UPDATE ANIM) --- */
   const updateAnim = (dt, p = {}) => {
     const mode = p.mode || 'idle';
     const spd = p.moveSpeed || 0;
-    const aimPitch = clamp(p.aimPitch || 0, -1.05, 1.05);
+    const aimPitch = clamp(p.aimPitch || 0, -1.05, 1.05); // âm = ngẩng lên trời (khớp Part 3)
     const lean = clamp(p.lean || 0, -1, 1);
     const recoil = p.recoilKick || 0;
-    const reloadProg = p.reloadProg || 0;
-    const meleePulse = p.meleePulse || 0;
+    const reloadProg = clamp(p.reloadProg || 0, 0, 1);
+    const meleePulse = clamp(p.meleePulse || 0, 0, 1);
+    const onGround = p.onGround !== undefined ? p.onGround : true;
+    const isAim = !!p.isAiming || mode === 'aim';
+    const isPan = curWeaponId === 'pan';
 
-    animPhase += dt * (spd > 0.6 ? (spd > 6.2 ? 12.2 : 8.5) : 2.1);
+    // Tự động phát hiện nhịp tiếp đất -> nhún gối giảm chấn
+    if (onGround && !prevOnGround && mode !== 'parachuting' && mode !== 'freefall') {
+      landSquash = 1.0;
+    }
+    prevOnGround = onGround;
+    landSquash = Math.max(0, landSquash - dt * 3.8);
+
+    const k = Math.min(1, dt * 15);
+    const kSlow = Math.min(1, dt * 9);
+    breathPhase += dt * 2.15;
+    const br = Math.sin(breathPhase);
 
     // Smooth tách khớp 3D
     explodeAmt = damp(explodeAmt, explodeTarget, 7.5, dt);
-    const showPins = explodeAmt > 0.04;
+    const showPins = xRayOn || explodeAmt > 0.04;
     for (let i = 0; i < jointPins.length; i++) jointPins[i].visible = showPins;
+    for (let i = 0; i < xRayBones.length; i++) xRayBones[i].visible = xRayOn;
     for (let i = 0; i < explodables.length; i++) {
       const o = explodables[i];
       o.position.copy(o.userData.basePos).addScaledVector(o.userData.expOff, explodeAmt);
     }
 
-    // Góc mục tiêu thân, chân & đầu
-    let bodyX = 0, bodyY = 0;
-    let spineX = 0, chestX = 0, neckX = 0;
-    let hipRX = 0, hipLX = 0, kneeRX = 0, kneeLX = 0, hipRZ = 0, hipLZ = 0;
-    let shRX = -0.35, shRY = -0.18, shRZ = -0.16, elRX = -0.95;
-    let gunTiltX = 0.25, gunTiltY = -0.38, gunTiltZ = 0;
-    let useLeftIK = (explodeAmt < 0.05 && curWeaponId !== 'pan');
+    // Đặt mục tiêu mặc định
+    let tHipPos = [0, S.hipYStand + br * 0.008, 0];
+    let tHipRot = [0, -0.10, 0];
+    let tWaistRot = [0.04, 0.04, lean * 0.22];
+    let tChestRot = [0.03 + br * 0.015, 0.06, lean * 0.14];
+    let tNeckRot = [aimPitch * 0.24, 0, -lean * 0.14];
+    let tHeadRot = [aimPitch * 0.36, 0, -lean * 0.08];
+    let tClavR = [0, -0.06, 0.04];
+    let tClavL = [0,  0.04, -0.04];
 
-    if (mode === 'parachuting' || mode === 'freefall') {
-      useLeftIK = false;
-      bodyX = mode === 'freefall' ? 1.15 : 0.08;
-      bodyY = mode === 'freefall' ? 0.55 : 0.0;
-      hipRX = -0.25; hipLX = -0.35; kneeRX = 0.55; kneeLX = 0.65;
-      hipRZ = -0.16; hipLZ = 0.16;
-      shRX = -2.45; shRZ = -0.35; elRX = -0.35;
-      armL.shoulderPivot.rotation.set(-2.45, 0, 0.35);
-      armL.elbowPivot.rotation.set(-0.35, 0, 0);
-      gunTiltX = 0; gunTiltY = 0;
-    } else if (mode === 'prone') {
-      bodyX = 1.38;
-      bodyY = 0.21;
-      neckX = -1.12 - aimPitch * 0.5;
-      hipRZ = -0.12; hipLZ = 0.12;
-      kneeRX = 0.18 + (spd > 0.4 ? Math.sin(animPhase) * 0.18 : 0);
-      kneeLX = 0.18 - (spd > 0.4 ? Math.sin(animPhase) * 0.18 : 0);
-      shRX = -2.25; shRY = -0.18; elRX = -0.75;
-      gunTiltX = -1.35 + aimPitch; gunTiltY = 0;
-    } else if (mode === 'crouch') {
-      hipRX = -0.68; kneeRX = 1.24;
-      hipLX = -0.78; kneeLX = 1.32;
-      spineX = 0.22; chestX = 0.08;
-      neckX = -0.24 - aimPitch * 0.5;
-      // Hạ thấp pelvis chính xác để đế giày chạm Y = 0.000!
-      const dropR = S.thighLen * Math.cos(hipRX) + S.shinLen * Math.cos(hipRX + kneeRX);
-      const dropL = S.thighLen * Math.cos(hipLX) + S.shinLen * Math.cos(hipLX + kneeLX);
-      bodyY = -(S.hipY - S.footSoleH - Math.max(dropR, dropL));
-      shRX = -0.92; shRY = -0.14; elRX = -0.82;
-      gunTiltX = aimPitch + recoil * 0.14; gunTiltY = 0.0;
-    } else if (mode === 'run' && spd > 0.6) {
-      const swing = Math.sin(animPhase);
-      const liftR = Math.max(0, Math.cos(animPhase)) * 0.68;
-      const liftL = Math.max(0, -Math.cos(animPhase)) * 0.68;
-      const amp = spd > 6.2 ? 0.72 : 0.48;
-      hipRX = -swing * amp;
-      hipLX =  swing * amp;
-      kneeRX = 0.14 + liftR;
-      kneeLX = 0.14 + liftL;
-      spineX = spd > 6.2 ? 0.18 : 0.08;
-      bodyY = -0.025 * Math.abs(swing);
-      shRX = -0.62 + swing * 0.12; shRY = -0.22; elRX = -1.08;
-      gunTiltX = 0.16; gunTiltY = -0.52;
-      if (spd > 6.2 && !p.isAiming) useLeftIK = true;
-    } else if (mode === 'aim' || p.isAiming) {
-      hipRX = -0.06; kneeRX = 0.14; hipLX = -0.12; kneeLX = 0.22;
-      bodyY = -0.012;
-      chestX = 0.04;
-      shRX = -1.05 + aimPitch * 0.75; shRY = -0.12; shRZ = -0.08; elRX = -0.68;
-      gunTiltX = aimPitch + recoil * 0.16; gunTiltY = 0;
-    } else if (mode === 'salute') {
-      useLeftIK = false;
-      hipRX = 0; kneeRX = 0.04; hipLX = -0.05; kneeLX = 0.09;
-      shRX = -1.35; shRY = 0.15; shRZ = -0.45; elRX = -1.65;
-      armL.shoulderPivot.rotation.set(0.08, 0, 0.16);
-      armL.elbowPivot.rotation.set(-0.28, 0, 0);
-      gunTiltX = 0.4; gunTiltY = -0.2;
-    } else {
-      // Idle đứng vững hai chân rộng vai nhẹ, nhịp thở tự nhiên
-      const br = Math.sin(animPhase);
-      hipRZ = -0.05; hipLZ = 0.05;
-      hipRX = -0.03; kneeRX = 0.06;
-      hipLX = -0.06; kneeLX = 0.10;
-      chestX = 0.02 + br * 0.014;
-      shRX = -0.62 + br * 0.02; shRY = -0.18; elRX = -0.95;
-      gunTiltX = 0.18 + br * 0.012; gunTiltY = -0.44;
-    }
+    // Chân đứng chuẩn bladed athletic stance
+    let fR = [-0.145, S.footSoleH, -0.07], fRY = -0.18, fRP = 0, toeR = 0;
+    let fL = [ 0.145, S.footSoleH,  0.08], fLY =  0.16, fLP = 0, toeL = 0;
+    let poleLegR = [-0.22, 0.05, 1.0];
+    let poleLegL = [ 0.22, 0.05, 1.0];
 
-    // Vung tay đập Chảo Gang cận chiến
-    if (meleePulse > 0.01 && curWeaponId === 'pan') {
-      useLeftIK = false;
-      shRX = -1.45 + (1 - meleePulse) * 1.15;
-      elRX = -0.55;
-      gunTiltX = -0.25 + (1 - meleePulse) * 1.3;
-      gunTiltY = 0;
-    }
+    // Tư thế súng & 2 tay (trong chestPivot space cho gunPos, root space cho gunRot)
+    let gunPos = [-0.16, 0.03 + br * 0.006, 0.25];
+    let gunRot = [0.18 + br * 0.01, -0.48, 0.06];
+    let leftMode = isPan ? 'free' : 'foregrip';
+    let freeLeftTgt = [0.27, -0.22, 0.08];
+    let poleArmR = [-0.88, -0.58, -0.22];
+    let poleArmL = [ 0.62, -0.82, -0.20];
+    let magShift = [0, 0, 0];
 
-    // Nâng nhẹ khi tách khớp 3D để đế giày không cắm sàn
-    if (explodeAmt > 0.01) {
-      bodyY += explodeAmt * 0.28;
-      useLeftIK = false;
-      shRX = -0.1; shRY = 0; shRZ = -0.22; elRX = -0.15;
-      armL.shoulderPivot.rotation.set(-0.1, 0, 0.22);
-      armL.elbowPivot.rotation.set(-0.15, 0, 0);
-      hipRX = 0; kneeRX = 0; hipLX = 0; kneeLX = 0; hipRZ = -0.04; hipLZ = 0.04;
-      gunTiltX = 0; gunTiltY = 0;
-    }
+    let skipLegIK = false;
+    let skipArmIK = false;
 
-    const k = Math.min(1, dt * 14);
-    bodyPivot.rotation.x = lerp(bodyPivot.rotation.x, bodyX, k);
-    bodyPivot.position.y = lerp(bodyPivot.position.y, bodyY, k);
-    spinePivot.rotation.x = lerp(spinePivot.rotation.x, spineX, k);
-    spinePivot.rotation.z = lerp(spinePivot.rotation.z, lean * 0.24, k);
-    chestPivot.rotation.x = lerp(chestPivot.rotation.x, chestX, k);
-    neckPivot.rotation.x = lerp(neckPivot.rotation.x, neckX, k);
-    headPivot.rotation.x = lerp(headPivot.rotation.x, (mode === 'prone' ? 0 : -aimPitch * 0.42), k);
+    /* ---- PHÂN NHÁNH THEO CỬ CHỈ & CHUYỂN ĐỘNG ---- */
+    if (explodeAmt > 0.05) {
+      // Tách khớp 3D rõ ràng lơ lửng trên mặt đất
+      skipLegIK = true;
+      skipArmIK = true;
+      tHipPos = [0, S.hipYStand + explodeAmt * 0.30, 0];
+      tHipRot = [0, 0, 0]; tWaistRot = [0, 0, 0]; tChestRot = [0, 0, 0]; tNeckRot = [0, 0, 0]; tHeadRot = [0, 0, 0];
+      tClavR = [0, 0, 0]; tClavL = [0, 0, 0];
+      const qI = _tEuler.set(0, 0, 0);
+      legR.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0, 0, -0.05)), k);
+      legL.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0, 0,  0.05)), k);
+      legR.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      legL.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      legR.anklePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      legL.anklePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      legR.toePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      legL.toePivot.quaternion.slerp(_tQTemp.setFromEuler(qI), k);
+      armR.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.08, 0, -0.26)), k);
+      armL.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.08, 0,  0.26)), k);
+      armR.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.18, 0, 0)), k);
+      armL.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.18, 0, 0)), k);
+      armR.wristPivot.quaternion.identity();
+      armL.wristPivot.quaternion.identity();
+      weaponMount.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0, 0, 0)), k);
 
-    // Chân & bàn chân tự cân bằng song song mặt đất
-    legR.hipPivot.rotation.set(lerp(legR.hipPivot.rotation.x, hipRX, k), 0, lerp(legR.hipPivot.rotation.z, hipRZ, k));
-    legL.hipPivot.rotation.set(lerp(legL.hipPivot.rotation.x, hipLX, k), 0, lerp(legL.hipPivot.rotation.z, hipLZ, k));
-    legR.kneePivot.rotation.x = lerp(legR.kneePivot.rotation.x, kneeRX, k);
-    legL.kneePivot.rotation.x = lerp(legL.kneePivot.rotation.x, kneeLX, k);
-    legR.anklePivot.rotation.x = mode === 'prone' ? 0.55 : -(legR.hipPivot.rotation.x + legR.kneePivot.rotation.x);
-    legL.anklePivot.rotation.x = mode === 'prone' ? 0.55 : -(legL.hipPivot.rotation.x + legL.kneePivot.rotation.x);
-
-    // Tay phải
-    armR.shoulderPivot.rotation.order = 'YXZ';
-    armR.shoulderPivot.rotation.set(
-      lerp(armR.shoulderPivot.rotation.x, shRX, k),
-      lerp(armR.shoulderPivot.rotation.y, shRY, k),
-      lerp(armR.shoulderPivot.rotation.z, shRZ, k)
-    );
-    armR.elbowPivot.rotation.x = lerp(armR.elbowPivot.rotation.x, elRX, k);
-    armR.wristPivot.rotation.set(0, 0, 0);
-
-    // Khóa trục Quaternion cho vũ khí để nòng luôn hướng chính xác về phía trước (+Z)!
-    _qShR.copy(armR.shoulderPivot.quaternion);
-    _qElR.copy(armR.elbowPivot.quaternion);
-    _qWrR.copy(armR.wristPivot.quaternion);
-    _qInv.copy(_qShR).multiply(_qElR).multiply(_qWrR).invert();
-    _euler.set(gunTiltX - recoil * 0.08 + (reloadProg > 0 ? Math.sin(reloadProg * Math.PI) * 0.35 : 0), gunTiltY, gunTiltZ);
-    _qGun.setFromEuler(_euler);
-    weaponMount.quaternion.copy(_qInv).multiply(_qGun);
-
-    // Giải 2-Bone IK cho tay trái nắm chặt ốp tay trước / băng đạn khi nạp!
-    if (useLeftIK && curWeaponMesh && curWeaponMesh.userData.foregrip) {
-      root.updateMatrixWorld(true);
-      const anchor = (reloadProg > 0.05 && curWeaponMesh.userData.magPoint)
-        ? curWeaponMesh.userData.magPoint : curWeaponMesh.userData.foregrip;
-      anchor.getWorldPosition(_tmpW);
-      chestPivot.worldToLocal(_tmpW);
-      if (reloadProg > 0.05) {
-        const pull = Math.sin(reloadProg * Math.PI);
-        _tmpW.y -= pull * 0.14;
+    } else if (mode === 'freefall' || mode === 'parachuting') {
+      skipLegIK = true;
+      skipArmIK = true;
+      leftMode = 'free';
+      if (mode === 'freefall') {
+        const fl = Math.sin(breathPhase * 7);
+        tHipPos = [0, 0.86, -0.15];
+        tHipRot = [1.22, fl * 0.06, 0.0];
+        tWaistRot = [-0.26, 0, 0];
+        tChestRot = [-0.22, 0, 0];
+        tNeckRot = [-0.45, 0, 0]; tHeadRot = [-0.30, 0, 0];
+        legR.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.28 + fl * 0.08, 0, -0.26)), k);
+        legL.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.22 - fl * 0.08, 0,  0.26)), k);
+        legR.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.85, 0, 0)), k);
+        legL.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.95, 0, 0)), k);
+        armR.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-1.35, -0.25, -0.82)), k);
+        armL.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-1.35,  0.25,  0.82)), k);
+        armR.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.78, 0, 0)), k);
+        armL.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.78, 0, 0)), k);
+      } else {
+        const sw = Math.sin(breathPhase * 1.4);
+        tHipPos = [0, 0.88, 0];
+        tHipRot = [0.10, 0, sw * 0.04];
+        legR.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.28, 0, -0.14)), k);
+        legL.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.42, 0,  0.14)), k);
+        legR.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.55, 0, 0)), k);
+        legL.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.75, 0, 0)), k);
+        armR.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-2.55, 0, -0.36)), k);
+        armL.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-2.55, 0,  0.36)), k);
+        armR.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.32, 0, 0)), k);
+        armL.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.32, 0, 0)), k);
       }
-      solveLeftArmIK(_tmpW, k);
-    } else if (curWeaponId === 'pan' && explodeAmt < 0.05 && mode !== 'parachuting' && mode !== 'freefall' && mode !== 'salute') {
-      armL.shoulderPivot.rotation.set(-0.22, 0, 0.16);
-      armL.elbowPivot.rotation.set(-0.45, 0, 0);
+      weaponMount.quaternion.identity();
+
+    } else if (mode === 'prone') {
+      // Nằm úp sniper thực thụ — xoay đúng trọng tâm xương chậu sát Y = 0!
+      skipLegIK = true;
+      const crawling = spd > 0.35;
+      if (crawling) stridePhase += dt * 5.2;
+      const cw = crawling ? Math.sin(stridePhase) : 0;
+
+      tHipPos = [crawling ? cw * 0.03 : 0, 0.145, -0.36];
+      tHipRot = [1.46, 0, crawling ? cw * 0.08 : 0];
+      tWaistRot = [-0.16, crawling ? -cw * 0.12 : 0, crawling ? -cw * 0.06 : 0];
+      tChestRot = [-0.08, 0, 0];
+      tNeckRot = [-0.72 + aimPitch * 0.4, 0, 0];
+      tHeadRot = [-0.48 + aimPitch * 0.45, 0, 0];
+
+      // Hai chân dang rộng nghỉ sau lưng (bò luân phiên nếu có tốc độ)
+      const rCrawl = Math.max(0, cw), lCrawl = Math.max(0, -cw);
+      legR.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.36 * rCrawl + 0.06, 0, -0.18 - rCrawl * 0.25)), k);
+      legL.hipPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.36 * lCrawl + 0.06, 0,  0.18 + lCrawl * 0.25)), k);
+      legR.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.14 + rCrawl * 0.92, 0, 0)), k);
+      legL.kneePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.14 + lCrawl * 0.92, 0, 0)), k);
+      legR.anklePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.75, 0, 0)), k);
+      legL.anklePivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.75, 0, 0)), k);
+      legR.toePivot.quaternion.identity(); legL.toePivot.quaternion.identity();
+
+      // Trong không gian chestPivot nghiêng +1.22 rad: trục +Y hướng tới trước, trục -Z hướng lên trời!
+      gunPos = [-0.10, 0.34, -0.19 - (crawling ? cw * 0.04 : 0)];
+      gunRot = [aimPitch + recoil * 0.08, 0, 0];
+      poleArmR = [-0.95, 0.12, 0.85]; // Khuỷu chống xuống tuyết phía dưới (+Z chest = xuống đất!)
+      poleArmL = [ 0.95, 0.18, 0.85];
+      tClavR = [-0.14, 0, 0.08]; tClavL = [-0.14, 0, -0.08];
+
+    } else if (mode === 'jump') {
+      // Nhảy lên không trung: co gối tự nhiên, tay ôm vũ khí giữ thăng bằng
+      const jv = clamp(p.jumpVel !== undefined ? p.jumpVel : 0, -10, 10);
+      tHipPos = [0, S.hipYStand + 0.06, 0];
+      tHipRot = [0.10 - jv * 0.015, -0.08, 0];
+      tWaistRot = [0.14, 0.04, 0]; tChestRot = [0.08, 0.04, 0];
+      fR = [-0.15, 0.32, -0.18]; fRY = -0.12; fRP = 0.45; toeR = -0.25;
+      fL = [ 0.15, 0.44,  0.22]; fLY =  0.10; fLP = 0.32; toeL = -0.18;
+      gunPos = [-0.13, 0.08, 0.27];
+      gunRot = [0.20 + aimPitch * 0.6, -0.28, 0.06];
+
+    } else if (mode === 'crouch' || mode === 'crouchWalk') {
+      const moving = spd > 0.4 || mode === 'crouchWalk';
+      if (moving) stridePhase += dt * 7.2;
+      const wSin = moving ? Math.sin(stridePhase) : 0;
+      const wCos = moving ? Math.cos(stridePhase) : 0;
+      const liftR = moving ? Math.max(0, wCos) * 0.11 : 0;
+      const liftL = moving ? Math.max(0, -wCos) * 0.11 : 0;
+
+      // Ngồi thấp chuẩn PUBG: hông 0.56m, gối co rộng, chân trụ vững trên Y = 0
+      tHipPos = [moving ? -wSin * 0.025 : 0, 0.565 + (moving ? Math.abs(wSin) * 0.032 : br * 0.006), -0.04];
+      tHipRot = [0.16, moving ? wSin * 0.12 : -0.14, moving ? wSin * 0.04 : 0];
+      tWaistRot = [0.22, moving ? -wSin * 0.14 : 0.06, lean * 0.24];
+      tChestRot = [0.12 + br * 0.012, moving ? -wSin * 0.10 : 0.08, lean * 0.12];
+      tNeckRot = [-0.26 + aimPitch * 0.38, 0, -lean * 0.12];
+      tHeadRot = [-0.18 + aimPitch * 0.42, 0, -lean * 0.08];
+
+      const zAmp = moving ? 0.26 : 0;
+      fR = [-0.18, S.footSoleH + liftR, -0.16 - (moving ? wSin * zAmp - 0.16 : 0)];
+      fL = [ 0.18, S.footSoleH + liftL,  0.18 + (moving ? wSin * zAmp - 0.18 : 0)];
+      fRP = moving ? clamp(wCos * 0.28, -0.22, 0.34) : 0.10;
+      fLP = moving ? clamp(-wCos * 0.28, -0.22, 0.34) : 0;
+      if (fRP > 0) { fR[1] += S.footBallZ * Math.sin(fRP); toeR = -fRP * 0.9; }
+      if (fLP > 0) { fL[1] += S.footBallZ * Math.sin(fLP); toeL = -fLP * 0.9; }
+      poleLegR = [-0.36, 0.12, 1.0];
+      poleLegL = [ 0.36, 0.12, 1.0];
+
+      gunPos = isAim ? [-0.10, 0.12, 0.26] : [-0.14, 0.07, 0.25];
+      gunRot = isAim ? [aimPitch + recoil * 0.12, 0, 0] : [aimPitch * 0.65 + 0.08, -0.25, 0.05];
+
+    } else if (mode === 'strafe') {
+      // Di chuyển ngang chiến thuật: thân trên & súng khóa chết phía trước!
+      stridePhase += dt * 7.8;
+      const sSin = Math.sin(stridePhase);
+      const sCos = Math.cos(stridePhase);
+      const shiftX = sSin * 0.22;
+      tHipPos = [shiftX * 0.45, S.hipYStand - 0.065 + Math.abs(sCos) * 0.032, 0];
+      tHipRot = [0.06, -0.06, -sSin * 0.05];
+      tWaistRot = [0.08, 0.04, sSin * 0.06 + lean * 0.22];
+      tChestRot = [0.05, 0.02, lean * 0.14];
+      fR = [-0.18 + Math.max(0, sSin) * 0.14 - Math.max(0, -sSin) * 0.10, S.footSoleH + Math.max(0, sCos) * 0.09, -0.04];
+      fL = [ 0.18 - Math.max(0, -sSin) * 0.14 + Math.max(0, sSin) * 0.10, S.footSoleH + Math.max(0, -sCos) * 0.09,  0.04];
+      gunPos = [-0.11, 0.12, 0.27];
+      gunRot = [aimPitch + recoil * 0.12, 0, 0];
+
+    } else if ((mode === 'walk' || mode === 'run') && spd > 0.35) {
+      const isSprint = spd > 6.0 && !isAim;
+      const freq = isSprint ? 11.4 : (mode === 'walk' ? 6.8 : 9.0);
+      stridePhase += dt * freq;
+      const sinP = Math.sin(stridePhase);
+      const cosP = Math.cos(stridePhase);
+      const zAmp = isSprint ? 0.44 : (mode === 'walk' ? 0.28 : 0.36);
+      const liftAmp = isSprint ? 0.24 : (mode === 'walk' ? 0.11 : 0.17);
+      const baseH = isSprint ? 0.875 : 0.895;
+
+      // Nhịp nhún trọng tâm 2 lần mỗi chu kỳ bước + đảo hông + xoay ngực ngược chiều!
+      const bob = -Math.abs(sinP) * (isSprint ? 0.058 : 0.036) + (isSprint ? 0.022 : 0.012);
+      const sway = sinP * (isSprint ? 0.032 : 0.022);
+      tHipPos = [sway, baseH + bob, 0];
+      tHipRot = [isSprint ? 0.10 : 0.05, sinP * (isSprint ? 0.16 : 0.11), -sinP * 0.045];
+      tWaistRot = [isSprint ? 0.20 : 0.09, -sinP * (isSprint ? 0.18 : 0.12), lean * 0.22];
+      tChestRot = [isSprint ? 0.12 : 0.05, -sinP * (isSprint ? 0.15 : 0.10), lean * 0.12];
+      tNeckRot = [isSprint ? -0.18 + aimPitch * 0.3 : aimPitch * 0.3, sinP * 0.05, 0];
+      tHeadRot = [isSprint ? -0.10 + aimPitch * 0.4 : aimPitch * 0.4, 0, 0];
+
+      // Quỹ đạo elip bàn chân: chạm gót -> đặt phẳng -> đạp mũi giày gập -> vung gối!
+      const liftR = Math.max(0, cosP) * liftAmp;
+      const liftL = Math.max(0, -cosP) * liftAmp;
+      const zR = sinP * zAmp;
+      const zL = -sinP * zAmp;
+
+      // Foot pitch: dương = nhón gót khi chân lùi sau (-Z); âm = ngước mũi khi vung chạm gót (+Z)!
+      fRP = zR < -0.06 ? clamp((-zR / zAmp) * 0.58, 0, 0.58) : (zR > 0.06 ? clamp(-(zR / zAmp) * 0.28, -0.32, 0) : 0);
+      fLP = zL < -0.06 ? clamp((-zL / zAmp) * 0.58, 0, 0.58) : (zL > 0.06 ? clamp(-(zL / zAmp) * 0.28, -0.32, 0) : 0);
+
+      let yR = S.footSoleH + liftR;
+      let yL = S.footSoleH + liftL;
+      if (fRP > 0) { yR += S.footBallZ * Math.sin(fRP); toeR = -fRP * 0.88; }
+      else if (fRP < 0) { yR += S.footHeelZ * Math.sin(-fRP); toeR = 0.08; }
+      if (fLP > 0) { yL += S.footBallZ * Math.sin(fLP); toeL = -fLP * 0.88; }
+      else if (fLP < 0) { yL += S.footHeelZ * Math.sin(-fLP); toeL = 0.08; }
+
+      fR = [-0.125, yR, zR]; fRY = -0.05;
+      fL = [ 0.125, yL, zL]; fLY =  0.05;
+
+      if (isSprint && !isAim) {
+        // Khi chạy nước rút giữ súng chéo trước ngực gọn gàng, tay đung đưa năng động!
+        gunPos = [-0.15, -0.02 + Math.abs(sinP) * 0.02, 0.24];
+        gunRot = [0.28 + sinP * 0.05, -0.78, 0.28];
+        tClavR = [0.06, -0.10, 0.08];
+        tClavL = [-0.04, 0.08, -0.06];
+      } else {
+        gunPos = isAim ? [-0.10, 0.12, 0.26] : [-0.14, 0.04 + Math.abs(sinP) * 0.015, 0.25];
+        gunRot = isAim ? [aimPitch + recoil * 0.10, 0, 0] : [0.16 + aimPitch * 0.6, -0.34, 0.04];
+      }
+
+    } else if (mode === 'salute') {
+      leftMode = 'free';
+      tHipPos = [0, S.hipYStand + 0.01, 0];
+      tHipRot = [0, 0, 0]; tWaistRot = [-0.02, 0, 0]; tChestRot = [-0.04, 0, 0];
+      fR = [-0.105, S.footSoleH, 0]; fRY = -0.06;
+      fL = [ 0.105, S.footSoleH, 0]; fLY =  0.06;
+      skipArmIK = true;
+      tClavR = [-0.06, 0, -0.18];
+      tClavL = [0, 0, 0.04];
+      // Tay phải giơ thẳng chuẩn điều lệnh chào vành mũ, tay trái khép sát hông
+      armR.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-1.38, -0.25, -1.08)), k);
+      armR.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-1.82, 0, 0.28)), k);
+      armR.wristPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.18, 0, 0)), k);
+      armL.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.05, 0, 0.10)), k);
+      armL.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.22, 0, 0)), k);
+      armL.wristPivot.quaternion.identity();
+      weaponMount.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(1.15, 0.4, 0.6)), k);
+
+    } else if (mode === 'wave') {
+      leftMode = 'free';
+      const wv = Math.sin(breathPhase * 3.8);
+      tHipPos = [Math.sin(breathPhase * 1.9) * 0.025, S.hipYStand + br * 0.01, 0];
+      tHipRot = [0, -0.08, wv * 0.025];
+      tWaistRot = [-0.03, 0.08, -wv * 0.04];
+      tChestRot = [-0.03, 0.06, -wv * 0.04];
+      tHeadRot = [-0.05, 0.08, wv * 0.08];
+      fR = [-0.14, S.footSoleH, -0.04];
+      fL = [ 0.15, S.footSoleH,  0.07];
+      freeLeftTgt = [0.29, -0.22, 0.06];
+      skipArmIK = true;
+      tClavR = [-0.06, 0, -0.24];
+      // Tay phải vẫy cao thân thiện
+      armR.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-2.35, 0.0, -0.58 + wv * 0.28)), k);
+      armR.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.55 - wv * 0.22, 0, 0.18)), k);
+      armR.wristPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0, 0, wv * 0.26)), k);
+      armL.shoulderPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.08, 0, 0.18)), k);
+      armL.elbowPivot.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(-0.36, 0, 0)), k);
+      armL.wristPivot.quaternion.identity();
+      weaponMount.quaternion.slerp(_tQTemp.setFromEuler(_tEuler.set(0.2, 0, 0)), k);
+
+    } else if (isAim) {
+      // Tư thế ngắm bắn chuẩn quân sự (cheek-weld, vai khép, nòng thẳng trục mắt!)
+      tHipPos = [0, S.hipYStand - 0.025 + br * 0.004, 0];
+      tHipRot = [0.04, -0.28, 0];
+      tWaistRot = [0.08, 0.14, lean * 0.24];
+      tChestRot = [0.06, 0.14, lean * 0.14];
+      tNeckRot = [aimPitch * 0.42, 0, -lean * 0.16];
+      tHeadRot = [aimPitch * 0.50, -0.05, 0.08 - lean * 0.10]; // Nghiêng nhẹ má áp báng súng!
+      tClavR = [0.06, -0.14, 0.08];
+      tClavL = [-0.04, 0.10, -0.04];
+      fR = [-0.18, S.footSoleH, -0.15]; fRY = -0.32;
+      fL = [ 0.16, S.footSoleH,  0.14]; fLY =  0.12;
+      gunPos = [-0.105, 0.132 - recoil * 0.015, 0.275 - recoil * 0.075];
+      gunRot = [aimPitch - recoil * 0.11, 0, 0];
+      poleArmR = [-0.95, -0.58, -0.18];
+      poleArmL = [ 0.55, -0.88, -0.18];
+
+    } else {
+      // Idle sống động: hơi đảo trọng tâm sang hai chân nhẹ nhàng
+      const shift = Math.sin(breathPhase * 0.55);
+      tHipPos = [shift * 0.022, S.hipYStand - 0.008 + br * 0.007, 0];
+      tHipRot = [0.02, -0.16 + shift * 0.03, shift * 0.018];
+      tChestRot = [0.02 + br * 0.014, 0.08, -shift * 0.015];
+      tHeadRot = [aimPitch * 0.4, shift * 0.06, 0];
+      gunPos = [-0.16, 0.015 + br * 0.006, 0.245];
+      gunRot = [0.22 + br * 0.01, -0.46, 0.05];
+    }
+
+    /* ---- CỘNG HIỆU ỨNG NHÚN TIẾP ĐẤT (LAND SQUASH) ---- */
+    if (landSquash > 0.01 && mode !== 'prone' && explodeAmt < 0.05) {
+      const sq = Math.sin(landSquash * Math.PI);
+      tHipPos[1] -= sq * 0.16;
+      tWaistRot[0] += sq * 0.26;
+      tChestRot[0] += sq * 0.10;
+      gunPos[1] -= sq * 0.05;
+    }
+
+    /* ---- CỘNG ĐỘNG TÁC NẠP ĐẠN 5 PHA (CHOREGRAPHED RELOAD) ---- */
+    if (reloadProg > 0.005 && !isPan && explodeAmt < 0.05 && !skipArmIK) {
+      if (reloadProg < 0.18) {
+        const a = reloadProg / 0.18;
+        gunRot[2] += a * 0.42; gunRot[0] += a * 0.18; gunRot[1] -= a * 0.16;
+        gunPos[1] -= a * 0.05;
+        tHeadRot[0] += a * 0.26; tHeadRot[1] += a * 0.12;
+        leftMode = 'mag';
+      } else if (reloadProg < 0.38) {
+        const a = (reloadProg - 0.18) / 0.20;
+        gunRot[2] += 0.42; gunRot[0] += 0.18; gunRot[1] -= 0.16; gunPos[1] -= 0.05;
+        tHeadRot[0] += 0.28; tHeadRot[1] += 0.14;
+        leftMode = 'magPull';
+        magShift = [0, -a * 0.22, -a * 0.05];
+      } else if (reloadProg < 0.56) {
+        // Đưa tay trái xuống túi đạn hông lấy băng mới
+        gunRot[2] += 0.38; gunRot[0] += 0.16; gunRot[1] -= 0.14; gunPos[1] -= 0.04;
+        tHeadRot[0] += 0.30; tHeadRot[1] += 0.18;
+        leftMode = 'free';
+        freeLeftTgt = [0.20, -0.34, 0.10];
+        magShift = [0, -0.45, -0.10];
+      } else if (reloadProg < 0.76) {
+        // Đóng băng đạn mới mạnh dứt khoát (nảy súng nhẹ)
+        const a = 1 - (reloadProg - 0.56) / 0.20;
+        const bump = reloadProg > 0.70 ? Math.sin((reloadProg - 0.70) / 0.06 * Math.PI) * 0.032 : 0;
+        gunRot[2] += 0.38; gunRot[0] += 0.16 - bump * 2; gunRot[1] -= 0.14;
+        gunPos[1] -= 0.04 - bump;
+        tHeadRot[0] += 0.24;
+        leftMode = 'magPull';
+        magShift = [0, -a * 0.26, 0];
+      } else if (reloadProg < 0.90) {
+        // Kéo khóa nòng (charging handle / bolt)
+        const pull = Math.sin(((reloadProg - 0.76) / 0.14) * Math.PI);
+        gunRot[2] += 0.24 * (1 - pull * 0.4);
+        gunRot[0] += 0.06;
+        leftMode = 'bolt';
+        magShift = [0, 0, 0];
+      } else {
+        const a = 1 - (reloadProg - 0.90) / 0.10;
+        gunRot[2] += a * 0.16;
+        leftMode = 'foregrip';
+      }
+    }
+    if (curWeaponMesh && curWeaponMesh.userData.setMagOffset) {
+      curWeaponMesh.userData.setMagOffset(magShift[0], magShift[1], magShift[2]);
+    }
+
+    /* ---- CỘNG ĐỘNG TÁC ĐẬP CHẢO CẬN CHIẾN (WINDUP -> SLASH -> RECOVER) ---- */
+    if (meleePulse > 0.01 && isPan && explodeAmt < 0.05) {
+      skipArmIK = false; leftMode = 'free';
+      const tp = 1 - meleePulse; // 0 -> 1
+      if (tp < 0.30) {
+        const a = tp / 0.30;
+        tWaistRot[1] -= a * 0.48; tChestRot[1] -= a * 0.38;
+        gunPos = [-0.34, 0.26 * a, 0.06];
+        gunRot = [-0.65 * a, -1.25 * a, -0.45 * a];
+        freeLeftTgt = [0.22, -0.02, 0.32];
+      } else if (tp < 0.62) {
+        const a = (tp - 0.30) / 0.32;
+        const s = Math.sin(a * Math.PI * 0.5);
+        tWaistRot[1] += lerp(-0.48, 0.58, s); tChestRot[1] += lerp(-0.38, 0.48, s);
+        gunPos = [lerp(-0.34, 0.14, s), lerp(0.26, 0.0, s), lerp(0.06, 0.40, s)];
+        gunRot = [lerp(-0.65, 0.15, s), lerp(-1.25, 0.85, s), lerp(-0.45, 0.72, s)];
+        freeLeftTgt = [0.34, -0.18, -0.08];
+      } else {
+        const a = (tp - 0.62) / 0.38;
+        tWaistRot[1] += lerp(0.58, 0, a); tChestRot[1] += lerp(0.48, 0, a);
+        gunPos = [lerp(0.14, -0.16, a), lerp(0.0, 0.02, a), lerp(0.40, 0.25, a)];
+        gunRot = [lerp(0.15, 0.20, a), lerp(0.85, -0.45, a), lerp(0.72, 0, a)];
+      }
+      poleArmR = [-0.95, 0.0, -0.35];
+    } else if (isPan && !skipArmIK && mode !== 'salute' && mode !== 'wave') {
+      leftMode = 'free';
+      gunPos = [-0.22, -0.02, 0.22];
+      gunRot = [-0.15, -0.25, 0.22];
+      freeLeftTgt = [0.28, -0.22, 0.08];
+    }
+
+    /* ---- LÀM MƯỢT TOÀN BỘ BIẾN KHỚP & CẬP NHẬT CHA-CON ---- */
+    const lerpV = (v, arr, f) => { v.x = lerp(v.x, arr[0], f); v.y = lerp(v.y, arr[1], f); v.z = lerp(v.z, arr[2], f); };
+    lerpV(sm.hipPos, tHipPos, kSlow);
+    lerpV(sm.hipRot, tHipRot, kSlow);
+    lerpV(sm.waistRot, tWaistRot, k);
+    lerpV(sm.chestRot, tChestRot, k);
+    lerpV(sm.neckRot, tNeckRot, k);
+    lerpV(sm.headRot, tHeadRot, k);
+    lerpV(sm.clavRRot, tClavR, k);
+    lerpV(sm.clavLRot, tClavL, k);
+    lerpV(sm.gunPosChest, gunPos, k);
+    lerpV(sm.gunRotRoot, gunRot, k);
+
+    hipMotion.position.copy(sm.hipPos);
+    _tEuler.set(sm.hipRot.x, sm.hipRot.y, sm.hipRot.z, 'YXZ');
+    _tPelvisQ.setFromEuler(_tEuler);
+    hipMotion.quaternion.copy(_tPelvisQ);
+    _tPelvisInvQ.copy(_tPelvisQ).invert();
+
+    _tEuler.set(sm.waistRot.x, sm.waistRot.y, sm.waistRot.z, 'YXZ');
+    _tWaistQ.setFromEuler(_tEuler);
+    waistPivot.quaternion.copy(_tWaistQ);
+
+    _tEuler.set(sm.chestRot.x, sm.chestRot.y, sm.chestRot.z, 'YXZ');
+    _tChestQ.setFromEuler(_tEuler);
+    chestPivot.quaternion.copy(_tChestQ);
+
+    _tEuler.set(sm.neckRot.x, sm.neckRot.y, sm.neckRot.z, 'YXZ');
+    neckPivot.quaternion.setFromEuler(_tEuler);
+    _tEuler.set(sm.headRot.x, sm.headRot.y, sm.headRot.z, 'YXZ');
+    headPivot.quaternion.setFromEuler(_tEuler);
+
+    _tEuler.set(sm.clavRRot.x, sm.clavRRot.y, sm.clavRRot.z, 'YXZ');
+    _tClavRQ.setFromEuler(_tEuler);
+    armR.clavPivot.quaternion.copy(_tClavRQ);
+    _tEuler.set(sm.clavLRot.x, sm.clavLRot.y, sm.clavLRot.z, 'YXZ');
+    _tClavLQ.setFromEuler(_tEuler);
+    armL.clavPivot.quaternion.copy(_tClavLQ);
+
+    // GIẢI 2-BONE IK HAI CHÂN (chạm khít mặt đất Y = 0.000!)
+    if (!skipLegIK) {
+      lerpV(sm.footR, fR, k); lerpV(sm.footL, fL, k);
+      sm.footRPitch = lerp(sm.footRPitch, fRP, k); sm.footLPitch = lerp(sm.footLPitch, fLP, k);
+      sm.footRYaw = lerp(sm.footRYaw, fRY, k); sm.footLYaw = lerp(sm.footLYaw, fLY, k);
+      sm.toeR = lerp(sm.toeR, toeR, k); sm.toeL = lerp(sm.toeL, toeL, k);
+
+      applyLegIK(legR, -1, sm.footR, sm.footRPitch, sm.footRYaw, sm.toeR, _tVec.set(poleLegR[0], poleLegR[1], poleLegR[2]));
+      applyLegIK(legL,  1, sm.footL, sm.footLPitch, sm.footLYaw, sm.toeL, _tVec.set(poleLegL[0], poleLegL[1], poleLegL[2]));
+    }
+
+    // GIẢI 2-BONE IK HAI TAY & KHÓA TRỤC SÚNG CHÍNH XÁC ĐẾN 0.001 rad (KHÔNG TRỄ FRAME!)
+    if (!skipArmIK) {
+      _tChestRootQ.copy(_tPelvisQ).multiply(_tWaistQ).multiply(_tChestQ);
+      _tChestInvQ.copy(_tChestRootQ).invert();
+      _tEuler.set(sm.gunRotRoot.x, sm.gunRotRoot.y, sm.gunRotRoot.z, 'YXZ');
+      _tGunRootQ.setFromEuler(_tEuler);
+      _tGunChestQ.copy(_tChestInvQ).multiply(_tGunRootQ);
+
+      // Tay phải nắm chặt tay cầm súng
+      applyArmIK(armR, -1, sm.gunPosChest, _tVec.set(poleArmR[0], poleArmR[1], poleArmR[2]));
+      armR.wristPivot.quaternion.identity();
+
+      // Khóa trục vũ khí chính xác theo phương ngắm root space!
+      _tQParent.copy(_tClavRQ).multiply(armR.shoulderPivot.quaternion).multiply(armR.elbowPivot.quaternion).multiply(armR.wristPivot.quaternion).invert();
+      weaponMount.quaternion.copy(_tQParent).multiply(_tGunChestQ);
+
+      // Tính điểm đặt tay trái NGAY TRONG FRAME HIỆN TẠI (zero lag!)
+      if (leftMode === 'free' || !curWeaponMesh) {
+        lerpV(sm.leftHandTarget, freeLeftTgt, k);
+      } else {
+        const u = curWeaponMesh.userData;
+        const localAnchor = leftMode === 'bolt' ? u.boltPos
+          : (leftMode === 'mag' ? u.magPos : (leftMode === 'magPull' ? u.magPos : u.fgPos));
+        _tVec.copy(localAnchor);
+        if (leftMode === 'magPull') _tVec.y += magShift[1];
+        if (leftMode === 'bolt' && reloadProg > 0.76) _tVec.z -= Math.sin(((reloadProg - 0.76) / 0.14) * Math.PI) * 0.09;
+        _tVec.applyQuaternion(_tGunChestQ).add(sm.gunPosChest);
+        sm.leftHandTarget.lerp(_tVec, Math.min(1, dt * 24));
+      }
+      applyArmIK(armL, 1, sm.leftHandTarget, _tVec.set(poleArmL[0], poleArmL[1], poleArmL[2]));
+      armL.wristPivot.quaternion.identity();
     }
   };
 
-  // Áp dụng trang phục & vũ khí mặc định ngay lúc khởi tạo
+  // Gán trang phục & vũ khí ban đầu
   applyOutfit(currentOutfit);
   setWeapon(opts.weapon || SaveData.inspectWeapon || 'm416', (SaveData.equippedSkins && SaveData.equippedSkins[opts.weapon || SaveData.inspectWeapon || 'm416']) || 'default');
-  if (opts.initialMode) updateAnim(0.5, { mode: opts.initialMode });
+  updateAnim(0.1, { mode: opts.initialMode || 'idle' });
 
   return {
     root,
@@ -2423,20 +2859,19 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
     setWeapon,
     setBackWeapon,
     setParachute(on) { parachuteGroup.visible = !!on; },
-    setHeadVisible(on) {
-      headGrp.visible = !!on;
-      helmetGroup.visible = !!on;
-      maskGroup.visible = !!on;
-    },
+    setHeadVisible(on) { headGrp.visible = !!on; helmetGroup.visible = !!on; maskGroup.visible = !!on; },
     setFlash(on) { if (curWeaponMesh) curWeaponMesh.userData.setFlash(on); },
     setExploded(on) { explodeTarget = on ? 1 : 0; },
     get exploded() { return explodeTarget > 0.5; },
+    setXRay(on) {
+      xRayOn = !!on;
+      bodyMats.forEach(m => applyXRayToMat(m, xRayOn));
+      armorMats.forEach(m => applyXRayToMat(m, xRayOn));
+    },
+    get xRay() { return xRayOn; },
     getMuzzleWorldPos(out = new THREE.Vector3()) {
-      if (curWeaponMesh && curWeaponMesh.userData.muzzle) {
-        curWeaponMesh.userData.muzzle.getWorldPosition(out);
-      } else {
-        root.getWorldPosition(out); out.y += 1.4;
-      }
+      if (curWeaponMesh && curWeaponMesh.userData.muzzle) curWeaponMesh.userData.muzzle.getWorldPosition(out);
+      else { root.getWorldPosition(out); out.y += 1.4; }
       return out;
     },
     updateAnim
@@ -2444,23 +2879,47 @@ function createCharacterRig(initialOutfit = {}, opts = {}) {
 }
 
 /* =====================================================================
-   PHÒNG SẢNH & TỦ ĐỒ / SOI SÚNG 360° (LOBBY STAGE)
+   PHÒNG SẢNH, SOI SÚNG 360° & PHÒNG THỬ 13 CỬ CHỈ + X-RAY / SLOW-MO
    ===================================================================== */
+const GESTURE_DEFS = [
+  { id: 'idle',       label: 'Đứng' },
+  { id: 'aim',        label: 'Ngắm' },
+  { id: 'fire',       label: 'Bắn giật' },
+  { id: 'reload',     label: 'Nạp đạn' },
+  { id: 'walk',       label: 'Đi bộ' },
+  { id: 'run',        label: 'Chạy' },
+  { id: 'strafe',     label: 'Ngang' },
+  { id: 'crouch',     label: 'Ngồi' },
+  { id: 'crouchWalk', label: 'Đi ngồi' },
+  { id: 'prone',      label: 'Nằm' },
+  { id: 'crawl',      label: 'Bò trườn' },
+  { id: 'jump',       label: 'Nhảy' },
+  { id: 'pan',        label: 'Đập chảo' },
+  { id: 'salute',     label: 'Chào' },
+  { id: 'wave',       label: 'Vẫy tay' }
+];
+
 const LobbyStage = {
   active: true,
-  mode: 'play',        // 'play' | 'locker' | 'inspect'
+  mode: 'play',
   exploded: false,
-  poseList: ['idle', 'aim', 'crouch', 'run', 'salute'],
+  xRay: false,
+  slowMo: false,
+  poseList: GESTURE_DEFS.map(g => g.id),
   poseIdx: 0,
+  testTime: 0,
+  testFireCd: 0,
+  testFlashT: 0,
 
   rig: null,
   inspectRoot: null,
   inspectWeaponMesh: null,
   snowPoints: null,
+  labBar: null,
 
-  orbitYaw: 0.35,
+  orbitYaw: 0.42,
   orbitPitch: 0.14,
-  zoom: 3.55,
+  zoom: 3.45,
   dragging: false,
   lastX: 0, lastY: 0,
 
@@ -2469,10 +2928,8 @@ const LobbyStage = {
     lobbyScene.background = new THREE.Color(0x0f1826);
     lobbyScene.fog = new THREE.Fog(0x0f1826, 8, 28);
 
-    // Ánh sáng studio điện ảnh 3 điểm (Key ấm + Rim xanh Kobalt + Ambient)
-    lobbyScene.add(new THREE.HemisphereLight(0xd9e8ff, 0x1e2530, 0.72));
-
-    const keyLight = new THREE.DirectionalLight(0xfff0d4, 1.35);
+    lobbyScene.add(new THREE.HemisphereLight(0xd9e8ff, 0x1e2530, 0.78));
+    const keyLight = new THREE.DirectionalLight(0xfff0d4, 1.38);
     keyLight.position.set(4.5, 6.2, 5.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -2486,15 +2943,11 @@ const LobbyStage = {
     rimCyan.position.set(-4.2, 3.8, -3.5);
     lobbyScene.add(rimCyan);
 
-    const fillGold = new THREE.PointLight(0xf5b942, 0.55, 10);
-    fillGold.position.set(2.5, 1.5, -2.2);
-    lobbyScene.add(fillGold);
-
-    // Sàn bê tông & bục xoay nhân vật chuẩn DROPZONE
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.78, metalness: 0.25 });
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(14, 48), floorMat);
-    floor.rotation.x = -Math.PI * 0.5;
-    floor.receiveShadow = true;
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(14, 48),
+      new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.78, metalness: 0.25 })
+    );
+    floor.rotation.x = -Math.PI * 0.5; floor.receiveShadow = true;
     lobbyScene.add(floor);
 
     const pedTop = new THREE.Mesh(
@@ -2511,9 +2964,14 @@ const LobbyStage = {
     glowRing.rotation.x = -Math.PI * 0.5; glowRing.position.y = 0.004;
     lobbyScene.add(glowRing);
 
-    // Hậu cảnh nhà chứa chiến thuật tuyết (Cột tôn sóng, thùng gỗ, mảng đèn neon)
-    const wallMat = new THREE.MeshStandardMaterial({ map: TexLib.getCorrugatedMetal(), roughness: 0.62, metalness: 0.48 });
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 0.35), wallMat);
+    const grid = new THREE.GridHelper(6, 12, 0x38bdf8, 0x243242);
+    grid.position.y = 0.002;
+    lobbyScene.add(grid);
+
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(16, 6.2, 0.35),
+      new THREE.MeshStandardMaterial({ map: TexLib.getCorrugatedMetal(), roughness: 0.62, metalness: 0.48 })
+    );
     backWall.position.set(0, 3.1, -5.2);
     lobbyScene.add(backWall);
 
@@ -2525,55 +2983,112 @@ const LobbyStage = {
       lobbyScene.add(box);
     });
 
-    const neonBar = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-    neonBar.position.set(0, 3.4, -4.95);
-    lobbyScene.add(neonBar);
-
-    // Hạt bụi tuyết bay lơ lửng trong sảnh
-    const snCount = 140;
-    const snPos = new Float32Array(snCount * 3);
+    const snCount = 120, snPos = new Float32Array(snCount * 3);
     for (let i = 0; i < snCount; i++) {
-      snPos[i * 3] = rand(-5.5, 5.5);
-      snPos[i * 3 + 1] = rand(0.2, 4.8);
-      snPos[i * 3 + 2] = rand(-4.5, 3.5);
+      snPos[i * 3] = rand(-5.5, 5.5); snPos[i * 3 + 1] = rand(0.2, 4.8); snPos[i * 3 + 2] = rand(-4.5, 3.5);
     }
     const snGeo = new THREE.BufferGeometry();
     snGeo.setAttribute('position', new THREE.BufferAttribute(snPos, 3));
-    this.snowPoints = new THREE.Points(snGeo, new THREE.PointsMaterial({ color: 0xdbeafe, size: 0.045, transparent: true, opacity: 0.65 }));
+    this.snowPoints = new THREE.Points(snGeo, new THREE.PointsMaterial({ color: 0xdbeafe, size: 0.04, transparent: true, opacity: 0.58 }));
     lobbyScene.add(this.snowPoints);
 
-    // Nhân vật 3D chính ở sảnh
     const wId = SaveData.inspectWeapon || 'm416';
-    this.rig = createCharacterRig(SaveData.equippedOutfit, {
-      weapon: wId,
-      initialMode: 'idle'
-    });
-    this.rig.setBackWeapon('pan', SaveData.equippedSkins.pan || 'default');
+    this.rig = createCharacterRig(SaveData.equippedOutfit, { weapon: wId, initialMode: 'idle' });
+    this.rig.setBackWeapon('pan', (SaveData.equippedSkins && SaveData.equippedSkins.pan) || 'default');
     lobbyScene.add(this.rig.root);
 
-    // Phòng Soi Súng 360° riêng
     this.inspectRoot = new THREE.Group();
     this.inspectRoot.position.set(0, 1.15, 0);
     this.inspectRoot.visible = false;
     lobbyScene.add(this.inspectRoot);
-    this.refreshInspectWeapon(wId, SaveData.equippedSkins[wId] || 'default');
+    this.refreshInspectWeapon(wId);
 
+    this.injectLabUI();
     this.bindPointer();
+  },
+
+  /* Bảng thử nghiệm 13 cử chỉ + X-Ray Khớp + Slow-Mo 0.25x ngay trong Tủ Đồ */
+  injectLabUI() {
+    if (document.getElementById('rig-lab-bar')) return;
+    const style = document.createElement('style');
+    style.textContent = `
+      #rig-lab-bar {
+        position: fixed; left: 24px; bottom: 68px; z-index: 26;
+        max-width: min(510px, 52vw); display: flex; flex-wrap: wrap; gap: 5px;
+        padding: 8px 10px; border-radius: 10px;
+        background: rgba(10, 16, 25, 0.88); border: 1px solid rgba(56, 189, 248, 0.35);
+        backdrop-filter: blur(8px);
+      }
+      #rig-lab-bar .lab-btn {
+        padding: 5px 9px; border-radius: 6px; font-size: 11px; font-weight: 800;
+        background: rgba(255,255,255,0.08); color: #dbeafe; border: 1px solid transparent;
+      }
+      #rig-lab-bar .lab-btn:hover { background: rgba(255,255,255,0.16); }
+      #rig-lab-bar .lab-btn.active { border-color: #f5b942; color: #ffe08a; background: rgba(245,185,66,0.2); }
+      #rig-lab-bar .lab-btn.xray.active { border-color: #38bdf8; color: #7dd3fc; background: rgba(56,189,248,0.22); }
+    `;
+    document.head.appendChild(style);
+
+    const bar = document.createElement('div');
+    bar.id = 'rig-lab-bar';
+    bar.className = 'hidden';
+    bar.innerHTML = GESTURE_DEFS.map(g =>
+      `<button class="lab-btn${g.id === 'idle' ? ' active' : ''}" data-gesture="${g.id}">${g.label}</button>`
+    ).join('') +
+      `<button class="lab-btn xray" id="btn-lab-xray">💀 X-Ray Khớp</button>` +
+      `<button class="lab-btn xray" id="btn-lab-slow">🐢 0.25x</button>`;
+    document.body.appendChild(bar);
+    this.labBar = bar;
+
+    bar.querySelectorAll('[data-gesture]').forEach(btn => btn.addEventListener('click', () => {
+      this.setPose(btn.dataset.gesture);
+      SFX.uiClick();
+    }));
+    document.getElementById('btn-lab-xray').addEventListener('click', (e) => {
+      this.xRay = !this.xRay;
+      if (this.rig) this.rig.setXRay(this.xRay);
+      e.currentTarget.classList.toggle('active', this.xRay);
+      SFX.uiClick();
+    });
+    document.getElementById('btn-lab-slow').addEventListener('click', (e) => {
+      this.slowMo = !this.slowMo;
+      e.currentTarget.classList.toggle('active', this.slowMo);
+      SFX.uiClick();
+    });
+  },
+
+  setPose(poseId) {
+    const idx = this.poseList.indexOf(poseId);
+    if (idx < 0) return;
+    this.poseIdx = idx;
+    this.testTime = 0;
+    this.testFireCd = 0;
+    if (this.mode === 'inspect') this.setMode('locker');
+    if (this.rig) {
+      const wantPan = poseId === 'pan';
+      const wId = wantPan ? 'pan' : (SaveData.inspectWeapon || 'm416');
+      this.rig.setWeapon(wId, (SaveData.equippedSkins && SaveData.equippedSkins[wId]) || 'default');
+      this.rig.setBackWeapon(wantPan ? (SaveData.inspectWeapon || 'm416') : 'pan', (SaveData.equippedSkins && SaveData.equippedSkins.pan) || 'default');
+    }
+    if (this.labBar) {
+      this.labBar.querySelectorAll('[data-gesture]').forEach(b => b.classList.toggle('active', b.dataset.gesture === poseId));
+    }
+    const poseBtn = document.getElementById('btn-pose-toggle');
+    const g = GESTURE_DEFS[this.poseIdx];
+    if (poseBtn && g) poseBtn.textContent = `🧍 ${g.label}`;
+    return poseId;
   },
 
   bindPointer() {
     GameCanvas.addEventListener('pointerdown', (e) => {
       if (!this.active || (typeof Match !== 'undefined' && Match.active)) return;
-      this.dragging = true;
-      this.lastX = e.clientX; this.lastY = e.clientY;
+      this.dragging = true; this.lastX = e.clientX; this.lastY = e.clientY;
     });
     window.addEventListener('pointermove', (e) => {
       if (!this.dragging || !this.active || (typeof Match !== 'undefined' && Match.active)) return;
-      const dx = e.clientX - this.lastX;
-      const dy = e.clientY - this.lastY;
+      this.orbitYaw += (e.clientX - this.lastX) * 0.008;
+      this.orbitPitch = clamp(this.orbitPitch + (e.clientY - this.lastY) * 0.005, -0.35, 0.72);
       this.lastX = e.clientX; this.lastY = e.clientY;
-      this.orbitYaw += dx * 0.008;
-      this.orbitPitch = clamp(this.orbitPitch + dy * 0.005, -0.35, 0.72);
     });
     window.addEventListener('pointerup', () => { this.dragging = false; });
     GameCanvas.addEventListener('wheel', (e) => {
@@ -2584,6 +3099,7 @@ const LobbyStage = {
 
   setActive(on) {
     this.active = !!on;
+    if (this.labBar) this.labBar.classList.toggle('hidden', !on || this.mode === 'play');
   },
 
   setMode(mode) {
@@ -2591,44 +3107,37 @@ const LobbyStage = {
     const isInspect = mode === 'inspect';
     if (this.rig) this.rig.root.visible = !isInspect;
     if (this.inspectRoot) this.inspectRoot.visible = isInspect;
+    if (this.labBar) this.labBar.classList.toggle('hidden', !this.active || mode === 'play');
     if (isInspect) {
-      this.zoom = 2.05;
-      this.orbitPitch = 0.08;
-      this.orbitYaw = 0.55;
+      this.zoom = 2.05; this.orbitPitch = 0.08; this.orbitYaw = 0.55;
       this.refreshInspectWeapon(SaveData.inspectWeapon || 'm416');
     } else if (mode === 'locker') {
-      this.zoom = this.exploded ? 4.2 : 3.35;
-      this.orbitPitch = 0.12;
-      this.orbitYaw = 0.28;
+      this.zoom = this.exploded ? 4.2 : 3.25; this.orbitPitch = 0.12;
     } else {
-      this.zoom = 3.55;
-      this.orbitPitch = 0.10;
-      this.orbitYaw = 0.25;
+      this.zoom = 3.45; this.orbitPitch = 0.10;
     }
   },
 
   setExploded(on) {
     this.exploded = !!on;
     if (this.rig) this.rig.setExploded(this.exploded);
-    if (this.mode !== 'inspect') {
-      this.zoom = this.exploded ? 4.2 : 3.35;
-    }
+    if (this.mode !== 'inspect') this.zoom = this.exploded ? 4.2 : 3.25;
   },
 
   refreshCharacter() {
     if (!this.rig) return;
     this.rig.applyOutfit(SaveData.equippedOutfit);
-    const wId = SaveData.inspectWeapon || 'm416';
+    const poseId = this.poseList[this.poseIdx] || 'idle';
+    const wId = poseId === 'pan' ? 'pan' : (SaveData.inspectWeapon || 'm416');
     this.rig.setWeapon(wId, (SaveData.equippedSkins && SaveData.equippedSkins[wId]) || 'default');
     this.rig.setBackWeapon('pan', (SaveData.equippedSkins && SaveData.equippedSkins.pan) || 'default');
   },
 
   refreshInspectWeapon(wId, skinId = null) {
     if (!this.inspectRoot) return;
-    while (this.inspectRoot.children.length) this.inspectRoot.remove(this.inspectRoot.children[0]);
+    clearGroup(this.inspectRoot);
     const useSkin = skinId || (SaveData.equippedSkins && SaveData.equippedSkins[wId]) || 'default';
     const mesh = createWeaponMesh(wId, useSkin, { scale: 2.5 });
-    // Căn tâm hình học khẩu súng đúng gốc xoay 360°
     const off = mesh.userData.centerOffset || new THREE.Vector3();
     mesh.position.set(-off.x * 2.5, -off.y * 2.5, -off.z * 2.5);
     this.inspectRoot.add(mesh);
@@ -2636,50 +3145,88 @@ const LobbyStage = {
   },
 
   cyclePose() {
-    this.poseIdx = (this.poseIdx + 1) % this.poseList.length;
-    return this.poseList[this.poseIdx];
+    const next = this.poseList[(this.poseIdx + 1) % this.poseList.length];
+    return this.setPose(next);
   },
 
-  update(dt) {
+  update(rawDt) {
     if (!this.active) return;
+    const dt = rawDt * (this.slowMo ? 0.25 : 1.0);
+    this.testTime += dt;
+    this.testFlashT = Math.max(0, this.testFlashT - dt);
 
-    // Bụi tuyết rơi nhẹ liên tục
     if (this.snowPoints) {
       const pos = this.snowPoints.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) - dt * 0.35;
+        let y = pos.getY(i) - rawDt * 0.32;
         if (y < 0.05) y = 4.6;
         pos.setY(i, y);
       }
       pos.needsUpdate = true;
     }
 
-    // Tự quay chậm khi soi súng 360° mà người dùng không kéo chuột
-    if (this.mode === 'inspect' && !this.dragging) {
-      this.orbitYaw += dt * 0.42;
+    if (this.mode === 'inspect' && !this.dragging) this.orbitYaw += rawDt * 0.42;
+
+    const poseId = this.poseList[this.poseIdx] || 'idle';
+    let animParams = { mode: poseId, moveSpeed: 0, onGround: true };
+
+    // Mô phỏng vòng lặp động tác trực tiếp cho các cử chỉ thử nghiệm
+    if (poseId === 'walk') {
+      animParams = { mode: 'walk', moveSpeed: 3.6 };
+    } else if (poseId === 'run') {
+      animParams = { mode: 'run', moveSpeed: 8.0 };
+    } else if (poseId === 'crouchWalk') {
+      animParams = { mode: 'crouchWalk', moveSpeed: 3.8 };
+    } else if (poseId === 'crawl') {
+      animParams = { mode: 'prone', moveSpeed: 2.2 };
+    } else if (poseId === 'reload') {
+      animParams = { mode: 'aim', isAiming: true, reloadProg: (this.testTime % 2.4) / 2.4 };
+    } else if (poseId === 'fire') {
+      this.testFireCd -= dt;
+      let kick = 0;
+      if (this.testFireCd <= 0) {
+        this.testFireCd = 0.13; this.testFlashT = 0.05; kick = 1.0;
+        if (this.rig) SFX.gunshot(SaveData.inspectWeapon || 'm416', 0.25);
+      }
+      animParams = { mode: 'aim', isAiming: true, recoilKick: Math.max(kick, this.testFlashT > 0 ? 0.65 : 0.0) };
+    } else if (poseId === 'pan') {
+      const cyc = (this.testTime % 1.35) / 1.35;
+      animParams = { mode: 'idle', meleePulse: cyc < 0.72 ? (1 - cyc / 0.72) : 0 };
+    } else if (poseId === 'jump') {
+      const t = this.testTime % 1.8;
+      if (t < 0.9) {
+        const arc = Math.sin((t / 0.9) * Math.PI);
+        if (this.rig) this.rig.root.position.y = arc * 0.65;
+        animParams = { mode: 'jump', onGround: false, jumpVel: Math.cos((t / 0.9) * Math.PI) * 8 };
+      } else {
+        if (this.rig) this.rig.root.position.y = 0;
+        animParams = { mode: 'idle', onGround: true };
+      }
     }
 
     if (this.rig) {
+      if (poseId !== 'jump') this.rig.root.position.y = 0;
       this.rig.root.rotation.y = this.mode === 'inspect' ? 0 : this.orbitYaw;
-      this.rig.updateAnim(dt, {
-        mode: this.poseList[this.poseIdx] || 'idle',
-        moveSpeed: this.poseList[this.poseIdx] === 'run' ? 5.2 : 0
-      });
+      this.rig.setFlash(this.testFlashT > 0);
+      this.rig.updateAnim(dt, animParams);
     }
+
     if (this.inspectRoot && this.mode === 'inspect') {
       this.inspectRoot.rotation.set(this.orbitPitch * 0.65, this.orbitYaw, 0);
       this.inspectRoot.position.y = 1.15 + Math.sin(performance.now() * 0.002) * 0.035;
     }
 
-    // Đặt camera lệch sang phải một chút khi mở Tủ Đồ để nhân vật nằm thoáng bên trái!
-    const tgtX = (this.mode === 'locker' || this.mode === 'inspect') ? 0.56 : 0.0;
-    const tgtY = this.mode === 'inspect' ? 1.15 : (this.exploded ? 1.24 : 0.98);
+    const isProneView = (poseId === 'prone' || poseId === 'crawl') && !this.exploded && this.mode !== 'inspect';
+    const tgtX = (this.mode === 'locker' || this.mode === 'inspect') ? 0.54 : 0.0;
+    const tgtY = this.mode === 'inspect' ? 1.15 : (this.exploded ? 1.24 : (isProneView ? 0.36 : 0.96));
     const camDist = this.mode === 'inspect' ? Math.max(1.6, this.zoom) : this.zoom;
-    const desiredCamY = this.mode === 'inspect' ? 1.25 + this.orbitPitch * 0.5 : clamp(tgtY + 0.38 + this.orbitPitch * 2.1, 0.42, 3.2);
+    const desiredCamY = this.mode === 'inspect'
+      ? 1.25 + this.orbitPitch * 0.5
+      : clamp(tgtY + 0.34 + this.orbitPitch * 1.9, 0.34, 3.2);
 
-    lobbyCam.position.x = damp(lobbyCam.position.x, tgtX, 8, dt);
-    lobbyCam.position.y = damp(lobbyCam.position.y, desiredCamY, 8, dt);
-    lobbyCam.position.z = damp(lobbyCam.position.z, camDist, 8, dt);
+    lobbyCam.position.x = damp(lobbyCam.position.x, tgtX, 8, rawDt);
+    lobbyCam.position.y = damp(lobbyCam.position.y, desiredCamY, 8, rawDt);
+    lobbyCam.position.z = damp(lobbyCam.position.z, camDist, 8, rawDt);
     lobbyCam.lookAt(tgtX, tgtY, 0);
   },
 
