@@ -1,410 +1,2095 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <title>Element Wars: Final Fusion - Ultimate NPC</title>
-    <style>
-        :root {
-            --bg: #05050a; --panel: #16213e; --accent: #e94560;
-            --fire: #ff4757; --water: #2e86de; --earth: #2ed573; --thunder: #f1c40f;
-            --wind: #48dbfb; --dark: #5f27cd; --light: #f7f1e3;
-        }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
-        
-        /* HUD */
-        .hud { display: flex; width: 100%; background: var(--panel); padding: 15px; justify-content: space-around; border-bottom: 3px solid var(--accent); z-index: 100; box-shadow: 0 4px 20px rgba(0,0,0,0.8); }
-        .stat { font-size: 1.1rem; font-weight: bold; text-transform: uppercase; }
-        .gold-txt { color: #f1c40f; } .hp-txt { color: #ff4757; }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Poké Mega 6v6 — Đấu Bài Cày Chay</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg-2: #121933;
+    --card: #182246;
+    --card-2: #202c58;
+    --border: rgba(148, 163, 255, 0.22);
+    --text: #eef2ff;
+    --muted: #9aa7d1;
+    --gold: #fbbf24;
+    --gold-2: #f59e0b;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --red: #fb7185;
+    --purple: #a78bfa;
+    --r-color: #60a5fa;
+    --sr-color: #c084fc;
+    --ssr-color: #fbbf24;
+    --ur-color: #fb7185;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at top right, #1e2a5a 0%, var(--bg) 52%, #070a16 100%);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  button {
+    font-family: inherit; cursor: pointer; border: none; color: inherit;
+    transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+  }
+  button:active:not(:disabled) { transform: scale(0.95); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .app {
+    display: flex; flex-direction: column; height: 100dvh; max-width: 1280px; margin: 0 auto;
+    position: relative;
+  }
 
-        /* Main Layout */
-        .main-container { display: flex; gap: 20px; padding: 20px; width: 1200px; justify-content: center; align-items: flex-start; }
-        
-        /* Synergy Panel */
-        .synergy-list { width: 200px; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; font-size: 0.8rem; }
-        .syn-item { margin-bottom: 8px; opacity: 0.3; transition: 0.3s; padding: 4px; border-radius: 4px; }
-        .syn-active { opacity: 1; background: rgba(255,255,255,0.1); border-left: 3px solid var(--thunder); }
+  /* Top Resource Bar */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px;
+    background: rgba(11, 16, 32, 0.88);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    flex-wrap: wrap;
+    z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .pokeball-logo {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(to bottom, #ef4444 0 46%, #111 46% 54%, #f8fafc 54% 100%);
+    border: 2px solid #fff; position: relative; box-shadow: 0 0 12px rgba(239,68,68,0.45);
+  }
+  .pokeball-logo::after {
+    content: ""; position: absolute; width: 9px; height: 9px; border-radius: 50%;
+    background: #fff; border: 2px solid #111; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  }
+  .brand h1 { font-size: 15px; margin: 0; letter-spacing: 0.3px; }
+  .brand .cp-badge { font-size: 11px; color: var(--gold); font-weight: 700; }
+  .resources { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .res {
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(32, 44, 88, 0.9); border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .res .lbl { color: var(--muted); font-weight: 600; font-size: 10px; }
+  .top-actions { display: flex; gap: 6px; }
+  .icon-btn {
+    padding: 5px 9px; border-radius: 10px; background: var(--card-2);
+    border: 1px solid var(--border); font-size: 13px;
+  }
+  .icon-btn:hover { filter: brightness(1.15); }
 
-        /* Board */
-        .board { display: grid; grid-template-columns: repeat(7, 80px); grid-template-rows: repeat(6, 80px); gap: 6px; background: #0f3460; padding: 12px; border-radius: 12px; border: 4px solid #1a1a2e; position: relative; }
-        .cell { width: 80px; height: 80px; background: rgba(255,255,255,0.02); border-radius: 8px; display: flex; justify-content: center; align-items: center; position: relative; }
-        .cell.enemy-zone { background: rgba(233, 69, 96, 0.05); }
-        .cell.highlight { background: rgba(255, 255, 255, 0.1); }
+  /* Main Content Area */
+  .main {
+    flex: 1; overflow-y: auto; padding: 12px; padding-bottom: 18px;
+    scrollbar-width: thin; scrollbar-color: #334177 transparent;
+  }
+  .tab-pane { display: none; animation: fadeIn 0.2s ease; }
+  .tab-pane.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
-        /* Unit & VFX */
-        .unit { width: 70px; height: 70px; border-radius: 10px; position: absolute; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; font-weight: bold; border: 2px solid rgba(255,255,255,0.2); transition: transform 0.2s, top 0.4s, left 0.4s, opacity 0.5s; }
-        
-        /* Hiệu ứng quân địch rơi xuống */
-        .enemy-unit { animation: dropIn 0.6s cubic-bezier(0.17, 0.67, 0.83, 0.67); }
-        @keyframes dropIn {
-            from { transform: translateY(-500px) scale(2); opacity: 0; }
-            to { transform: translateY(0) scale(1); opacity: 1; }
-        }
+  /* Bottom Navigation */
+  .nav {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
+    padding: 6px 8px; background: rgba(11, 16, 32, 0.95);
+    border-top: 1px solid var(--border); z-index: 20;
+  }
+  .nav-btn {
+    background: transparent; color: var(--muted); border-radius: 12px;
+    padding: 6px 2px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 700; position: relative;
+  }
+  .nav-btn .ico { font-size: 18px; }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(167,139,250,0.22));
+    color: #fff; box-shadow: inset 0 0 0 1px rgba(125,211,252,0.4);
+  }
+  .dot-alert {
+    position: absolute; top: 3px; right: 18%; width: 8px; height: 8px;
+    background: #ef4444; border-radius: 50%; border: 1px solid #fff;
+  }
 
-        .unit.ult-ready { animation: pulse-gold 0.8s infinite; border-color: gold; }
-        @keyframes pulse-gold { 0% { box-shadow: 0 0 0px gold; } 50% { box-shadow: 0 0 15px gold; } 100% { box-shadow: 0 0 0px gold; } }
+  /* Common UI */
+  .panel {
+    background: linear-gradient(180deg, rgba(24,34,70,0.92), rgba(18,25,51,0.95));
+    border: 1px solid var(--border); border-radius: 16px; padding: 12px;
+    box-shadow: var(--shadow); margin-bottom: 12px;
+  }
+  .panel-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .panel-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 6px; margin: 0; }
+  .btn {
+    padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 800;
+    background: var(--card-2); border: 1px solid var(--border);
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn-primary {
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    border-color: rgba(147,197,253,0.45);
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #f59e0b, #ea580c);
+    color: #fff; border-color: rgba(253,224,71,0.55);
+  }
+  .btn-green {
+    background: linear-gradient(135deg, #059669, #10b981);
+    border-color: rgba(110,231,183,0.5);
+  }
+  .btn-red {
+    background: linear-gradient(135deg, #e11d48, #be123c);
+    border-color: rgba(253,164,175,0.45);
+  }
+  .btn-sm { padding: 4px 8px; font-size: 11px; border-radius: 8px; }
 
-        .hp-bar { width: 85%; height: 5px; background: #333; border-radius: 3px; margin-top: 5px; overflow: hidden; }
-        .hp-fill { height: 100%; background: #2ecc71; width: 100%; transition: width 0.3s; }
-        .mp-bar { width: 85%; height: 3px; background: #333; margin-top: 2px; border-radius: 2px; }
-        .mp-fill { height: 100%; background: #a29bfe; width: 0%; transition: width 0.3s; }
-        .unit-star { color: gold; position: absolute; top: 1px; font-size: 11px; }
-        .items-icons { position: absolute; bottom: 12px; font-size: 10px; }
+  /* Type & Rarity Pills */
+  .pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 800;
+    color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  }
+  .rar-R { --rar: var(--r-color); }
+  .rar-SR { --rar: var(--sr-color); }
+  .rar-SSR { --rar: var(--ssr-color); }
+  .rar-UR { --rar: var(--ur-color); }
+  .rar-badge {
+    font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 5px;
+    background: var(--rar); color: #090d1a; letter-spacing: 0.3px;
+  }
+  .rar-UR .rar-badge {
+    background: linear-gradient(90deg, #fb7185, #fbbf24, #38bdf8); color: #0b1020;
+  }
 
-        .vfx-text { position: absolute; font-weight: bold; pointer-events: none; animation: float-up 0.8s forwards; z-index: 100; font-size: 14px; }
-        @keyframes float-up { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-40px); opacity: 0; } }
+  /* Mode Cards */
+  .mode-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .mode-card {
+    border-radius: 14px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    border: 1px solid var(--border); position: relative; overflow: hidden;
+  }
+  .mode-tower { background: linear-gradient(135deg, #312e81, #4c1d95); }
+  .mode-boss { background: linear-gradient(135deg, #7f1d1d, #9a3412); }
+  .mode-card h3 { margin: 0 0 3px; font-size: 14px; }
+  .mode-card p { margin: 0; font-size: 11px; color: #e2e8f0; opacity: 0.9; }
 
-        /* Tộc hệ màu sắc */
-        .fire { background: var(--fire); } .water { background: var(--water); } .earth { background: var(--earth); }
-        .thunder { background: var(--thunder); color: #000; } .wind { background: var(--wind); } 
-        .dark { background: var(--dark); } .light { background: var(--light); color: #333; }
+  /* Campaign Stage List */
+  .region-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }
+  .stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .stage-card {
+    background: rgba(15, 22, 46, 0.9); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px; transition: border-color 0.15s;
+  }
+  .stage-card.boss { border-color: rgba(251,191,36,0.55); background: linear-gradient(180deg, rgba(69,26,3,0.4), rgba(15,22,46,0.95)); }
+  .stage-card.locked { opacity: 0.55; }
+  .stage-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .stage-name { font-weight: 800; font-size: 13px; }
+  .stage-sub { font-size: 11px; color: var(--muted); }
+  .stage-enemies { display: flex; gap: 4px; align-items: center; }
+  .mini-ava {
+    width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .mini-ava img, .mini-ava svg { width: 100%; height: 100%; object-fit: contain; }
+  .stage-rewards { display: flex; flex-wrap: wrap; gap: 4px; font-size: 10px; color: #fde68a; }
+  .stage-actions { display: flex; gap: 6px; margin-top: auto; }
+  .stars { color: #fbbf24; font-size: 12px; letter-spacing: 1px; }
 
-        /* Shop Area */
-        .shop-area { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-        .shop { display: flex; gap: 10px; background: var(--panel); padding: 15px; border-radius: 12px; border: 2px solid #333; justify-content: center; }
-        .shop-slot { width: 105px; height: 140px; background: #0f3460; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; border: 2px solid transparent; transition: 0.2s; text-align: center; }
-        .shop-slot:hover { border-color: var(--accent); transform: translateY(-3px); }
-        .shop-slot.empty { background: rgba(0,0,0,0.4); border: 1px dashed #444; pointer-events: none; opacity: 0.1; }
-        .price { color: #f1c40f; font-weight: bold; margin-top: 8px; }
+  /* Formation 6v6 */
+  .formation-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
+  @media (max-width: 820px) { .formation-layout { grid-template-columns: 1fr; } }
+  .synergy-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .syn-chip {
+    font-size: 11px; padding: 4px 8px; border-radius: 999px; font-weight: 700;
+    background: rgba(52,211,153,0.16); border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7;
+  }
+  .syn-chip.off { background: rgba(148,163,184,0.1); border-color: var(--border); color: var(--muted); }
+  .grid-6-wrap {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    background: radial-gradient(circle at center, rgba(56,189,248,0.1), transparent 70%);
+    padding: 10px; border-radius: 14px; border: 1px dashed rgba(148,163,255,0.28);
+  }
+  .col-label { text-align: center; font-size: 11px; font-weight: 800; color: var(--cyan); margin-bottom: 6px; }
+  .col-slots { display: flex; flex-direction: column; gap: 8px; }
+  .slot-box {
+    height: 92px; border-radius: 12px; border: 2px dashed rgba(148,163,255,0.3);
+    background: rgba(10,15,30,0.6); display: flex; align-items: center; justify-content: center;
+    padding: 6px; cursor: pointer; position: relative; transition: all 0.14s ease;
+  }
+  .slot-box.hover, .slot-box:hover { border-color: var(--gold); background: rgba(251,191,36,0.1); }
+  .slot-box.filled { border-style: solid; border-color: var(--rar, var(--border)); background: linear-gradient(135deg, rgba(24,34,70,0.95), rgba(15,23,42,0.95)); }
+  .slot-idx { position: absolute; top: 4px; left: 6px; font-size: 9px; color: var(--muted); font-weight: 800; }
+  .slot-rm {
+    position: absolute; top: 4px; right: 4px; width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(225,29,72,0.85); color: #fff; font-size: 11px; line-height: 1; display: flex; align-items: center; justify-content: center;
+  }
+  .slot-inner { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .slot-sprite { width: 64px; height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .slot-sprite img, .slot-sprite svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
+  .slot-meta { font-size: 11px; line-height: 1.35; overflow: hidden; }
+  .slot-meta .nm { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        /* Controls */
-        .sell-zone { width: 100%; height: 40px; background: rgba(233, 69, 96, 0.1); border: 2px dashed var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--accent); font-size: 0.9rem; }
-        .btn { padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; color: white; transition: 0.2s; }
-        .btn-roll { background: #533483; } .btn-exp { background: #341f97; } .btn-fight { background: var(--accent); font-size: 1.1rem; box-shadow: 0 4px 10px rgba(233, 69, 96, 0.4); }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  /* Roster Cards */
+  .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .poke-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 8px; }
+  .poke-card {
+    background: linear-gradient(180deg, rgba(32,44,88,0.92), rgba(14,20,42,0.96));
+    border: 2px solid var(--rar, var(--border)); border-radius: 14px; padding: 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    position: relative; transition: transform 0.14s, box-shadow 0.14s;
+  }
+  .poke-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+  .poke-card.selected { box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(56,189,248,0.7); }
+  .poke-card.in-team::after {
+    content: "RA TRẬN"; position: absolute; top: 5px; left: 5px; font-size: 8px; font-weight: 900;
+    background: #10b981; color: #052e16; padding: 1px 4px; border-radius: 4px;
+  }
+  .poke-card .top-r { position: absolute; top: 5px; right: 5px; }
+  .poke-card .art { width: 78px; height: 78px; display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+  .poke-card .art img, .poke-card .art svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0,0,0,0.5)); }
+  .poke-card .nm { font-size: 12px; font-weight: 800; text-align: center; }
+  .poke-card .lv { font-size: 10px; color: var(--muted); }
+  .evo-dot {
+    position: absolute; bottom: 6px; right: 6px; width: 16px; height: 16px; border-radius: 50%;
+    background: #fbbf24; color: #0b1020; font-size: 10px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 
-        #msg-log { height: 25px; color: #f1c40f; font-weight: bold; text-align: center; margin-bottom: 5px; }
-    </style>
+  /* Gacha */
+  .banner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+  .gacha-card {
+    border-radius: 16px; padding: 16px; border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden;
+  }
+  .gacha-std { background: linear-gradient(135deg, #1e3a8a, #0f172a); }
+  .gacha-prem { background: linear-gradient(135deg, #581c87, #831843, #7c2d12); border-color: rgba(251,191,36,0.5); }
+  .pity-bar { height: 8px; border-radius: 99px; background: rgba(0,0,0,0.45); overflow: hidden; border: 1px solid var(--border); }
+  .pity-fill { height: 100%; background: linear-gradient(90deg, #fbbf24, #fb7185); transition: width 0.3s; }
+  .pull-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 10px; }
+  .pull-item {
+    border-radius: 12px; padding: 8px; text-align: center; border: 2px solid var(--rar);
+    background: rgba(11,16,32,0.9); animation: popIn 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .pull-item img, .pull-item svg { width: 64px; height: 64px; object-fit: contain; }
+  @keyframes popIn { from { transform: scale(0.2) rotate(-10deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+
+  /* Shop & Quests */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .two-col { grid-template-columns: 1fr; } }
+  .item-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px; border-radius: 12px; background: rgba(10,15,30,0.6); border: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .item-row h4 { margin: 0 0 2px; font-size: 13px; }
+  .item-row p { margin: 0; font-size: 11px; color: var(--muted); }
+  .prog { height: 6px; width: 130px; max-width: 100%; border-radius: 99px; background: rgba(255,255,255,0.1); margin-top: 4px; overflow: hidden; }
+  .prog > div { height: 100%; background: var(--green); }
+
+  /* Pokedex */
+  .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+  .dex-card {
+    border-radius: 12px; padding: 8px; text-align: center; border: 1px solid var(--border);
+    background: rgba(14,20,42,0.85); cursor: pointer;
+  }
+  .dex-card.unowned img, .dex-card.unowned svg { filter: brightness(0) opacity(0.35); }
+  .dex-card img, .dex-card svg { width: 64px; height: 64px; object-fit: contain; }
+
+  /* Modal */
+  .modal-back {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.78); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; padding: 12px; z-index: 90;
+  }
+  .modal-back.show { display: flex; }
+  .modal {
+    width: 100%; max-width: 620px; max-height: 90dvh; overflow-y: auto;
+    background: linear-gradient(180deg, #172042, #0d1328);
+    border: 1px solid rgba(148,163,255,0.35); border-radius: 18px; padding: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65); position: relative;
+  }
+  .modal-close {
+    position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(255,255,255,0.12); font-size: 16px;
+  }
+  .detail-hero { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .detail-art {
+    width: 132px; height: 132px; border-radius: 16px; padding: 8px; flex-shrink: 0;
+    background: radial-gradient(circle, rgba(255,255,255,0.14), rgba(0,0,0,0.35));
+    border: 2px solid var(--rar); display: flex; align-items: center; justify-content: center;
+  }
+  .detail-art img, .detail-art svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0,0,0,0.55)); }
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+  .stat-box { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 10px; padding: 6px; text-align: center; }
+  .stat-box .k { font-size: 10px; color: var(--muted); }
+  .stat-box .v { font-size: 14px; font-weight: 800; }
+  .skill-box { background: rgba(0,0,0,0.28); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
+  .skill-box b { color: var(--gold); }
+  .upgrade-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+
+  /* Full-screen Battle Arena */
+  .battle-overlay {
+    position: fixed; inset: 0; z-index: 80;
+    background: linear-gradient(180deg, #0b1630 0%, #102a43 45%, #12263a 100%);
+    display: none; flex-direction: column;
+  }
+  .battle-overlay.show { display: flex; }
+  .battle-hud {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 14px; background: rgba(5,10,24,0.85); border-bottom: 1px solid var(--border);
+  }
+  .arena-wrap {
+    flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(ellipse at 50% 62%, rgba(56,189,248,0.18), transparent 60%),
+      radial-gradient(ellipse at 20% 20%, rgba(251,191,36,0.08), transparent 40%),
+      linear-gradient(180deg, #0d1b3e 0%, #1b365d 52%, #183a37 53%, #0d2224 100%);
+  }
+  .arena-stage {
+    position: relative; width: 100%; max-width: 1120px; height: 100%; max-height: 540px;
+    display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; gap: 16px;
+  }
+  .arena-stage.shake { animation: arenaShake 0.3s ease; }
+  @keyframes arenaShake {
+    0%,100% { transform: translate(0,0); }
+    20% { transform: translate(-7px, 4px); }
+    40% { transform: translate(7px, -5px); }
+    60% { transform: translate(-5px, -3px); }
+    80% { transform: translate(5px, 4px); }
+  }
+  #fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  #dmg-layer { position: absolute; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+  .team-side { display: flex; gap: 14px; height: 100%; align-items: center; z-index: 10; }
+  .arena-col { display: flex; flex-direction: column; justify-content: space-around; height: 92%; gap: 8px; }
+  .unit {
+    width: 112px; height: 118px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    transition: transform 0.18s ease, opacity 0.3s ease, filter 0.2s ease; cursor: default;
+  }
+  @media (max-width: 760px) {
+    .arena-stage { padding: 8px 6px; gap: 6px; }
+    .team-side { gap: 4px; }
+    .unit { width: 78px; height: 92px; }
+  }
+  .unit.dead { opacity: 0.18; filter: grayscale(1); transform: scale(0.85); }
+  .unit.acting { z-index: 25; }
+  .unit.hit { animation: unitHit 0.26s ease; }
+  @keyframes unitHit {
+    0%,100% { filter: none; }
+    50% { filter: brightness(2.4) drop-shadow(0 0 12px #fb7185); transform: translateX(8px); }
+  }
+  .unit.enemy.hit { animation: unitHitEnemy 0.26s ease; }
+  @keyframes unitHitEnemy {
+    0%,100% { filter: none; }
+    50% { filter: brightness(2.4) drop-shadow(0 0 12px #fb7185); transform: translateX(-8px); }
+  }
+  .unit-shadow {
+    position: absolute; bottom: 2px; width: 72%; height: 14px; border-radius: 50%;
+    background: rgba(0,0,0,0.42);
+  }
+  .unit-sprite {
+    width: 82px; height: 82px; position: relative; z-index: 2; display: flex; align-items: center; justify-content: center;
+    animation: idleBob 2.2s ease-in-out infinite;
+  }
+  @media (max-width: 760px) { .unit-sprite { width: 58px; height: 58px; } }
+  .unit.enemy .unit-sprite img, .unit.enemy .unit-sprite svg { transform: scaleX(-1); }
+  .unit-sprite img, .unit-sprite svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.55)); }
+  @keyframes idleBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .unit-bars {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 92px; z-index: 5;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  @media (max-width: 760px) { .unit-bars { width: 70px; } }
+  .unit-name-mini {
+    font-size: 9px; font-weight: 800; text-align: center; text-shadow: 0 1px 3px #000;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bar-hp, .bar-rage {
+    height: 6px; border-radius: 99px; background: rgba(0,0,0,0.65); overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+  }
+  .bar-rage { height: 4px; }
+  .bar-hp > div { height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 0.2s; }
+  .unit.enemy .bar-hp > div { background: linear-gradient(90deg, #ef4444, #fb7185); }
+  .bar-rage > div { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); transition: width 0.2s; }
+  .unit-shield {
+    position: absolute; inset: 10px 6px 6px; border-radius: 50%;
+    border: 2px solid rgba(56,189,248,0.85); box-shadow: inset 0 0 14px rgba(56,189,248,0.45);
+    pointer-events: none; z-index: 3; display: none;
+  }
+  .unit.shielded .unit-shield { display: block; }
+  .unit.rage-ready { cursor: pointer; }
+  .unit.rage-ready .unit-sprite { filter: drop-shadow(0 0 12px #fbbf24) drop-shadow(0 0 22px #f59e0b); }
+  .ult-tag {
+    position: absolute; bottom: 8px; right: 2px; background: linear-gradient(135deg,#fbbf24,#ef4444);
+    color: #fff; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 6px;
+    z-index: 8; animation: pulse 0.8s infinite; display: none;
+  }
+  .unit.rage-ready .ult-tag { display: block; }
+
+  .move-banner {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, rgba(15,23,42,0.92), transparent);
+    padding: 5px 28px; font-weight: 900; font-size: 14px; color: var(--gold);
+    text-shadow: 0 2px 8px rgba(0,0,0,0.8); z-index: 40; pointer-events: none;
+    opacity: 0; transition: opacity 0.18s; white-space: nowrap;
+  }
+  .move-banner.show { opacity: 1; }
+  .float-txt {
+    position: absolute; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    pointer-events: none; animation: floatUp 0.95s ease-out forwards; transform: translate(-50%, 0);
+    white-space: nowrap;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(1.2); }
+    25% { transform: translate(-50%, -18px) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -56px) scale(0.92); }
+  }
+  .battle-log {
+    height: 92px; overflow-y: auto; background: rgba(5,10,24,0.94); border-top: 1px solid var(--border);
+    padding: 6px 14px; font-size: 12px; line-height: 1.5; color: #cbd5e1;
+  }
+  .toast-box {
+    position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+    z-index: 120; display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .toast {
+    background: rgba(15,23,42,0.95); border: 1px solid var(--gold); color: #fff;
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5); animation: fadeIn 0.18s ease;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 11px; }
+  .center { text-align: center; }
+</style>
 </head>
 <body>
-
-<div class="hud">
-    <div class="stat gold-txt">💰 Vàng: <span id="gold">20</span>G</div>
-    <div class="stat hp-txt">❤️ Máu: <span id="hp">100</span></div>
-    <div class="stat">⭐ Cấp: <span id="lvl">1</span> (<span id="pop">0</span>/<span id="max-pop">1</span>)</div>
-    <div class="stat">⚔️ Vòng: <span id="round">1</span></div>
-</div>
-
-<div class="main-container">
-    <div class="synergy-list" id="synergies"></div>
-
-    <div id="game-center">
-        <div id="msg-log">Sắp xếp đội hình và chiến đấu!</div>
-        <div class="board" id="board"></div>
-        
-        <div class="shop-area">
-            <div class="shop" id="shop"></div>
-            <div style="display:flex; gap:10px; margin: 10px 0;">
-                <div class="sell-zone" id="sell-zone">KÉO VÀO ĐÂY ĐỂ BÁN (2G)</div>
-                <div class="sell-zone" id="item-zone" style="color: #48dbfb; border-color: #48dbfb; background: rgba(72, 219, 251, 0.1);">KHO ĐỒ: <span id="inventory-count">0</span></div>
-            </div>
-            <div style="display:flex; gap:10px; justify-content: center;">
-                <button class="btn btn-exp" onclick="buyExp()">LÊN CẤP (4G)</button>
-                <button class="btn btn-roll" onclick="rollShop()">LÀM MỚI (2G)</button>
-                <button class="btn btn-fight" id="fight-btn" onclick="startCombat()">XUẤT QUÂN!</button>
-            </div>
-        </div>
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="pokeball-logo"></div>
+      <div>
+        <h1>Poké Mega 6v6</h1>
+        <div class="cp-badge">⚡ Lực chiến: <span id="hud-cp">0</span></div>
+      </div>
     </div>
+    <div class="resources">
+      <div class="res" title="Vàng"><span>🪙</span><span id="res-gold">0</span></div>
+      <div class="res" title="Kẹo EXP"><span>🍬</span><span id="res-exp">0</span></div>
+      <div class="res" title="Kim Cương (Cày chay)"><span>💎</span><span id="res-gem">0</span></div>
+      <div class="res" title="Đá Tiến Hóa"><span>🔮</span><span id="res-stone">0</span></div>
+      <div class="res" title="Vé Thường"><span>⚪</span><span id="res-t1">0</span></div>
+      <div class="res" title="Vé Cao Cấp"><span>🟣</span><span id="res-t2">0</span></div>
+      <div class="res" title="Xu Tháp"><span>🏆</span><span id="res-coin">0</span></div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-art-mode" title="Chuyển chế độ ảnh Pokédex / Vector">🖼️</button>
+      <button class="icon-btn" id="btn-sound" title="Bật/Tắt âm thanh">🔊</button>
+      <button class="icon-btn" id="btn-settings" title="Lưu / Đặt lại">⚙️</button>
+    </div>
+  </header>
+
+  <!-- MAIN TABS -->
+  <main class="main">
+    <!-- 1. CAMPAIGN -->
+    <section id="tab-campaign" class="tab-pane active">
+      <div class="mode-strip">
+        <div class="mode-card mode-tower">
+          <div>
+            <h3>🗼 Tháp Đấu Trường</h3>
+            <p>Tầng hiện tại: <b id="tower-floor-lbl">1</b> • Cày Đá Tiến Hóa &amp; Xu Tháp</p>
+          </div>
+          <button class="btn btn-gold" onclick="startTowerBattle()">Leo Tháp</button>
+        </div>
+        <div class="mode-card mode-boss">
+          <div>
+            <h3>🔥 Boss Thần Thoại</h3>
+            <p id="boss-desc">Đánh 10 lượt gây sát thương lớn nhận nhiều Vàng &amp; KC</p>
+          </div>
+          <button class="btn btn-red" id="btn-boss-fight" onclick="startBossBattle()">Khiêu Chiến</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">🗺️ Cốt Truyện Vượt Ải (100% Cày Chay)</h2>
+          <div class="small muted">Đạt 3⭐ mở khóa <b>Càn Quét</b> nhanh</div>
+        </div>
+        <div class="region-tabs" id="region-tabs"></div>
+        <div class="stage-grid" id="stage-grid"></div>
+      </div>
+    </section>
+
+    <!-- 2. FORMATION 6v6 -->
+    <section id="tab-formation" class="tab-pane">
+      <div class="formation-layout">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🛡️ Đội Hình 6v6</h2>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-green btn-sm" onclick="autoBestFormation()">⚡ Xếp nhanh</button>
+              <button class="btn btn-sm" onclick="clearFormation()">Bỏ hết</button>
+            </div>
+          </div>
+          <div class="synergy-bar" id="synergy-bar"></div>
+          <div class="grid-6-wrap">
+            <div>
+              <div class="col-label">HÀNG SAU (BẢO VỆ)</div>
+              <div class="col-slots" id="slots-back"></div>
+            </div>
+            <div>
+              <div class="col-label">HÀNG TRƯỚC (CHỊU ĐÒN)</div>
+              <div class="col-slots" id="slots-front"></div>
+            </div>
+          </div>
+          <div class="small muted" style="margin-top:8px;">
+            💡 Chọn 1 Pokémon bên kho rồi bấm vào ô (hoặc kéo-thả trực tiếp) để xếp/đổi vị trí. Hàng trước chịu đòn trước, hàng sau an toàn tung chiêu nộ!
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🎒 Kho Pokémon Ra Trận</h2>
+            <span class="small muted" id="pick-hint">Đang chọn: Không</span>
+          </div>
+          <div class="poke-grid" id="form-roster"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. POKEMON ROSTER -->
+    <section id="tab-roster" class="tab-pane">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">⚡ Nuôi Dưỡng &amp; Tiến Hóa (<span id="roster-count">0</span>)</h2>
+          <div class="small muted">Bấm vào thẻ để Up cấp / Tiến hóa / Tăng sao / Đột phá</div>
+        </div>
+        <div class="filter-row" id="roster-filters"></div>
+        <div class="poke-grid" id="main-roster"></div>
+      </div>
+    </section>
+
+    <!-- 4. GACHA -->
+    <section id="tab-gacha" class="tab-pane">
+      <div class="banner-grid">
+        <div class="gacha-card gacha-std">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">⚪ Cầu Thường (Poké Ball)</h3>
+            <span class="pill" style="background:#2563eb;">Cày ải rớt rất nhiều</span>
+          </div>
+          <p class="small" style="margin:0; opacity:0.9;">Tỷ lệ: <b>R 75%</b> • <b>SR 22%</b> • <b>SSR 3%</b>. Trùng tự quy đổi thành Mảnh tăng sao!</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto;">
+            <button class="btn btn-primary" onclick="doPull('std', 1)">Quay x1 (1⚪)</button>
+            <button class="btn btn-primary" onclick="doPull('std', 10)">Quay x10 (10⚪)</button>
+          </div>
+        </div>
+
+        <div class="gacha-card gacha-prem">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">🟣 Cầu Cao Cấp (Master Ball)</h3>
+            <span class="pill" style="background:#db2777;">Bảo hiểm SSR/UR</span>
+          </div>
+          <p class="small" style="margin:0; opacity:0.9;">Tỷ lệ: <b>R 45%</b> • <b>SR 38%</b> • <b>SSR 14%</b> • <b>UR 3%</b> (Mewtwo, Rayquaza, Lugia, Ho-Oh, Kyogre, Groudon, Darkrai...)</p>
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; margin-bottom:3px;">
+              <span>Thanh Bảo Hiểm SSR/UR:</span>
+              <b><span id="pity-num">0</span> / 50</b>
+            </div>
+            <div class="pity-bar"><div class="pity-fill" id="pity-fill" style="width:0%"></div></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto;">
+            <button class="btn btn-gold" onclick="doPull('prem', 1)">Quay x1 (1🟣 / 160💎)</button>
+            <button class="btn btn-gold" onclick="doPull('prem', 10)">Quay x10 (10🟣 / 1500💎)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="pull-panel" style="display:none; margin-top:12px;">
+        <div class="panel-header">
+          <h3 class="panel-title">✨ Kết Quả Triệu Hồi</h3>
+          <button class="btn btn-sm" onclick="document.getElementById('pull-panel').style.display='none'">Ẩn</button>
+        </div>
+        <div class="pull-results" id="pull-results"></div>
+      </div>
+    </section>
+
+    <!-- 5. SHOP & QUESTS -->
+    <section id="tab-shop" class="tab-pane">
+      <div class="two-col">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🛒 Cửa Hàng Cày Chay</h2>
+            <button class="btn btn-sm" onclick="refreshShop()">🔄 Làm mới (50💎)</button>
+          </div>
+          <div id="shop-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">📜 Nhiệm Vụ &amp; Thành Tựu</h2>
+            <span class="small muted">Nhận thưởng miễn phí</span>
+          </div>
+          <div id="quest-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. POKEDEX -->
+    <section id="tab-dex" class="tab-pane">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">📖 Pokédex (<span id="dex-count">0/0</span>)</h2>
+          <span class="small" style="color:var(--gold);">Mở khóa loài mới nhận +50💎 ngay tại đây!</span>
+        </div>
+        <div class="dex-grid" id="dex-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="nav">
+    <button class="nav-btn active" data-tab="campaign"><span class="ico">⚔️</span><span>Đấu Ải</span></button>
+    <button class="nav-btn" data-tab="formation"><span class="ico">🛡️</span><span>Đội Hình</span></button>
+    <button class="nav-btn" data-tab="roster"><span class="ico">🐾</span><span>Pokémon</span><span class="dot-alert" id="dot-roster" style="display:none;"></span></button>
+    <button class="nav-btn" data-tab="gacha"><span class="ico">🎱</span><span>Chiêu Mộ</span></button>
+    <button class="nav-btn" data-tab="shop"><span class="ico">🛒</span><span>Cửa Hàng</span><span class="dot-alert" id="dot-quest" style="display:none;"></span></button>
+    <button class="nav-btn" data-tab="dex"><span class="ico">📖</span><span>Pokédex</span></button>
+  </nav>
 </div>
+
+<!-- DETAIL / SETTINGS / RESULT MODAL -->
+<div class="modal-back" id="modal-back" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<!-- FULL-SCREEN 6V6 BATTLE ARENA -->
+<div class="battle-overlay" id="battle-overlay">
+  <div class="battle-hud">
+    <div>
+      <div style="font-weight:900; font-size:14px;" id="bt-title">Trận Đấu 6v6</div>
+      <div class="small muted">Lượt <b id="bt-turn">1</b> / <span id="bt-max-turn">20</span></div>
+    </div>
+    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+      <button class="btn btn-sm" id="bt-speed-btn" onclick="cycleBattleSpeed()">Tốc độ x1</button>
+      <button class="btn btn-sm btn-green" id="bt-auto-btn" onclick="toggleAutoUlt()">Auto Nộ: BẬT</button>
+      <button class="btn btn-sm btn-gold" onclick="skipBattle()">⏩ Bỏ qua</button>
+      <button class="btn btn-sm btn-red" onclick="abortBattle()">Thoát</button>
+    </div>
+  </div>
+  <div class="arena-wrap" id="arena-wrap">
+    <div class="move-banner" id="move-banner"></div>
+    <div class="arena-stage" id="arena-stage">
+      <div class="team-side" id="side-player">
+        <div class="arena-col" id="p-col-back"></div>
+        <div class="arena-col" id="p-col-front"></div>
+      </div>
+      <div class="team-side" id="side-enemy">
+        <div class="arena-col" id="e-col-front"></div>
+        <div class="arena-col" id="e-col-back"></div>
+      </div>
+    </div>
+    <canvas id="fx-canvas"></canvas>
+    <div id="dmg-layer"></div>
+  </div>
+  <div class="battle-log" id="battle-log"></div>
+</div>
+
+<div class="toast-box" id="toast-box"></div>
 
 <script>
-    const CONFIG = {
-        TYPES: {
-            fire: { n: 'Hỏa', c: 'fire', hp: 130, atk: 50, mpM: 100, s: 'Bộc Phá' },
-            water: { n: 'Thủy', c: 'water', hp: 220, atk: 25, mpM: 80, s: 'Hồi Xuân' },
-            earth: { n: 'Thổ', c: 'earth', hp: 400, atk: 18, mpM: 120, s: 'Thạch Giáp' },
-            thunder: { n: 'Lôi', c: 'thunder', hp: 110, atk: 40, mpM: 70, s: 'Tê Liệt' },
-            wind: { n: 'Phong', c: 'wind', hp: 150, atk: 30, mpM: 90, s: 'Ảnh Tử' },
-            dark: { n: 'Ám', c: 'dark', hp: 160, atk: 40, mpM: 100, s: 'Ma Hút' },
-            light: { n: 'Quang', c: 'light', hp: 140, atk: 25, mpM: 140, s: 'Thánh Quang' }
-        },
-        SYNERGIES: {
-            fire: { req: 3, b: 'Toàn đội +40% Công' },
-            water: { req: 3, b: 'Hồi 10% HP mỗi turn' },
-            earth: { req: 3, b: 'Giảm 30% sát thương nhận' },
-            thunder: { req: 2, b: 'Tăng 50% Mana khởi đầu' }
-        },
-        ITEMS: [
-            { n: 'Kiếm', atk: 25, hp: 0, i: '⚔️' },
-            { n: 'Giáp', atk: 0, hp: 200, i: '🛡️' },
-            { n: 'Trượng', atk: 15, hp: 80, i: '🪄' }
-        ]
-    };
+// ===================== 1. TYPES & POKEDEX DATA =====================
+const TYPES = {
+  fire:     { n: 'Lửa',      c: '#f97316', i: '🔥' },
+  water:    { n: 'Nước',     c: '#0ea5e9', i: '💧' },
+  grass:    { n: 'Cỏ',       c: '#22c55e', i: '🌿' },
+  electric: { n: 'Điện',     c: '#eab308', i: '⚡' },
+  psychic:  { n: 'Tâm linh', c: '#ec4899', i: '🔮' },
+  dark:     { n: 'Bóng tối', c: '#64748b', i: '🌑' },
+  dragon:   { n: 'Rồng',     c: '#6366f1', i: '🐉' },
+  steel:    { n: 'Thép',     c: '#94a3b8', i: '🛡️' },
+  fairy:    { n: 'Tiên',     c: '#f472b6', i: '✨' },
+  fighting: { n: 'Giác đấu', c: '#dc2626', i: '🥊' },
+  ground:   { n: 'Đất',      c: '#b45309', i: '⛰️' },
+  rock:     { n: 'Đá',       c: '#a8a29e', i: '🪨' },
+  ghost:    { n: 'Ma',       c: '#7c3aed', i: '👻' },
+  ice:      { n: 'Băng',     c: '#22d3ee', i: '❄️' },
+  normal:   { n: 'Thường',   c: '#a3a3a3', i: '⭐' },
+  flying:   { n: 'Bay',      c: '#60a5fa', i: '🪽' },
+  poison:   { n: 'Độc',      c: '#9333ea', i: '☠️' },
+  bug:      { n: 'Côn trùng',c: '#84cc16', i: '🐞' },
+};
 
-    let G = {
-        gold: 20, hp: 100, round: 1, lvl: 1, exp: 0,
-        units: [], enemies: [], shop: [], inventory: [],
-        isCombat: false
-    };
+const TYPE_ADV = {
+  fire:     { s: ['grass','ice','bug','steel'], w: ['water','rock','ground'] },
+  water:    { s: ['fire','ground','rock'], w: ['grass','electric'] },
+  grass:    { s: ['water','ground','rock'], w: ['fire','ice','flying','poison','bug'] },
+  electric: { s: ['water','flying'], w: ['ground'] },
+  ice:      { s: ['grass','ground','flying','dragon'], w: ['fire','fighting','rock','steel'] },
+  fighting: { s: ['normal','ice','rock','dark','steel'], w: ['flying','psychic','fairy'] },
+  poison:   { s: ['grass','fairy'], w: ['ground','psychic'] },
+  ground:   { s: ['fire','electric','poison','rock','steel'], w: ['water','grass','ice'] },
+  flying:   { s: ['grass','fighting','bug'], w: ['electric','ice','rock'] },
+  psychic:  { s: ['fighting','poison'], w: ['bug','ghost','dark'] },
+  bug:      { s: ['grass','psychic','dark'], w: ['fire','flying','rock'] },
+  rock:     { s: ['fire','ice','flying','bug'], w: ['water','grass','fighting','ground','steel'] },
+  ghost:    { s: ['psychic','ghost'], w: ['dark'] },
+  dragon:   { s: ['dragon'], w: ['ice','fairy'] },
+  dark:     { s: ['psychic','ghost'], w: ['fighting','bug','fairy'] },
+  steel:    { s: ['ice','rock','fairy'], w: ['fire','fighting','ground'] },
+  fairy:    { s: ['fighting','dragon','dark'], w: ['poison','steel'] },
+  normal:   { s: [], w: ['fighting'] },
+};
 
-    function init() {
-        const board = document.getElementById('board');
-        board.innerHTML = '';
-        for (let y = 0; y < 6; y++) {
-            for (let x = 0; x < 7; x++) {
-                const cell = document.createElement('div');
-                cell.className = `cell ${y < 3 ? 'enemy-zone' : ''}`;
-                cell.id = `cell-${x}-${y}`;
-                cell.ondragover = e => { e.preventDefault(); cell.classList.add('highlight'); };
-                cell.ondragleave = () => cell.classList.remove('highlight');
-                cell.ondrop = e => handleDrop(e, x, y);
-                cell.onclick = () => useItemOnUnit(x, y);
-                board.appendChild(cell);
-            }
-        }
-        
-        document.getElementById('sell-zone').ondragover = e => e.preventDefault();
-        document.getElementById('sell-zone').ondrop = e => {
-            const id = e.dataTransfer.getData('uid');
-            const u = G.units.find(un => un.id == id);
-            if (u) {
-                G.units = G.units.filter(un => un.id != id);
-                G.gold += 2; log("Đã bán quân! +2G");
-                render(); updateUI();
-            }
-        };
-        rollShop(true);
+function getTypeMult(atkType, defTypes) {
+  const row = TYPE_ADV[atkType];
+  if (!row) return 1;
+  let m = 1;
+  defTypes.forEach(dt => {
+    if (row.s.includes(dt)) m *= 1.32;
+    else if (row.w.includes(dt)) m *= 0.82;
+  });
+  return Math.max(0.7, Math.min(1.5, m));
+}
+
+// 42 iconic Pokémon with accurate National Pokédex IDs, evolutions & themed move effects
+const SPECIES = {
+  1:   { id:1,   n:'Bulbasaur',  r:'R',   t:['grass','poison'],  hp:450, atk:65,  def:34, spd:45, evo:{to:2, lv:10, stone:2},   s1:{n:'Roi Mây', p:1.0, tgt:'single_front', fx:'leaf'},     ult:{n:'Bão Lá Xanh', p:1.35, tgt:'row', fx:'solar'}, desc:'Cơ thể mang hạt giống lớn dần theo ánh nắng.' },
+  2:   { id:2,   n:'Ivysaur',    r:'SR',  t:['grass','poison'],  hp:640, atk:88,  def:48, spd:58, evo:{to:3, lv:20, stone:5},   s1:{n:'Phi Điệp Lá', p:1.05, tgt:'single_front', fx:'leaf'}, ult:{n:'Quang Hợp Bảo Hộ', p:0.95, tgt:'heal_all', fx:'heal'}, desc:'Nụ hoa trên lưng hút năng lượng để sẵn sàng nở rộ.' },
+  3:   { id:3,   n:'Venusaur',   r:'SSR', t:['grass','poison'],  hp:940, atk:122, def:72, spd:76, evo:null, s1:{n:'Dây Leo Gai', p:1.1, tgt:'single_front', fx:'leaf'}, ult:{n:'Tia Mặt Trời', p:1.5, tgt:'all', fx:'solar'}, desc:'Bông hoa khổng lồ tỏa hương và bắn ra tia sáng mặt trời hủy diệt.' },
+
+  4:   { id:4,   n:'Charmander', r:'R',   t:['fire'],            hp:400, atk:78,  def:26, spd:56, evo:{to:5, lv:10, stone:2},   s1:{n:'Đốm Lửa', p:1.05, tgt:'single_front', fx:'fire'},    ult:{n:'Vòng Xoáy Lửa', p:1.48, tgt:'row', fx:'fire_big'}, desc:'Ngọn lửa ở đuôi thể hiện sức sống của Charmander.' },
+  5:   { id:5,   n:'Charmeleon', r:'SR',  t:['fire'],            hp:580, atk:104, def:38, spd:70, evo:{to:6, lv:20, stone:5},   s1:{n:'Vuốt Rực Cháy', p:1.1, tgt:'single_front', fx:'fire'}, ult:{n:'Phun Lửa', p:1.65, tgt:'col', fx:'fire_big'}, desc:'Rất hiếu chiến, thường vung đuôi lửa quét sạch đối thủ.' },
+  6:   { id:6,   n:'Charizard',  r:'SSR', t:['fire','flying'],   hp:860, atk:144, def:58, spd:92, evo:null, s1:{n:'Phun Lửa Cao Áp', p:1.15, tgt:'single_front', fx:'fire'}, ult:{n:'Đại Tự Bộc Hỏa', p:1.62, tgt:'all', fx:'fire_big'}, desc:'Phun ra ngọn lửa nóng đến mức có thể làm tan chảy cả đá tảng.' },
+
+  7:   { id:7,   n:'Squirtle',   r:'R',   t:['water'],           hp:480, atk:62,  def:40, spd:44, evo:{to:8, lv:10, stone:2},   s1:{n:'Súng Nước', p:1.0, tgt:'single_front', fx:'water'},  ult:{n:'Vỏ Bọc Thủy Lực', p:1.2, tgt:'self_shield', fx:'water_big'}, desc:'Thu mình vào chiếc mai cứng chắc rồi phản công bằng tia nước.' },
+  8:   { id:8,   n:'Wartortle',  r:'SR',  t:['water'],           hp:690, atk:82,  def:58, spd:56, evo:{to:9, lv:20, stone:5},   s1:{n:'Xung Thủy', p:1.05, tgt:'single_front', fx:'water'},  ult:{n:'Sóng Bọt', p:1.35, tgt:'row', fx:'water_big'}, desc:'Chiếc đuôi bông xù là biểu tượng của tuổi thọ và bản lĩnh.' },
+  9:   { id:9,   n:'Blastoise',  r:'SSR', t:['water'],           hp:1060, atk:118, def:86, spd:70, evo:null, s1:{n:'Pháo Nước', p:1.05, tgt:'single_front', fx:'water'}, ult:{n:'Thủy Pháo Liên Kích', p:1.48, tgt:'row', fx:'water_big'}, desc:'Hai khẩu pháo trên mai bắn nước với áp lực xuyên thủng thép dày.' },
+
+  25:  { id:25,  n:'Pikachu',    r:'R',   t:['electric'],        hp:390, atk:76,  def:24, spd:74, evo:{to:26, lv:16, stone:3},  s1:{n:'Tia Chớp', p:1.05, tgt:'single_front', fx:'elec'},   ult:{n:'Mười Vạn Vôn', p:1.65, tgt:'single_back', fx:'elec_big'}, desc:'Tích điện ở hai má đỏ rồi phóng sét tốc độ cực cao.' },
+  26:  { id:26,  n:'Raichu',     r:'SR',  t:['electric'],        hp:600, atk:112, def:38, spd:98, evo:null, s1:{n:'Sét Đánh', p:1.1, tgt:'single_front', fx:'elec'}, ult:{n:'Bão Điện Từ', p:1.48, tgt:'all', fx:'elec_big'}, desc:'Đuôi dài đóng vai trò như cột thu lôi bảo vệ cơ thể khỏi quá tải.' },
+
+  92:  { id:92,  n:'Gastly',     r:'R',   t:['ghost','poison'],  hp:360, atk:82,  def:22, spd:68, evo:{to:93, lv:10, stone:2},  s1:{n:'Bóng Đêm', p:1.05, tgt:'single_back', fx:'dark'},    ult:{n:'Ám Khí Ma Quái', p:1.45, tgt:'row', fx:'dark_big'}, desc:'Cơ thể cấu tạo từ khí độc bí ẩn có thể len lỏi qua mọi bức tường.' },
+  93:  { id:93,  n:'Haunter',    r:'SR',  t:['ghost','poison'],  hp:540, atk:108, def:34, spd:84, evo:{to:94, lv:20, stone:5},  s1:{n:'Vuốt Bóng Ma', p:1.1, tgt:'single_back', fx:'dark'}, ult:{n:'Quả Cầu Bóng Tối', p:1.7, tgt:'single_back', fx:'dark_big'}, desc:'Ẩn mình trong bóng tối để đột kích hàng sau của đối thủ.' },
+  94:  { id:94,  n:'Gengar',     r:'SSR', t:['ghost','poison'],  hp:800, atk:152, def:50, spd:106, evo:null, s1:{n:'Hắc Ảnh Trảm', p:1.15, tgt:'single_back', fx:'dark'}, ult:{n:'Cơn Ác Mộng', p:1.95, tgt:'single_back', fx:'dark_big'}, desc:'Kẻ săn mồi hàng sau chuyên gieo rắc bóng tối và nụ cười rợn người.' },
+
+  129: { id:129, n:'Magikarp',   r:'R',   t:['water'],           hp:380, atk:45,  def:26, spd:60, evo:{to:130, lv:14, stone:3}, s1:{n:'Vùng Vẫy', p:0.9, tgt:'single_front', fx:'water'},  ult:{n:'Quẫy Nước Quyết Tâm', p:1.25, tgt:'single_front', fx:'water'}, desc:'Yếu ớt lúc đầu nhưng hãy kiên nhẫn luyện cấp để hóa Rồng!' },
+  130: { id:130, n:'Gyarados',   r:'SSR', t:['water','flying'],  hp:940, atk:142, def:62, spd:82, evo:null, s1:{n:'Răng Nanh Băng', p:1.1, tgt:'single_front', fx:'water'}, ult:{n:'Cuồng Nộ Thủy Long', p:1.68, tgt:'row', fx:'water_big'}, desc:'Khi nổi giận sẽ tạo ra những cơn bão biển khủng khiếp.' },
+
+  131: { id:131, n:'Lapras',     r:'SR',  t:['water','ice'],     hp:840, atk:86,  def:58, spd:60, evo:null, s1:{n:'Tia Băng', p:1.05, tgt:'single_front', fx:'ice'}, ult:{n:'Khúc Hát Đại Dương', p:1.0, tgt:'heal_all', fx:'heal'}, desc:'Loài Pokémon hiền lành có tiếng hát chữa lành cho cả đội.' },
+  133: { id:133, n:'Eevee',      r:'R',   t:['normal'],          hp:420, atk:64,  def:30, spd:58, evo:{to:197, lv:16, stone:3}, s1:{n:'Tấn Công Nhanh', p:1.0, tgt:'single_front', fx:'aura'}, ult:{n:'Ánh Sao Thích Nghi', p:1.2, tgt:'heal_low', fx:'heal'}, desc:'Cấu trúc gen bất ổn cho phép tiến hóa đa dạng theo môi trường.' },
+  197: { id:197, n:'Umbreon',    r:'SR',  t:['dark'],            hp:860, atk:80,  def:72, spd:68, evo:null, s1:{n:'Đánh Lén', p:1.0, tgt:'single_back', fx:'dark'}, ult:{n:'Hắc Nguyệt Hộ Thể', p:1.2, tgt:'heal_all', fx:'dark_big'}, desc:'Các vòng trên thân tỏa sáng mỗi khi hấp thụ ánh trăng đêm.' },
+
+  143: { id:143, n:'Snorlax',    r:'SR',  t:['normal'],          hp:1080, atk:96, def:62, spd:32, evo:null, s1:{n:'Đè Bẹp', p:1.05, tgt:'single_front', fx:'earth'}, ult:{n:'Động Đất Ngáy Ngủ', p:1.3, tgt:'self_shield', fx:'earth'}, desc:'Bức tường thép sống chuyên đứng hàng trước che chắn cả đội.' },
+  144: { id:144, n:'Articuno',   r:'SSR', t:['ice','flying'],    hp:900, atk:124, def:74, spd:88, evo:null, s1:{n:'Gió Tuyết', p:1.1, tgt:'single_front', fx:'ice'}, ult:{n:'Bão Tuyết Vĩnh Cửu', p:1.5, tgt:'all', fx:'ice_big'}, desc:'Đôi cánh băng giá tạo ra trận bão tuyết mỗi khi bay qua.' },
+  145: { id:145, n:'Zapdos',     r:'SSR', t:['electric','flying'],hp:870, atk:142, def:60, spd:102, evo:null, s1:{n:'Mỏ Điện', p:1.12, tgt:'single_front', fx:'elec'}, ult:{n:'Thiên Lôi Giáng Thế', p:1.54, tgt:'all', fx:'elec_big'}, desc:'Thần điểu sấm sét ẩn cư trong những đám mây giông dày đặc.' },
+  146: { id:146, n:'Moltres',    r:'SSR', t:['fire','flying'],   hp:890, atk:146, def:58, spd:90, evo:null, s1:{n:'Cánh Hỏa Diệm', p:1.12, tgt:'single_front', fx:'fire'}, ult:{n:'Phượng Hoàng Tái Sinh', p:1.56, tgt:'all', fx:'fire_big'}, desc:'Ngọn lửa thiêng trên đôi cánh mang lại mùa xuân và thiêu đốt kẻ thù.' },
+
+  147: { id:147, n:'Dratini',    r:'R',   t:['dragon'],          hp:410, atk:76,  def:28, spd:54, evo:{to:148, lv:12, stone:2}, s1:{n:'Quấn Siết', p:1.0, tgt:'single_front', fx:'dragon'}, ult:{n:'Long Tức', p:1.4, tgt:'col', fx:'dragon_big'}, desc:'Rồng nhỏ quý hiếm ẩn mình sâu dưới những thác nước lớn.' },
+  148: { id:148, n:'Dragonair',  r:'SR',  t:['dragon'],          hp:620, atk:104, def:44, spd:72, evo:{to:149, lv:24, stone:5}, s1:{n:'Đuôi Rồng', p:1.08, tgt:'single_front', fx:'dragon'}, ult:{n:'Long Khí Xung Thiên', p:1.55, tgt:'row', fx:'dragon_big'}, desc:'Những viên ngọc trên cổ có thể điều khiển thời tiết xung quanh.' },
+  149: { id:149, n:'Dragonite',  r:'SSR', t:['dragon','flying'], hp:960, atk:144, def:70, spd:88, evo:null, s1:{n:'Vuốt Rồng', p:1.15, tgt:'single_front', fx:'dragon'}, ult:{n:'Quần Tinh Long', p:1.58, tgt:'all', fx:'dragon_big'}, desc:'Có thể bay vòng quanh thế giới chỉ trong 16 giờ đồng hồ.' },
+
+  150: { id:150, n:'Mewtwo',     r:'UR',  t:['psychic'],         hp:1060, atk:182, def:72, spd:118, evo:null, s1:{n:'Tâm Linh Đạn', p:1.2, tgt:'single_front', fx:'psy'}, ult:{n:'Tinh Thần Cường Công', p:1.78, tgt:'all', fx:'psy_big'}, desc:'Pokémon huyền thoại sở hữu sức mạnh tâm linh tối thượng.' },
+  151: { id:151, n:'Mew',        r:'UR',  t:['psychic'],         hp:1080, atk:156, def:78, spd:110, evo:null, s1:{n:'Sóng Diệu Kỳ', p:1.12, tgt:'single_front', fx:'psy'}, ult:{n:'Nguồn Gốc Sự Sống', p:1.25, tgt:'heal_all', fx:'heal'}, desc:'Chứa đựng mã gen của mọi loài Pokémon, hỗ trợ toàn diện tối thượng.' },
+
+  212: { id:212, n:'Scizor',     r:'SSR', t:['bug','steel'],     hp:910, atk:138, def:78, spd:76, evo:null, s1:{n:'Quyền Đạn Thép', p:1.18, tgt:'single_back', fx:'aura'}, ult:{n:'Kéo Thập Tự Đỏ', p:1.9, tgt:'single_back', fx:'aura_big'}, desc:'Đôi càng bọc thép cứng như kim cương nghiền nát đối thủ hàng sau.' },
+  248: { id:248, n:'Tyranitar',  r:'SSR', t:['rock','dark'],     hp:1060, atk:142, def:82, spd:64, evo:null, s1:{n:'Nghiền Nát', p:1.12, tgt:'single_front', fx:'earth'}, ult:{n:'Cuồng Bạo Đá Đen', p:1.58, tgt:'row', fx:'earth'}, desc:'Thân thể bất hoại có thể san phẳng cả một ngọn núi khi nổi giận.' },
+  249: { id:249, n:'Lugia',      r:'UR',  t:['psychic','flying'],hp:1240, atk:142, def:100, spd:106, evo:null, s1:{n:'Khí Lưu', p:1.12, tgt:'single_front', fx:'psy'}, ult:{n:'Không Bộc Phá', p:1.62, tgt:'all', fx:'water_big'}, desc:'Người gác đền biển sâu, chỉ một lần vỗ cánh cũng tạo bão 40 ngày.' },
+  250: { id:250, n:'Ho-Oh',      r:'UR',  t:['fire','flying'],   hp:1140, atk:170, def:84, spd:98, evo:null, s1:{n:'Lửa Thiêng', p:1.18, tgt:'single_front', fx:'fire'}, ult:{n:'Thánh Hỏa Cầu Vồng', p:1.72, tgt:'all', fx:'fire_big'}, desc:'Đôi cánh bảy sắc mang ngọn lửa bất diệt và sự hồi sinh.' },
+
+  257: { id:257, n:'Blaziken',   r:'SSR', t:['fire','fighting'], hp:840, atk:152, def:56, spd:94, evo:null, s1:{n:'Cú Đá Lửa', p:1.18, tgt:'single_front', fx:'fire'}, ult:{n:'Hỏa Quyền Phá Giáp', p:1.92, tgt:'col', fx:'fire_big'}, desc:'Đôi chân mạnh mẽ có thể bật cao qua tòa nhà 30 tầng trong chớp mắt.' },
+  282: { id:282, n:'Gardevoir',  r:'SSR', t:['psychic','fairy'], hp:840, atk:136, def:62, spd:88, evo:null, s1:{n:'Ánh Trăng', p:1.1, tgt:'single_front', fx:'psy'}, ult:{n:'Hố Đen Tâm Linh', p:1.25, tgt:'heal_all', fx:'psy_big'}, desc:'Sẵn sàng tạo ra lỗ đen nhỏ để bảo vệ Huấn luyện viên và đồng đội.' },
+  376: { id:376, n:'Metagross',  r:'SSR', t:['steel','psychic'], hp:1040, atk:140, def:90, spd:70, evo:null, s1:{n:'Quyền Sao Băng', p:1.15, tgt:'single_front', fx:'aura'}, ult:{n:'Trọng Lực Thép', p:1.58, tgt:'row', fx:'aura_big'}, desc:'Sở hữu 4 bộ não liên kết siêu việt và thân xác thép kiên cố.' },
+  382: { id:382, n:'Kyogre',     r:'UR',  t:['water'],           hp:1140, atk:174, def:82, spd:96, evo:null, s1:{n:'Thủy Long Ba', p:1.18, tgt:'single_front', fx:'water'}, ult:{n:'Đại Hồng Thủy', p:1.72, tgt:'all', fx:'water_big'}, desc:'Vị thần mở rộng đại dương, nhấn chìm mọi chiến trường bằng mưa bão.' },
+  383: { id:383, n:'Groudon',    r:'UR',  t:['ground'],          hp:1220, atk:172, def:94, spd:90, evo:null, s1:{n:'Nhát Chém Địa Chấn', p:1.18, tgt:'single_front', fx:'earth'}, ult:{n:'Đoạn Nhai Liệt Kiếm', p:1.7, tgt:'all', fx:'earth'}, desc:'Vị thần kiến tạo lục địa với sức mạnh dung nham thiêu rụi bầu trời.' },
+  384: { id:384, n:'Rayquaza',   r:'UR',  t:['dragon','flying'], hp:1100, atk:186, def:76, spd:112, evo:null, s1:{n:'Long Ba', p:1.22, tgt:'single_front', fx:'dragon'}, ult:{n:'Thăng Long Kích', p:1.8, tgt:'all', fx:'dragon_big'}, desc:'Chúa tể tầng khí quyển, lao xuống từ không gian như tia chớp ngọc lục.' },
+
+  445: { id:445, n:'Garchomp',   r:'SSR', t:['dragon','ground'], hp:960, atk:152, def:70, spd:100, evo:null, s1:{n:'Long Trảo', p:1.16, tgt:'single_front', fx:'dragon'}, ult:{n:'Địa Chấn Long Kích', p:1.62, tgt:'col', fx:'earth'}, desc:'Lao nhanh như máy bay phản lực và chém đứt kẻ thù bằng vây tay sắc.' },
+  447: { id:447, n:'Riolu',      r:'R',   t:['fighting'],        hp:410, atk:74,  def:28, spd:62, evo:{to:448, lv:16, stone:3}, s1:{n:'Quyền Pháp', p:1.05, tgt:'single_front', fx:'aura'}, ult:{n:'Cảm Nhận Khí Công', p:1.45, tgt:'single_front', fx:'aura_big'}, desc:'Đọc hiểu cảm xúc qua làn sóng Aura và chiến đấu kiên cường.' },
+  448: { id:448, n:'Lucario',    r:'SSR', t:['fighting','steel'],hp:900, atk:148, def:62, spd:96, evo:null, s1:{n:'Cận Chiến', p:1.18, tgt:'single_front', fx:'aura'}, ult:{n:'Quả Cầu Khí Công', p:1.86, tgt:'col', fx:'aura_big'}, desc:'Tập trung năng lượng Aura tạo ra quả cầu lam xuyên phá mọi giáp thép.' },
+  491: { id:491, n:'Darkrai',    r:'UR',  t:['dark'],            hp:1000, atk:180, def:68, spd:116, evo:null, s1:{n:'Hắc Ám Ba Động', p:1.2, tgt:'single_back', fx:'dark'}, ult:{n:'Hắc Huyệt Ác Mộng', p:1.72, tgt:'all', fx:'dark_big'}, desc:'Triệu hồi bóng tối vô tận khóa chặt và hút cạn sinh lực kẻ địch.' },
+};
+
+const BASE_MAP = {};
+Object.values(SPECIES).forEach(s => { if (s.evo) BASE_MAP[s.evo.to] = s.id; });
+function getBaseId(id) {
+  let cur = id;
+  while (BASE_MAP[cur]) cur = BASE_MAP[cur];
+  return cur;
+}
+function getChain(id) {
+  const b = getBaseId(id);
+  const arr = [b];
+  let cur = b;
+  while (SPECIES[cur]?.evo) { cur = SPECIES[cur].evo.to; arr.push(cur); }
+  return arr;
+}
+
+const REGIONS = [
+  { id:'kanto', name:'Kanto', stages:[
+    { id:'1-1', n:'Rừng Viridian',  e:[1,4,7,25,129,133], lv:1,  g:300, exp:120, gem:40, t1:1, sh:4,  boss:false },
+    { id:'1-2', n:'Động Mặt Trăng', e:[92,133,147,129,1,7],lv:4,  g:380, exp:150, gem:45, t1:1, sh:7,  boss:false },
+    { id:'1-3', n:'Gym Cerulean',   e:[131,9,130,8,7,129], lv:7,  g:480, exp:200, gem:60, t1:2, st:2, sh:129, boss:true },
+    { id:'1-4', n:'Tháp Lavender',  e:[92,93,94,197,25,143],lv:11, g:580, exp:240, gem:60, t1:2, sh:92, boss:false },
+    { id:'1-5', n:'Đỉnh Núi Indigo',e:[6,3,9,26,143,149],  lv:15, g:760, exp:320, gem:100,t2:1, st:3, sh:447, boss:true },
+  ]},
+  { id:'johto', name:'Johto', stages:[
+    { id:'2-1', n:'Rừng Ilex',      e:[2,5,8,197,131,26],  lv:18, g:850, exp:360, gem:70, t1:2, sh:1,  boss:false },
+    { id:'2-2', n:'Hang Bóng Tối',  e:[248,94,197,212,143,93],lv:21,g:960,exp:420, gem:80, t1:2, st:3, sh:248, boss:false },
+    { id:'2-3', n:'Quần Đảo Xoáy',  e:[249,130,131,9,144,26],lv:25,g:1200,exp:520, gem:130,t2:1, st:4, sh:147, boss:true },
+    { id:'2-4', n:'Tháp Chuông Đỏ', e:[250,6,146,257,212,3],lv:29,g:1450,exp:640, gem:160,t2:1, st:5, sh:250, boss:true },
+  ]},
+  { id:'hoenn', name:'Hoenn', stages:[
+    { id:'3-1', n:'Đường Núi Lửa',  e:[257,6,146,248,376,282],lv:33,g:1650,exp:720,gem:100,t1:3, sh:257, boss:false },
+    { id:'3-2', n:'Thành Phố Thép', e:[376,212,448,282,9,143],lv:37,g:1850,exp:820,gem:110,t1:3, st:4, sh:376, boss:false },
+    { id:'3-3', n:'Vực Sâu Đại Dương',e:[382,130,131,144,249,9],lv:41,g:2200,exp:960,gem:180,t2:2, st:6, sh:382, boss:true },
+    { id:'3-4', n:'Cột Trời Xanh',  e:[384,383,382,445,149,282],lv:46,g:2800,exp:1200,gem:250,t2:2,st:8,sh:384, boss:true },
+  ]},
+  { id:'sinnoh', name:'Sinnoh+', stages:[
+    { id:'4-1', n:'Hang Rồng Cổ',   e:[445,149,384,448,248,257],lv:50,g:3200,exp:1400,gem:180,t2:1, st:6, sh:445, boss:false },
+    { id:'4-2', n:'Đảo Ác Mộng',    e:[491,94,197,248,282,150],lv:55,g:3800,exp:1650,gem:220,t2:2, st:8, sh:491, boss:true },
+    { id:'4-3', n:'Đỉnh Cao Liên Minh',e:[150,151,384,249,250,491],lv:62,g:5200,exp:2400,gem:400,t2:3,st:12,sh:150, boss:true },
+  ]},
+];
+const ALL_STAGES = REGIONS.flatMap(r => r.stages);
+
+// ===================== 2. AUDIO & SPRITES =====================
+let audioCtx = null;
+function playSfx(type) {
+  if (!state.sound) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.connect(g); g.connect(audioCtx.destination);
+    if (type === 'click') {
+      osc.type = 'sine'; osc.frequency.setValueAtTime(520, t); osc.frequency.exponentialRampToValueAtTime(760, t+0.06);
+      g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.07);
+      osc.start(t); osc.stop(t+0.08);
+    } else if (type === 'hit') {
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(190, t); osc.frequency.exponentialRampToValueAtTime(65, t+0.12);
+      g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.14);
+      osc.start(t); osc.stop(t+0.15);
+    } else if (type === 'ult') {
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, t); osc.frequency.exponentialRampToValueAtTime(660, t+0.16);
+      osc.frequency.exponentialRampToValueAtTime(110, t+0.36);
+      g.gain.setValueAtTime(0.14, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.38);
+      osc.start(t); osc.stop(t+0.4);
+    } else if (type === 'heal') {
+      osc.type = 'sine'; osc.frequency.setValueAtTime(440, t); osc.frequency.setValueAtTime(660, t+0.08); osc.frequency.setValueAtTime(880, t+0.16);
+      g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.3);
+      osc.start(t); osc.stop(t+0.32);
+    } else if (type === 'win' || type === 'evo') {
+      const notes = type === 'evo' ? [523,659,784,1046] : [523,659,784,659,1046];
+      notes.forEach((f, idx) => {
+        const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+        o.connect(gn); gn.connect(audioCtx.destination); o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t + idx*0.09);
+        gn.gain.setValueAtTime(0.1, t + idx*0.09);
+        gn.gain.exponentialRampToValueAtTime(0.001, t + idx*0.09 + 0.18);
+        o.start(t + idx*0.09); o.stop(t + idx*0.09 + 0.19);
+      });
+      return;
+    } else if (type === 'lose') {
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(280, t); osc.frequency.linearRampToValueAtTime(120, t+0.45);
+      g.gain.setValueAtTime(0.1, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.48);
+      osc.start(t); osc.stop(t+0.5);
+    } else if (type === 'pull') {
+      osc.type = 'sine'; osc.frequency.setValueAtTime(360, t); osc.frequency.exponentialRampToValueAtTime(980, t+0.25);
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t+0.3);
+      osc.start(t); osc.stop(t+0.32);
     }
+  } catch (e) {}
+}
 
-    function rollShop(free = false) {
-        if (!free && G.gold < 2) return;
-        if (!free) G.gold -= 2;
-        G.shop = [];
-        const keys = Object.keys(CONFIG.TYPES);
-        for(let i=0; i<5; i++) {
-            const t = keys[Math.floor(Math.random()*7)];
-            G.shop.push({ ...CONFIG.TYPES[t], type: t, id: Math.random() });
-        }
-        renderShop(); updateUI();
+// Offline-safe Pokédex SVG generator (used immediately in Vector mode or on image error)
+function buildSvgArt(id) {
+  const sp = SPECIES[id] || SPECIES[25];
+  const c1 = TYPES[sp.t[0]]?.c || '#60a5fa';
+  const c2 = TYPES[sp.t[1]]?.c || '#1e293b';
+  let body = '';
+  if ([4,5,6].includes(id)) {
+    body = `<ellipse cx="50" cy="58" rx="22" ry="26" fill="#f97316"/>
+      ${id===6?'<path d="M28 45 L4 22 L18 58 Z M72 45 L96 22 L82 58 Z" fill="#0e7490" stroke="#ea580c" stroke-width="2"/>':''}
+      <circle cx="50" cy="34" r="16" fill="#f97316"/>
+      <ellipse cx="50" cy="64" rx="13" ry="15" fill="#fde68a"/>
+      <path d="M72 68 Q90 65 88 46 Q94 42 87 35 Q80 42 82 56" fill="#fbbf24" stroke="#ef4444" stroke-width="2"/>
+      <circle cx="44" cy="31" r="2.8" fill="#111"/><circle cx="56" cy="31" r="2.8" fill="#111"/>`;
+  } else if ([25,26].includes(id)) {
+    body = `<path d="M36 28 L26 6 L44 24 Z M64 28 L74 6 L56 24 Z" fill="#facc15"/>
+      <path d="M26 6 L31 15 L36 12 Z M74 6 L69 15 L64 12 Z" fill="#111"/>
+      <path d="M70 68 L84 54 L76 50 L92 34" stroke="#ca8a04" stroke-width="5" fill="none" stroke-linejoin="round"/>
+      <ellipse cx="50" cy="54" rx="24" ry="28" fill="#facc15"/>
+      <circle cx="38" cy="48" r="5" fill="#ef4444"/><circle cx="62" cy="48" r="5" fill="#ef4444"/>
+      <circle cx="42" cy="38" r="3" fill="#111"/><circle cx="58" cy="38" r="3" fill="#111"/>`;
+  } else if ([1,2,3].includes(id)) {
+    body = `<ellipse cx="50" cy="62" rx="26" ry="20" fill="#14b8a6"/>
+      <path d="M30 46 Q50 18 70 46 Z" fill="${id===3?'#ec4899':'#16a34a'}" stroke="#15803d" stroke-width="3"/>
+      ${id===3?'<circle cx="50" cy="28" r="8" fill="#fde047"/>':''}
+      <circle cx="41" cy="56" r="3" fill="#dc2626"/><circle cx="59" cy="56" r="3" fill="#dc2626"/>
+      <path d="M40 68 Q50 74 60 68" stroke="#0f172a" stroke-width="2.5" fill="none"/>`;
+  } else if ([7,8,9].includes(id)) {
+    body = `${id===9?'<rect x="22" y="20" width="12" height="24" rx="4" transform="rotate(-25 28 32)" fill="#cbd5e1"/><rect x="66" y="20" width="12" height="24" rx="4" transform="rotate(25 72 32)" fill="#cbd5e1"/>':''}
+      <ellipse cx="50" cy="58" rx="24" ry="26" fill="#78350f"/>
+      <ellipse cx="50" cy="60" rx="18" ry="20" fill="#fef08a"/>
+      <circle cx="50" cy="34" r="17" fill="#38bdf8"/>
+      <circle cx="44" cy="32" r="3" fill="#111"/><circle cx="56" cy="32" r="3" fill="#111"/>`;
+  } else if ([92,93,94].includes(id)) {
+    body = `<path d="M26 24 L36 38 L50 18 L64 38 L74 24 L78 58 Q50 86 22 58 Z" fill="#5b21b6" stroke="#a78bfa" stroke-width="2"/>
+      <path d="M36 44 L46 50 L36 52 Z M64 44 L54 50 L64 52 Z" fill="#ef4444"/>
+      <path d="M32 60 Q50 74 68 60 Q50 66 32 60 Z" fill="#f8fafc"/>`;
+  } else if ([150,151].includes(id)) {
+    body = `<path d="M56 76 Q88 76 86 48 Q84 36 78 40" stroke="#9333ea" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <ellipse cx="50" cy="58" rx="18" ry="22" fill="${id===150?'#e9d5ff':'#f9a8d4'}"/>
+      <circle cx="50" cy="32" r="15" fill="${id===150?'#e9d5ff':'#f9a8d4'}"/>
+      <path d="M38 22 L42 12 L48 22 M52 22 L58 12 L62 22" fill="${id===150?'#c084fc':'#f472b6'}"/>
+      <circle cx="44" cy="32" r="3" fill="#581c87"/><circle cx="56" cy="32" r="3" fill="#581c87"/>`;
+  } else if ([149,384].includes(id)) {
+    body = `<path d="M24 44 Q50 10 78 38 Q92 64 66 78 Q36 88 24 62 Z" fill="${id===384?'#16a34a':'#f59e0b'}" stroke="${id===384?'#fde047':'#92400e'}" stroke-width="3"/>
+      <path d="M24 44 L8 30 L20 56 Z M76 44 L94 30 L82 56 Z" fill="${id===384?'#059669':'#0d9488'}"/>
+      <circle cx="42" cy="40" r="3" fill="#fef08a"/><circle cx="58" cy="40" r="3" fill="#fef08a"/>`;
+  } else if (id === 448 || id === 447) {
+    body = `<path d="M34 30 L32 8 L46 24 M66 30 L68 8 L54 24" fill="#1d4ed8"/>
+      <ellipse cx="50" cy="58" rx="18" ry="24" fill="#1e3a8a"/>
+      <ellipse cx="50" cy="58" rx="11" ry="18" fill="#fef3c7"/>
+      <circle cx="50" cy="32" r="15" fill="#2563eb"/>
+      <circle cx="44" cy="32" r="2.8" fill="#ef4444"/><circle cx="56" cy="32" r="2.8" fill="#ef4444"/>`;
+  } else {
+    body = `<path d="M50 12 L84 34 L76 76 L50 88 L24 76 L16 34 Z" fill="${c1}" opacity="0.88" stroke="#fff" stroke-width="2"/>
+      <circle cx="50" cy="50" r="24" fill="${c2}" opacity="0.6"/>
+      <text x="50" y="59" font-size="26" text-anchor="middle" fill="#fff">${TYPES[sp.t[0]]?.i||'⚡'}</text>`;
+  }
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="g${id}" cx="50%" cy="40%" r="55%"><stop offset="0%" stop-color="${c1}" stop-opacity="0.45"/><stop offset="100%" stop-color="${c2}" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="50" cy="50" r="46" fill="url(#g${id})"/>
+    ${body}
+  </svg>`;
+}
+
+const SVG_CACHE = {};
+function getArtSvg(id) {
+  if (!SVG_CACHE[id]) SVG_CACHE[id] = buildSvgArt(id);
+  return SVG_CACHE[id];
+}
+function artHtml(id) {
+  if (state.artMode === 'svg') return getArtSvg(id);
+  const url = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+  return `<img src="${url}" alt="${SPECIES[id]?.n||id}" loading="lazy" onerror="window.swapArtFallback(this,${id})" />`;
+}
+window.swapArtFallback = (img, id) => {
+  const wrap = img.parentElement;
+  if (wrap) wrap.innerHTML = getArtSvg(id);
+};
+
+// ===================== 3. GAME STATE & SAVE =====================
+const SAVE_KEY = 'poke_mega_6v6_save_v1';
+function defaultState() {
+  const roster = [1,4,7,25,447,129].map((id, i) => ({
+    uid: 'p' + (i+1), speciesId: id, level: 3, stars: 1, tier: 0, skillLv: 1
+  }));
+  return {
+    gold: 3500, exp: 320, gem: 650, stone: 6, t1: 10, t2: 2, coin: 80,
+    roster, nextUid: 10,
+    formation: ['p4','p5','p6','p1','p2','p3'], // slots 0..2 front, 3..5 back
+    shards: { 1:10, 4:10, 7:10, 25:10, 447:10, 129:15 },
+    cleared: {}, // stageId: stars(1-3)
+    towerFloor: 1,
+    pity: 0,
+    dexClaimed: {},
+    stats: { battles:0, wins:0, upgrades:0, pulls:0, towerWins:0, bossDmg:0 },
+    questsClaimed: {},
+    shop: [],
+    sound: true,
+    artMode: 'pokedex', // 'pokedex' | 'svg'
+  };
+}
+let state = loadState();
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return defaultState();
+    const s = JSON.parse(raw);
+    return { ...defaultState(), ...s, stats: { ...defaultState().stats, ...(s.stats||{}) } };
+  } catch (e) { return defaultState(); }
+}
+function saveState() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+// Compute unit final stats
+function calcUnitStats(unit) {
+  const sp = SPECIES[unit.speciesId];
+  const lvM = 1 + (unit.level - 1) * 0.14;
+  const stM = 1 + (unit.stars - 1) * 0.25;
+  const trM = 1 + unit.tier * 0.12;
+  const skM = 1 + (unit.skillLv - 1) * 0.08;
+  const hp = Math.round(sp.hp * lvM * stM * trM);
+  const atk = Math.round(sp.atk * lvM * stM * trM);
+  const def = Math.round(sp.def * lvM * stM * trM);
+  const spd = Math.round(sp.spd * (1 + (unit.level - 1)*0.015 + unit.tier*0.04));
+  const power = Math.round(hp * 0.26 + atk * 3.2 + def * 2.1 + spd * 1.9 + (unit.skillLv-1)*25);
+  return { hp, atk, def, spd, skM, power };
+}
+
+function getTeamSynergies(formUnits) {
+  const typeCount = {};
+  const speciesSet = new Set();
+  formUnits.forEach(u => {
+    const sp = SPECIES[u.speciesId];
+    speciesSet.add(u.speciesId);
+    sp.t.forEach(tp => typeCount[tp] = (typeCount[tp]||0) + 1);
+  });
+  const buffs = [];
+  if (formUnits.length === 6) buffs.push({ name:'Đủ 6 Pokémon', desc:'+8% HP/ATK', hp:0.08, atk:0.08, active:true });
+  else buffs.push({ name:`Đội hình ${formUnits.length}/6`, desc:'Đủ 6 nhận +8% HP/ATK', hp:0, atk:0, active:false });
+
+  Object.entries(typeCount).forEach(([tp, cnt]) => {
+    if (cnt >= 3) buffs.push({ name:`3 Hệ ${TYPES[tp].n}`, desc:'+14% ATK & HP', hp:0.14, atk:0.14, active:true });
+    else if (cnt === 2) buffs.push({ name:`2 Hệ ${TYPES[tp].n}`, desc:'+6% ATK', hp:0, atk:0.06, active:true });
+  });
+  const hasKanto = [1,2,3].some(i=>speciesSet.has(i)) && [4,5,6].some(i=>speciesSet.has(i)) && [7,8,9].some(i=>speciesSet.has(i));
+  if (hasKanto) buffs.push({ name:'Bộ Ba Kanto', desc:'+12% HP & ATK', hp:0.12, atk:0.12, active:true });
+  const hasBirds = [144,145,146].every(i=>speciesSet.has(i));
+  if (hasBirds) buffs.push({ name:'Tam Thần Điểu', desc:'+20% ATK & Tốc', hp:0, atk:0.20, spd:0.15, active:true });
+  const hasHoenn = [382,383,384].filter(i=>speciesSet.has(i)).length >= 2;
+  if (hasHoenn) buffs.push({ name:'Tam Thần Hoenn', desc:'+18% HP & ATK', hp:0.18, atk:0.18, active:true });
+  return buffs;
+}
+
+function getFormationUnits() {
+  return state.formation.map(uid => state.roster.find(u => u.uid === uid)).filter(Boolean);
+}
+function getTotalCP() {
+  const units = getFormationUnits();
+  const syn = getTeamSynergies(units);
+  const synMult = 1 + syn.reduce((a,b)=>a + (b.active?(b.hp+b.atk)*0.5:0), 0);
+  return Math.round(units.reduce((sum, u) => sum + calcUnitStats(u).power, 0) * synMult);
+}
+
+// Helper costs
+const expNeed = lv => Math.round(35 + lv * 22);
+const goldLvNeed = lv => Math.round(80 + lv * 45);
+const shardNeed = st => [0, 15, 30, 55, 90, 999][st] || 999;
+const tierCost = tr => ({ gold: 400*(tr+1), stone: 2*(tr+1) });
+const TIER_NAMES = ['Thường','Tinh Anh','Sử Thi','Truyền Thuyết','Thần Thoại'];
+
+// ===================== 4. UI UTILITIES =====================
+const fmt = n => Math.floor(n).toLocaleString('vi-VN');
+function toast(msg) {
+  const box = document.getElementById('toast-box');
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; setTimeout(()=>el.remove(), 220); }, 2100);
+}
+function typePills(types) {
+  return types.map(t => `<span class="pill" style="background:${TYPES[t].c}">${TYPES[t].i} ${TYPES[t].n}</span>`).join('');
+}
+function canEvolve(unit) {
+  const evo = SPECIES[unit.speciesId]?.evo;
+  return evo && unit.level >= evo.lv && state.stone >= evo.stone;
+}
+function canStarUp(unit) {
+  if (unit.stars >= 5) return false;
+  return (state.shards[getBaseId(unit.speciesId)] || 0) >= shardNeed(unit.stars);
+}
+
+function updateTopBar() {
+  document.getElementById('hud-cp').textContent = fmt(getTotalCP());
+  document.getElementById('res-gold').textContent = fmt(state.gold);
+  document.getElementById('res-exp').textContent = fmt(state.exp);
+  document.getElementById('res-gem').textContent = fmt(state.gem);
+  document.getElementById('res-stone').textContent = fmt(state.stone);
+  document.getElementById('res-t1').textContent = fmt(state.t1);
+  document.getElementById('res-t2').textContent = fmt(state.t2);
+  document.getElementById('res-coin').textContent = fmt(state.coin);
+  document.getElementById('tower-floor-lbl').textContent = state.towerFloor;
+  document.getElementById('btn-sound').textContent = state.sound ? '🔊' : '🔇';
+  document.getElementById('btn-art-mode').textContent = state.artMode === 'pokedex' ? '🖼️' : '🎨';
+
+  const anyEvoOrStar = state.roster.some(u => canEvolve(u) || canStarUp(u));
+  document.getElementById('dot-roster').style.display = anyEvoOrStar ? 'block' : 'none';
+  const anyQuest = QUESTS.some(q => !state.questsClaimed[q.id] && q.prog() >= q.goal);
+  document.getElementById('dot-quest').style.display = anyQuest ? 'block' : 'none';
+}
+
+// Tabs
+let currentTab = 'campaign';
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    playSfx('click');
+    const tab = btn.dataset.tab;
+    currentTab = tab;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+    renderAll();
+  });
+});
+
+document.getElementById('btn-sound').onclick = () => { state.sound = !state.sound; saveState(); updateTopBar(); toast(state.sound ? 'Đã bật âm thanh' : 'Đã tắt âm thanh'); };
+document.getElementById('btn-art-mode').onclick = () => {
+  state.artMode = state.artMode === 'pokedex' ? 'svg' : 'pokedex';
+  saveState(); renderAll();
+  toast(state.artMode === 'pokedex' ? 'Chế độ ảnh Pokédex chính thức (tự fallback Vector nếu mất mạng)' : 'Chế độ ảnh Vector SVG offline');
+};
+document.getElementById('btn-settings').onclick = () => {
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3 style="margin-top:0;">⚙️ Cài Đặt &amp; Sao Lưu Dữ Liệu</h3>
+    <p class="small muted">Toàn bộ game lưu cục bộ trên trình duyệt. Bạn có thể xuất/nhập mã lưu bất cứ lúc nào.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+      <button class="btn btn-primary" onclick="exportSave()">📤 Xuất mã lưu</button>
+      <button class="btn btn-green" onclick="importSave()">📥 Nhập mã lưu</button>
+      <button class="btn btn-gold" onclick="claimGiftCode()">🎁 Giftcode Tân Thủ</button>
+      <button class="btn btn-red" onclick="resetGame()">🗑️ Chơi lại từ đầu</button>
+    </div>
+    <textarea id="save-box" rows="4" style="width:100%; border-radius:10px; background:#090d1a; color:#e2e8f0; border:1px solid var(--border); padding:8px; font-size:11px;" placeholder="Mã lưu sẽ hiện ở đây..."></textarea>
+  `);
+};
+window.exportSave = () => {
+  const b = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+  document.getElementById('save-box').value = b;
+  toast('Đã xuất mã lưu! Hãy sao chép lại.');
+};
+window.importSave = () => {
+  try {
+    const raw = document.getElementById('save-box').value.trim();
+    if (!raw) return toast('Hãy dán mã lưu trước.');
+    state = { ...defaultState(), ...JSON.parse(decodeURIComponent(escape(atob(raw)))) };
+    saveState(); closeModal(); renderAll(); toast('Khôi phục dữ liệu thành công!');
+  } catch (e) { toast('Mã lưu không hợp lệ!'); }
+};
+window.claimGiftCode = () => {
+  if (state.questsClaimed['gift_mega']) return toast('Bạn đã nhận quà tân thủ rồi!');
+  state.questsClaimed['gift_mega'] = true;
+  state.gem += 500; state.t2 += 3; state.stone += 5; state.gold += 2000;
+  saveState(); renderAll(); playSfx('win');
+  toast('Nhận quà thành công: +500💎 +3🟣 +5🔮 +2000🪙!');
+};
+window.resetGame = () => {
+  if (!confirm('Xóa toàn bộ tiến trình và chơi lại từ đầu?')) return;
+  localStorage.removeItem(SAVE_KEY);
+  state = defaultState(); initShop(); saveState(); closeModal(); renderAll();
+  toast('Đã đặt lại game!');
+};
+
+function openModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-back').classList.add('show');
+}
+window.closeModal = () => document.getElementById('modal-back').classList.remove('show');
+
+// ===================== 5. CAMPAIGN RENDER =====================
+let activeRegion = 'kanto';
+function isStageUnlocked(stageId) {
+  const idx = ALL_STAGES.findIndex(s => s.id === stageId);
+  if (idx === 0) return true;
+  return !!state.cleared[ALL_STAGES[idx-1].id];
+}
+function renderCampaign() {
+  document.getElementById('region-tabs').innerHTML = REGIONS.map(r =>
+    `<button class="btn btn-sm ${r.id===activeRegion?'btn-primary':''}" onclick="activeRegion='${r.id}';renderCampaign();">${r.name}</button>`
+  ).join('');
+  const reg = REGIONS.find(r => r.id === activeRegion);
+  document.getElementById('stage-grid').innerHTML = reg.stages.map(st => {
+    const unlocked = isStageUnlocked(st.id);
+    const stars = state.cleared[st.id] || 0;
+    const starTxt = '★'.repeat(stars) + '☆'.repeat(3-stars);
+    const enemyPower = Math.round(st.e.reduce((s,id)=>s + SPECIES[id].hp*0.26 + SPECIES[id].atk*3.2, 0) * (1 + (st.lv-1)*0.15));
+    return `<div class="stage-card ${st.boss?'boss':''} ${unlocked?'':'locked'}">
+      <div class="stage-top">
+        <div>
+          <div class="stage-name">${st.boss?'👑 ':''}${st.id} ${st.n}</div>
+          <div class="stage-sub">Lv.${st.lv} • LC địch ~${fmt(enemyPower)}</div>
+        </div>
+        <div class="stars">${starTxt}</div>
+      </div>
+      <div class="stage-enemies">
+        ${st.e.slice(0,6).map(id => `<div class="mini-ava" title="${SPECIES[id].n}">${artHtml(id)}</div>`).join('')}
+      </div>
+      <div class="stage-rewards">
+        <span>🪙${st.g}</span><span>🍬${st.exp}</span><span>💎${st.gem}</span>
+        ${st.t1?`<span>⚪${st.t1}</span>`:''}${st.t2?`<span>🟣${st.t2}</span>`:''}${st.st?`<span>🔮${st.st}</span>`:''}
+        <span>🧩Mảnh ${SPECIES[st.sh].n}</span>
+      </div>
+      <div class="stage-actions">
+        <button class="btn btn-primary btn-sm" style="flex:1;" ${unlocked?'':'disabled'} onclick="startStageBattle('${st.id}')">⚔️ Đánh</button>
+        <button class="btn btn-green btn-sm" ${stars>=3?'':'disabled'} onclick="sweepStage('${st.id}',5)">Quét x5</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.sweepStage = (id, times) => {
+  const st = ALL_STAGES.find(s => s.id === id);
+  if (!st || (state.cleared[id]||0) < 3) return toast('Cần đạt 3⭐ để càn quét!');
+  const g = st.g * times, exp = st.exp * times, sh = 2 * times, t1 = (st.t1||0) * times, stone = Math.floor((st.st||0)*times*0.5);
+  state.gold += g; state.exp += exp; state.t1 += t1; state.stone += stone;
+  state.shards[st.sh] = (state.shards[st.sh]||0) + sh;
+  state.stats.battles += times; state.stats.wins += times;
+  playSfx('win'); saveState(); renderAll();
+  toast(`Càn quét ${st.id} x${times}: +${fmt(g)}🪙 +${fmt(exp)}🍬 +${sh} mảnh ${SPECIES[st.sh].n}${stone?` +${stone}🔮`:''}!`);
+};
+
+// ===================== 6. FORMATION 6v6 =====================
+let selectedUid = null;
+function renderFormation() {
+  const formUnits = getFormationUnits();
+  const syn = getTeamSynergies(formUnits);
+  document.getElementById('synergy-bar').innerHTML = syn.map(s =>
+    `<span class="syn-chip ${s.active?'':'off'}">${s.active?'✨ ':''}${s.name}: ${s.desc}</span>`
+  ).join('');
+
+  const slotHtml = (idx) => {
+    const uid = state.formation[idx];
+    const u = state.roster.find(x => x.uid === uid);
+    if (!u) return `<div class="slot-box" data-slot="${idx}" onclick="clickSlot(${idx})" ondragover="event.preventDefault();this.classList.add('hover')" ondragleave="this.classList.remove('hover')" ondrop="dropToSlot(event,${idx})">
+      <span class="slot-idx">#${idx+1}</span><span class="small muted">+ Đặt Pokémon</span></div>`;
+    const sp = SPECIES[u.speciesId];
+    const st = calcUnitStats(u);
+    return `<div class="slot-box filled rar-${sp.r}" draggable="true" ondragstart="dragStartUid(event,'${u.uid}')" ondragover="event.preventDefault();this.classList.add('hover')" ondragleave="this.classList.remove('hover')" ondrop="dropToSlot(event,${idx})" onclick="clickSlot(${idx})">
+      <span class="slot-idx">#${idx+1}</span>
+      <button class="slot-rm" onclick="event.stopPropagation();removeSlot(${idx})">×</button>
+      <div class="slot-inner">
+        <div class="slot-sprite">${artHtml(u.speciesId)}</div>
+        <div class="slot-meta">
+          <div class="nm">${sp.n}</div>
+          <div><span class="rar-badge">${sp.r}</span> Lv.${u.level} ${'★'.repeat(u.stars)}</div>
+          <div class="small" style="color:var(--gold);">LC ${fmt(st.power)}</div>
+        </div>
+      </div>
+    </div>`;
+  };
+  document.getElementById('slots-front').innerHTML = [0,1,2].map(slotHtml).join('');
+  document.getElementById('slots-back').innerHTML = [3,4,5].map(slotHtml).join('');
+
+  const picked = state.roster.find(u => u.uid === selectedUid);
+  document.getElementById('pick-hint').textContent = picked ? `Đang chọn: ${SPECIES[picked.speciesId].n} (bấm vào ô để xếp)` : 'Bấm chọn 1 Pokémon rồi bấm vào ô';
+
+  const sorted = [...state.roster].sort((a,b) => calcUnitStats(b).power - calcUnitStats(a).power);
+  document.getElementById('form-roster').innerHTML = sorted.map(u => {
+    const sp = SPECIES[u.speciesId];
+    const inTeam = state.formation.includes(u.uid);
+    return `<div class="poke-card rar-${sp.r} ${u.uid===selectedUid?'selected':''} ${inTeam?'in-team':''}" draggable="true" ondragstart="dragStartUid(event,'${u.uid}')" onclick="selectForForm('${u.uid}')">
+      <span class="top-r rar-badge">${sp.r}</span>
+      <div class="art">${artHtml(u.speciesId)}</div>
+      <div class="nm">${sp.n}</div>
+      <div class="lv">Lv.${u.level} • ${'★'.repeat(u.stars)}</div>
+    </div>`;
+  }).join('');
+}
+
+window.dragStartUid = (ev, uid) => ev.dataTransfer.setData('text/plain', uid);
+window.dropToSlot = (ev, idx) => {
+  ev.preventDefault(); ev.currentTarget.classList.remove('hover');
+  const uid = ev.dataTransfer.getData('text/plain');
+  if (uid) placeUnitInSlot(uid, idx);
+};
+window.selectForForm = uid => {
+  selectedUid = selectedUid === uid ? null : uid;
+  playSfx('click'); renderFormation();
+};
+window.clickSlot = idx => {
+  if (!selectedUid) {
+    const uid = state.formation[idx];
+    if (uid) openUnitModal(uid);
+    return;
+  }
+  placeUnitInSlot(selectedUid, idx);
+  selectedUid = null;
+};
+function placeUnitInSlot(uid, idx) {
+  const oldIdx = state.formation.indexOf(uid);
+  const displaced = state.formation[idx];
+  state.formation[idx] = uid;
+  if (oldIdx !== -1 && oldIdx !== idx) state.formation[oldIdx] = displaced || null;
+  playSfx('click'); saveState(); renderAll();
+}
+window.removeSlot = idx => { state.formation[idx] = null; playSfx('click'); saveState(); renderAll(); };
+window.clearFormation = () => { state.formation = [null,null,null,null,null,null]; saveState(); renderAll(); };
+window.autoBestFormation = () => {
+  const sorted = [...state.roster].sort((a,b) => calcUnitStats(b).power - calcUnitStats(a).power).slice(0,6);
+  // Put highest HP/DEF in front (0..2), highest ATK/backline in back (3..5)
+  const byTank = [...sorted].sort((a,b) => (calcUnitStats(b).hp + calcUnitStats(b).def*8) - (calcUnitStats(a).hp + calcUnitStats(a).def*8));
+  const front = byTank.slice(0, 3);
+  const back = sorted.filter(u => !front.includes(u));
+  state.formation = [front[0]?.uid||null, front[1]?.uid||null, front[2]?.uid||null, back[0]?.uid||null, back[1]?.uid||null, back[2]?.uid||null];
+  playSfx('win'); saveState(); renderAll(); toast('Đã tự động xếp 6 Pokémon mạnh nhất!');
+};
+
+// ===================== 7. ROSTER & UPGRADE MODAL =====================
+let rosterFilter = 'ALL';
+function renderRoster() {
+  document.getElementById('roster-count').textContent = state.roster.length;
+  const fOpts = ['ALL','UR','SSR','SR','R'];
+  document.getElementById('roster-filters').innerHTML = fOpts.map(f =>
+    `<button class="btn btn-sm ${rosterFilter===f?'btn-primary':''}" onclick="rosterFilter='${f}';renderRoster();">${f==='ALL'?'Tất cả':f}</button>`
+  ).join('');
+  let list = [...state.roster].sort((a,b) => calcUnitStats(b).power - calcUnitStats(a).power);
+  if (rosterFilter !== 'ALL') list = list.filter(u => SPECIES[u.speciesId].r === rosterFilter);
+
+  document.getElementById('main-roster').innerHTML = list.map(u => {
+    const sp = SPECIES[u.speciesId];
+    const st = calcUnitStats(u);
+    const inTeam = state.formation.includes(u.uid);
+    const evoReady = canEvolve(u) || canStarUp(u);
+    return `<div class="poke-card rar-${sp.r} ${inTeam?'in-team':''}" onclick="openUnitModal('${u.uid}')">
+      <span class="top-r rar-badge">${sp.r}</span>
+      <div class="art">${artHtml(u.speciesId)}</div>
+      <div class="nm">${sp.n}</div>
+      <div class="lv">Lv.${u.level} • ${'★'.repeat(u.stars)}</div>
+      <div class="small" style="color:var(--gold);">LC ${fmt(st.power)}</div>
+      ${evoReady?'<span class="evo-dot" title="Có thể Tiến Hóa / Tăng Sao">▲</span>':''}
+    </div>`;
+  }).join('');
+}
+
+window.openUnitModal = (uid) => {
+  const u = state.roster.find(x => x.uid === uid);
+  if (!u) return;
+  const sp = SPECIES[u.speciesId];
+  const st = calcUnitStats(u);
+  const baseId = getBaseId(u.speciesId);
+  const haveShards = state.shards[baseId] || 0;
+  const needSh = shardNeed(u.stars);
+  const lvExp = expNeed(u.level), lvGold = goldLvNeed(u.level);
+  const trC = tierCost(u.tier);
+  const evo = sp.evo;
+  const skGold = 250 * u.skillLv;
+
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="detail-hero">
+      <div class="detail-art rar-${sp.r}">${artHtml(u.speciesId)}</div>
+      <div style="flex:1; min-width:200px;">
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span class="rar-badge rar-${sp.r}">${sp.r}</span>
+          <h3 style="margin:0; font-size:20px;">${sp.n}</h3>
+          <span class="small muted">#${String(sp.id).padStart(3,'0')}</span>
+        </div>
+        <div style="margin:5px 0; display:flex; gap:5px; flex-wrap:wrap;">${typePills(sp.t)}</div>
+        <div class="small">Bậc: <b style="color:var(--cyan);">${TIER_NAMES[u.tier]||'Tối thượng'}</b> • Sao: <span style="color:var(--gold);">${'★'.repeat(u.stars)}${'☆'.repeat(5-u.stars)}</span></div>
+        <div class="small muted" style="margin-top:4px;">${sp.desc}</div>
+        <div style="margin-top:4px; color:var(--gold); font-weight:900;">⚡ Lực chiến: ${fmt(st.power)}</div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box"><div class="k">HP</div><div class="v">${fmt(st.hp)}</div></div>
+      <div class="stat-box"><div class="k">ATK</div><div class="v">${fmt(st.atk)}</div></div>
+      <div class="stat-box"><div class="k">DEF</div><div class="v">${fmt(st.def)}</div></div>
+      <div class="stat-box"><div class="k">SPD</div><div class="v">${fmt(st.spd)}</div></div>
+    </div>
+
+    <div class="skill-box"><b>Chiêu Thường (Lv.${u.skillLv}): ${sp.s1.n}</b> — Sát thương ${Math.round(sp.s1.p*st.skM*100)}% • Mục tiêu: ${targetDesc(sp.s1.tgt)}</div>
+    <div class="skill-box"><b>Chiêu Nộ (100 Nộ): ${sp.ult.n}</b> — Uy lực ${Math.round(sp.ult.p*st.skM*100)}% • Mục tiêu: ${targetDesc(sp.ult.tgt)}</div>
+
+    ${evo ? `<div class="skill-box" style="border-color:rgba(251,191,36,0.55);">
+      <b>✨ Tiến Hóa → ${SPECIES[evo.to].n} (${SPECIES[evo.to].r}):</b> Cần Lv.${evo.lv} &amp; ${evo.stone}🔮 Đá Tiến Hóa (Hiện có ${u.level}/${evo.lv} Lv, ${state.stone}/${evo.stone}🔮)
+      <button class="btn btn-gold btn-sm" style="margin-left:8px;" ${canEvolve(u)?'':'disabled'} onclick="doEvolve('${u.uid}')">Tiến Hóa Ngay</button>
+    </div>` : `<div class="skill-box" style="border-color:rgba(52,211,153,0.4);"><b>🏆 Đã đạt hình thái tối thượng trong chuỗi Pokédex!</b></div>`}
+
+    <div class="upgrade-actions">
+      <button class="btn btn-primary" ${state.exp>=lvExp&&state.gold>=lvGold?'':'disabled'} onclick="doLevelUp('${u.uid}',1)">
+        ⬆️ Up Lv+1 (${lvExp}🍬 / ${lvGold}🪙)
+      </button>
+      <button class="btn btn-primary" ${state.exp>=lvExp&&state.gold>=lvGold?'':'disabled'} onclick="doLevelUp('${u.uid}',5)">
+        ⚡ Nâng nhanh x5
+      </button>
+      <button class="btn btn-gold" ${u.stars<5&&haveShards>=needSh?'':'disabled'} onclick="doStarUp('${u.uid}')">
+        ⭐ Tăng Sao (${haveShards}/${u.stars<5?needSh:'MAX'} mảnh)
+      </button>
+      <button class="btn btn-green" ${u.tier<4&&state.gold>=trC.gold&&state.stone>=trC.stone?'':'disabled'} onclick="doBreakthrough('${u.uid}')">
+        💠 Đột Phá (${u.tier<4?`${trC.gold}🪙/${trC.stone}🔮`:'MAX'})
+      </button>
+      <button class="btn" style="grid-column:span 2;" ${state.gold>=skGold&&u.skillLv<10?'':'disabled'} onclick="doSkillUp('${u.uid}')">
+        📘 Nâng Kỹ Năng Lv.${u.skillLv}→${Math.min(10,u.skillLv+1)} (${u.skillLv<10?skGold+'🪙':'MAX'})
+      </button>
+    </div>
+  `);
+};
+
+function targetDesc(tgt) {
+  return ({
+    single_front:'1 kẻ hàng trước', single_back:'Đột kích 1 kẻ hàng sau',
+    row:'Cả hàng trước', col:'Cột dọc (trước+sau)', all:'Toàn bộ 6 kẻ địch',
+    heal_all:'Hồi máu & khiên toàn đội', heal_low:'Hồi đồng đội thấp HP nhất',
+    self_shield:'Gây sát thương + tạo khiên bản thân'
+  })[tgt] || tgt;
+}
+
+window.doLevelUp = (uid, times) => {
+  const u = state.roster.find(x => x.uid === uid); if (!u) return;
+  let gained = 0;
+  for (let i = 0; i < times; i++) {
+    const e = expNeed(u.level), g = goldLvNeed(u.level);
+    if (state.exp < e || state.gold < g || u.level >= 100) break;
+    state.exp -= e; state.gold -= g; u.level++; gained++; state.stats.upgrades++;
+  }
+  if (!gained) return toast('Không đủ Kẹo EXP hoặc Vàng!');
+  playSfx('click'); saveState(); renderAll(); openUnitModal(uid);
+  toast(`${SPECIES[u.speciesId].n} lên Lv.${u.level}!`);
+};
+window.doEvolve = (uid) => {
+  const u = state.roster.find(x => x.uid === uid); if (!u || !canEvolve(u)) return;
+  const oldN = SPECIES[u.speciesId].n;
+  const evo = SPECIES[u.speciesId].evo;
+  state.stone -= evo.stone;
+  u.speciesId = evo.to;
+  playSfx('evo'); saveState(); renderAll(); openUnitModal(uid);
+  toast(`🎉 CHÚC MỪNG! ${oldN} đã tiến hóa thành ${SPECIES[evo.to].n}!`);
+};
+window.doStarUp = (uid) => {
+  const u = state.roster.find(x => x.uid === uid); if (!u || !canStarUp(u)) return;
+  const base = getBaseId(u.speciesId);
+  state.shards[base] -= shardNeed(u.stars);
+  u.stars++; state.stats.upgrades++;
+  playSfx('win'); saveState(); renderAll(); openUnitModal(uid);
+  toast(`${SPECIES[u.speciesId].n} đạt ${u.stars}★!`);
+};
+window.doBreakthrough = (uid) => {
+  const u = state.roster.find(x => x.uid === uid); if (!u || u.tier >= 4) return;
+  const c = tierCost(u.tier);
+  if (state.gold < c.gold || state.stone < c.stone) return;
+  state.gold -= c.gold; state.stone -= c.stone; u.tier++; state.stats.upgrades++;
+  playSfx('win'); saveState(); renderAll(); openUnitModal(uid);
+  toast(`${SPECIES[u.speciesId].n} đột phá bậc ${TIER_NAMES[u.tier]}!`);
+};
+window.doSkillUp = (uid) => {
+  const u = state.roster.find(x => x.uid === uid); if (!u || u.skillLv >= 10) return;
+  const g = 250 * u.skillLv;
+  if (state.gold < g) return;
+  state.gold -= g; u.skillLv++; state.stats.upgrades++;
+  playSfx('click'); saveState(); renderAll(); openUnitModal(uid);
+};
+
+// ===================== 8. GACHA =====================
+const POOL_BY_RAR = { R:[], SR:[], SSR:[], UR:[] };
+Object.values(SPECIES).forEach(s => POOL_BY_RAR[s.r].push(s.id));
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function renderGacha() {
+  document.getElementById('pity-num').textContent = state.pity;
+  document.getElementById('pity-fill').style.width = `${Math.min(100, (state.pity/50)*100)}%`;
+}
+window.doPull = (banner, count) => {
+  if (banner === 'std') {
+    if (state.t1 < count) return toast(`Cần ${count}⚪ Vé Thường (cày ải để kiếm thêm)!`);
+    state.t1 -= count;
+  } else {
+    const costGem = count === 10 ? 1500 : 160;
+    if (state.t2 >= count) state.t2 -= count;
+    else if (state.gem >= costGem) state.gem -= costGem;
+    else return toast(`Cần ${count}🟣 Vé Cao Cấp hoặc ${costGem}💎!`);
+  }
+  const results = [];
+  for (let i = 0; i < count; i++) {
+    let rar;
+    if (banner === 'prem') {
+      state.pity++;
+      if (state.pity >= 50) { rar = Math.random() < 0.25 ? 'UR' : 'SSR'; state.pity = 0; }
+      else {
+        const roll = Math.random();
+        if (roll < 0.03) { rar = 'UR'; state.pity = 0; }
+        else if (roll < 0.17) { rar = 'SSR'; state.pity = 0; }
+        else if (roll < 0.55 || (count===10 && i===9 && !results.some(x=>['SR','SSR','UR'].includes(x.r)))) rar = 'SR';
+        else rar = 'R';
+      }
+    } else {
+      const roll = Math.random();
+      if (roll < 0.03) rar = 'SSR';
+      else if (roll < 0.25) rar = 'SR';
+      else rar = 'R';
     }
+    const id = pickRandom(POOL_BY_RAR[rar]);
+    const base = getBaseId(id);
+    const sameLine = state.roster.find(u => getBaseId(u.speciesId) === base);
+    let note = 'MỚI!';
+    if (!sameLine) {
+      state.roster.push({ uid:'p'+(state.nextUid++), speciesId:id, level:1, stars:1, tier:0, skillLv:1 });
+    } else {
+      const newChain = getChain(id), curChain = getChain(sameLine.speciesId);
+      if (newChain.indexOf(id) > curChain.indexOf(sameLine.speciesId)) {
+        sameLine.speciesId = id; note = 'TIẾN HÓA MỚI!';
+      } else {
+        const bonusSh = { R:8, SR:15, SSR:25, UR:40 }[rar];
+        state.shards[base] = (state.shards[base]||0) + bonusSh;
+        note = `+${bonusSh} mảnh`;
+      }
+    }
+    state.stats.pulls++;
+    results.push({ id, r:rar, note });
+  }
+  playSfx(results.some(x => x.r==='UR'||x.r==='SSR') ? 'evo' : 'pull');
+  saveState(); renderAll();
+  const panel = document.getElementById('pull-panel');
+  panel.style.display = 'block';
+  document.getElementById('pull-results').innerHTML = results.map(x =>
+    `<div class="pull-item rar-${x.r}">
+      <div style="display:flex; justify-content:space-between;"><span class="rar-badge">${x.r}</span><span class="small" style="color:var(--green);">${x.note}</span></div>
+      ${artHtml(x.id)}
+      <div style="font-size:11px; font-weight:800;">${SPECIES[x.id].n}</div>
+    </div>`
+  ).join('');
+};
 
-    function renderShop() {
-        const el = document.getElementById('shop');
-        el.innerHTML = '';
-        G.shop.forEach((item, i) => {
-            const slot = document.createElement('div');
-            slot.className = `shop-slot ${!item ? 'empty' : ''}`;
-            if (item) {
-                slot.innerHTML = `<b>${item.n}</b><small>${item.s}</small><div class="price">3G</div>`;
-                slot.onclick = () => buyUnit(i);
-            }
-            el.appendChild(slot);
+// ===================== 9. SHOP, QUESTS & POKEDEX =====================
+function initShop() {
+  const ssrList = [3,6,9,94,130,149,212,248,257,282,376,445,448];
+  const pick1 = pickRandom(ssrList), pick2 = pickRandom(ssrList.filter(x=>x!==pick1));
+  state.shop = [
+    { id:'sh1', n:'Gói 100 Kẹo EXP', desc:'Cày cấp đội hình siêu tốc', cur:'gold', price:450, give:{ exp:100 }, bought:false },
+    { id:'sh2', n:'2 Đá Tiến Hóa', desc:'Dùng để tiến hóa & đột phá', cur:'gold', price:700, give:{ stone:2 }, bought:false },
+    { id:'sh3', n:'2 Vé Thường', desc:'Quay Cầu Poké Ball miễn phí', cur:'gold', price:500, give:{ t1:2 }, bought:false },
+    { id:'sh4', n:'1 Vé Cao Cấp', desc:'Tích bảo hiểm SSR/UR', cur:'coin', price:60, give:{ t2:1 }, bought:false },
+    { id:'sh5', n:`10 Mảnh ${SPECIES[pick1].n}`, desc:'Tăng sao không cần nạp', cur:'coin', price:50, give:{ shard:[getBaseId(pick1),10] }, bought:false },
+    { id:'sh6', n:`10 Mảnh ${SPECIES[pick2].n}`, desc:'Tăng sao SSR', cur:'gold', price:1200, give:{ shard:[getBaseId(pick2),10] }, bought:false },
+  ];
+}
+window.refreshShop = () => {
+  if (state.gem < 50) return toast('Cần 50💎 để làm mới cửa hàng!');
+  state.gem -= 50; initShop(); saveState(); renderAll(); toast('Đã làm mới cửa hàng!');
+};
+window.buyShopItem = (id) => {
+  const it = state.shop.find(x => x.id === id);
+  if (!it || it.bought) return;
+  if (state[it.cur] < it.price) return toast(`Không đủ ${it.cur==='gold'?'Vàng':'Xu Tháp'}!`);
+  state[it.cur] -= it.price; it.bought = true;
+  if (it.give.exp) state.exp += it.give.exp;
+  if (it.give.stone) state.stone += it.give.stone;
+  if (it.give.t1) state.t1 += it.give.t1;
+  if (it.give.t2) state.t2 += it.give.t2;
+  if (it.give.shard) state.shards[it.give.shard[0]] = (state.shards[it.give.shard[0]]||0) + it.give.shard[1];
+  playSfx('win'); saveState(); renderAll(); toast(`Đã mua: ${it.n}!`);
+};
+
+const QUESTS = [
+  { id:'q_b1', n:'Khởi Động Đấu Trường', d:'Tham gia 3 trận bất kỳ', goal:3, prog:()=>state.stats.battles, rew:{ gem:150, t1:3 } },
+  { id:'q_w1', n:'Chiến Binh Thực Thụ', d:'Giành 5 chiến thắng', goal:5, prog:()=>state.stats.wins, rew:{ gem:220, stone:3 } },
+  { id:'q_u1', n:'Huấn Luyện Chăm Chỉ', d:'Thực hiện 5 lần up cấp/sao/đột phá', goal:5, prog:()=>state.stats.upgrades, rew:{ gold:1500, exp:200 } },
+  { id:'q_p1', n:'Triệu Hồi Sư', d:'Quay chiêu mộ 10 lần', goal:10, prog:()=>state.stats.pulls, rew:{ gem:300, t2:1 } },
+  { id:'q_t1', n:'Chinh Phục Tháp', d:'Vượt 3 tầng Tháp Đấu Trường', goal:3, prog:()=>state.stats.towerWins, rew:{ stone:5, coin:100 } },
+  { id:'q_c1', n:'Nhà Vô Địch Kanto', d:'Vượt ải 1-5 Đỉnh Núi Indigo', goal:1, prog:()=>state.cleared['1-5']?1:0, rew:{ gem:400, t2:2 } },
+];
+window.claimQuest = (id) => {
+  const q = QUESTS.find(x => x.id === id);
+  if (!q || state.questsClaimed[id] || q.prog() < q.goal) return;
+  state.questsClaimed[id] = true;
+  Object.entries(q.rew).forEach(([k,v]) => state[k] = (state[k]||0) + v);
+  playSfx('win'); saveState(); renderAll(); toast(`Nhận thưởng: ${q.n}!`);
+};
+
+function renderShopAndQuests() {
+  if (!state.shop.length) initShop();
+  document.getElementById('shop-list').innerHTML = state.shop.map(it =>
+    `<div class="item-row">
+      <div><h4>${it.n}</h4><p>${it.desc}</p></div>
+      <button class="btn btn-sm ${it.bought?'':'btn-gold'}" ${it.bought?'disabled':''} onclick="buyShopItem('${it.id}')">
+        ${it.bought?'Đã mua':`${it.price} ${it.cur==='gold'?'🪙':'🏆'}`}
+      </button>
+    </div>`
+  ).join('');
+  document.getElementById('quest-list').innerHTML = QUESTS.map(q => {
+    const p = Math.min(q.goal, q.prog());
+    const claimed = !!state.questsClaimed[q.id];
+    const ready = !claimed && p >= q.goal;
+    const rewTxt = Object.entries(q.rew).map(([k,v])=>`${v}${{gem:'💎',gold:'🪙',exp:'🍬',stone:'🔮',t1:'⚪',t2:'🟣',coin:'🏆'}[k]}`).join(' ');
+    return `<div class="item-row">
+      <div style="flex:1;">
+        <h4>${q.n} <span class="small muted">(${p}/${q.goal})</span></h4>
+        <p>${q.d} • Thưởng: <b style="color:var(--gold);">${rewTxt}</b></p>
+        <div class="prog"><div style="width:${(p/q.goal)*100}%"></div></div>
+      </div>
+      <button class="btn btn-sm ${ready?'btn-green':''}" ${ready?'':'disabled'} onclick="claimQuest('${q.id}')">
+        ${claimed?'Đã nhận':(ready?'Nhận':'Đang làm')}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function renderDex() {
+  const allIds = Object.keys(SPECIES).map(Number).sort((a,b)=>a-b);
+  const ownedSet = new Set();
+  state.roster.forEach(u => {
+    const ch = getChain(u.speciesId);
+    const idx = ch.indexOf(u.speciesId);
+    ch.slice(0, idx+1).forEach(id => ownedSet.add(id));
+  });
+  document.getElementById('dex-count').textContent = `${ownedSet.size}/${allIds.length}`;
+  document.getElementById('dex-grid').innerHTML = allIds.map(id => {
+    const sp = SPECIES[id];
+    const owned = ownedSet.has(id);
+    const claimed = !!state.dexClaimed[id];
+    return `<div class="dex-card ${owned?'':'unowned'}" onclick="clickDex(${id},${owned})">
+      <div class="small muted">#${String(id).padStart(3,'0')}</div>
+      ${artHtml(id)}
+      <div style="font-size:11px; font-weight:800;">${owned ? sp.n : '???'}</div>
+      ${owned && !claimed ? `<div class="small" style="color:var(--gold); font-weight:900;">+50💎</div>` : `<span class="rar-badge rar-${sp.r}">${sp.r}</span>`}
+    </div>`;
+  }).join('');
+}
+window.clickDex = (id, owned) => {
+  if (!owned) return toast('Hãy chiêu mộ hoặc tiến hóa để mở khóa loài này!');
+  if (!state.dexClaimed[id]) {
+    state.dexClaimed[id] = true; state.gem += 50;
+    playSfx('win'); saveState(); renderAll(); toast(`Mở khóa Pokédex ${SPECIES[id].n}: +50💎!`);
+  } else {
+    const sp = SPECIES[id];
+    openModal(`<button class="modal-close" onclick="closeModal()">×</button>
+      <div class="center">${artHtml(id).replace('<img','<img style="width:120px;height:120px;"')}
+        <h3 style="margin:6px 0;">#${String(id).padStart(3,'0')} ${sp.n}</h3>
+        <div style="display:flex;gap:6px;justify-content:center;margin-bottom:8px;">${typePills(sp.t)}</div>
+        <p class="small muted">${sp.desc}</p>
+        <div class="skill-box"><b>${sp.s1.n}</b> / Nộ: <b>${sp.ult.n}</b></div>
+      </div>`);
+  }
+};
+
+function renderAll() {
+  updateTopBar();
+  renderCampaign();
+  renderFormation();
+  renderRoster();
+  renderGacha();
+  renderShopAndQuests();
+  renderDex();
+}
+
+// ===================== 10. 6v6 BATTLE ENGINE + CANVAS VFX =====================
+let battleCtx = null;
+let battleToken = 0;
+let battleSpeed = 1;
+let autoUlt = true;
+const wait = ms => new Promise(r => setTimeout(r, ms / battleSpeed));
+
+window.cycleBattleSpeed = () => {
+  battleSpeed = battleSpeed === 1 ? 2 : (battleSpeed === 2 ? 3 : 1);
+  document.getElementById('bt-speed-btn').textContent = `Tốc độ x${battleSpeed}`;
+};
+window.toggleAutoUlt = () => {
+  autoUlt = !autoUlt;
+  document.getElementById('bt-auto-btn').textContent = `Auto Nộ: ${autoUlt?'BẬT':'TẮT'}`;
+  document.getElementById('bt-auto-btn').classList.toggle('btn-green', autoUlt);
+};
+window.abortBattle = () => {
+  battleToken++;
+  document.getElementById('battle-overlay').classList.remove('show');
+};
+
+function makeCombatant(side, slot, speciesId, level, stars, tier, skillLv, synBuff, isBoss=false) {
+  const sp = SPECIES[speciesId];
+  const st = calcUnitStats({ speciesId, level, stars, tier, skillLv });
+  const hpMult = (1 + (synBuff?.hp||0)) * (isBoss ? 14 : 1);
+  const atkMult = (1 + (synBuff?.atk||0)) * (isBoss ? 1.45 : 1);
+  const spdMult = 1 + (synBuff?.spd||0);
+  const maxHp = Math.round(st.hp * hpMult);
+  return {
+    key: `${side}_${slot}`, side, slot, speciesId, name: sp.n, types: sp.t, r: sp.r,
+    level, maxHp, hp: maxHp, atk: Math.round(st.atk * atkMult), def: st.def,
+    spd: Math.round(st.spd * spdMult), skM: st.skM, rage: side==='p' ? 35 : 20,
+    shield: 0, dead: false, queuedUlt: false, isBoss
+  };
+}
+
+function buildEnemyTeam(ids, lv, bossMode=false) {
+  return ids.map((id, i) => {
+    const rBonus = lv >= 25 ? 2 : (lv >= 12 ? 1 : 0);
+    return makeCombatant('e', i, id, lv, bossMode ? 5 : 1 + rBonus, bossMode ? 3 : Math.floor(lv/18), 1 + Math.floor(lv/10), {}, bossMode && i===0);
+  });
+}
+
+function prepareBattle(mode, title, enemies, rewards, maxTurns=20) {
+  const pUnits = [];
+  const formActive = getFormationUnits();
+  if (!formActive.length) return toast('Đội hình đang trống! Hãy vào mục Đội Hình xếp Pokémon trước.');
+  const syn = getTeamSynergies(formActive);
+  const synBuff = {
+    hp: syn.reduce((a,b)=>a+(b.active?(b.hp||0):0), 0),
+    atk: syn.reduce((a,b)=>a+(b.active?(b.atk||0):0), 0),
+    spd: syn.reduce((a,b)=>a+(b.active?(b.spd||0):0), 0),
+  };
+  state.formation.forEach((uid, slot) => {
+    const u = state.roster.find(x => x.uid === uid);
+    if (u) pUnits.push(makeCombatant('p', slot, u.speciesId, u.level, u.stars, u.tier, u.skillLv, synBuff));
+  });
+
+  battleToken++;
+  const token = battleToken;
+  battleCtx = { mode, title, pUnits, eUnits: enemies, rewards, turn: 1, maxTurns, skipping: false, dmgDealt: 0, token };
+
+  document.getElementById('bt-title').textContent = title;
+  document.getElementById('bt-max-turn').textContent = maxTurns;
+  document.getElementById('battle-log').innerHTML = '';
+  document.getElementById('battle-overlay').classList.add('show');
+  renderArenaUnits();
+  resizeFxCanvas();
+  logLine(`🔥 Trận đấu bắt đầu: <b>${title}</b>!`);
+  runBattleLoop(token);
+}
+
+window.startStageBattle = (stageId) => {
+  const st = ALL_STAGES.find(s => s.id === stageId);
+  if (!st || !isStageUnlocked(stageId)) return;
+  prepareBattle('stage', `Ải ${st.id} — ${st.n}`, buildEnemyTeam(st.e, st.lv), st, 22);
+};
+window.startTowerBattle = () => {
+  const f = state.towerFloor;
+  const pool = Object.values(SPECIES).filter(s => f < 5 ? s.r !== 'UR' : true).map(s => s.id);
+  const eIds = Array.from({length:6}, () => pickRandom(pool));
+  const lv = 4 + f * 3;
+  prepareBattle('tower', `Tháp Đấu Trường — Tầng ${f}`, buildEnemyTeam(eIds, lv), { floor:f, coin:20+f*4, stone: f%3===0?3:1, gold:350+f*90, exp:120+f*35 }, 20);
+};
+window.startBossBattle = () => {
+  const bosses = [384, 150, 382, 383, 491];
+  const bid = bosses[state.stats.battles % bosses.length];
+  const e = [makeCombatant('e', 0, bid, 38, 5, 3, 5, {}, true)];
+  prepareBattle('boss', `Boss Thần Thoại — ${SPECIES[bid].n}`, e, { bossId: bid }, 10);
+};
+
+function renderArenaUnits() {
+  const makeEl = u => {
+    const cls = `unit ${u.side==='e'?'enemy':''} ${u.dead?'dead':''} ${u.shield>0?'shielded':''} ${u.side==='p'&&u.rage>=100&&!u.dead?'rage-ready':''}`;
+    return `<div class="${cls}" id="u-${u.key}" onclick="triggerManualUlt('${u.key}')">
+      <div class="unit-bars">
+        <div class="unit-name-mini">${u.name}</div>
+        <div class="bar-hp"><div id="hp-${u.key}" style="width:${Math.max(0,(u.hp/u.maxHp)*100)}%"></div></div>
+        <div class="bar-rage"><div id="rg-${u.key}" style="width:${Math.min(100,u.rage)}%"></div></div>
+      </div>
+      <div class="unit-shield"></div>
+      <div class="ult-tag">NỘ!</div>
+      <div class="unit-sprite">${artHtml(u.speciesId)}</div>
+      <div class="unit-shadow"></div>
+    </div>`;
+  };
+  const find = (arr, s) => arr.find(u => u.slot === s);
+  document.getElementById('p-col-front').innerHTML = [0,1,2].map(s => find(battleCtx.pUnits, s)).filter(Boolean).map(makeEl).join('');
+  document.getElementById('p-col-back').innerHTML  = [3,4,5].map(s => find(battleCtx.pUnits, s)).filter(Boolean).map(makeEl).join('');
+  document.getElementById('e-col-front').innerHTML = [0,1,2].map(s => find(battleCtx.eUnits, s)).filter(Boolean).map(makeEl).join('');
+  document.getElementById('e-col-back').innerHTML  = [3,4,5].map(s => find(battleCtx.eUnits, s)).filter(Boolean).map(makeEl).join('');
+}
+function syncUnitDom(u) {
+  const el = document.getElementById('u-' + u.key);
+  if (!el) return;
+  el.classList.toggle('dead', u.dead);
+  el.classList.toggle('shielded', u.shield > 0 && !u.dead);
+  el.classList.toggle('rage-ready', u.side==='p' && u.rage>=100 && !u.dead);
+  const hp = document.getElementById('hp-' + u.key);
+  const rg = document.getElementById('rg-' + u.key);
+  if (hp) hp.style.width = `${Math.max(0,(u.hp/u.maxHp)*100)}%`;
+  if (rg) rg.style.width = `${Math.min(100,u.rage)}%`;
+}
+window.triggerManualUlt = key => {
+  if (!battleCtx) return;
+  const u = battleCtx.pUnits.find(x => x.key === key);
+  if (u && !u.dead && u.rage >= 100) {
+    u.queuedUlt = true;
+    toast(`${u.name} đã khóa Chiêu Nộ cho lượt kế tiếp!`);
+  }
+};
+function logLine(html) {
+  const log = document.getElementById('battle-log');
+  log.innerHTML += `<div>${html}</div>`;
+  log.scrollTop = log.scrollHeight;
+}
+function showMoveBanner(txt) {
+  const b = document.getElementById('move-banner');
+  b.textContent = txt; b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 700 / battleSpeed);
+}
+function spawnFloat(unitKey, txt, color='#fff', size=16) {
+  if (!battleCtx || battleCtx.skipping) return;
+  const el = document.getElementById('u-' + unitKey);
+  const layer = document.getElementById('dmg-layer');
+  if (!el || !layer) return;
+  const r = el.getBoundingClientRect(), lr = layer.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'float-txt';
+  d.style.left = (r.left - lr.left + r.width/2 + (Math.random()*24-12)) + 'px';
+  d.style.top = (r.top - lr.top + 10) + 'px';
+  d.style.color = color; d.style.fontSize = size + 'px';
+  d.textContent = txt;
+  layer.appendChild(d);
+  setTimeout(() => d.remove(), 950);
+}
+
+// Target selection respecting front/back rows
+function pickTargets(attacker, tgtType, allies, enemies) {
+  const livingE = enemies.filter(u => !u.dead);
+  const livingA = allies.filter(u => !u.dead);
+  if (!livingE.length) return [];
+  const frontE = livingE.filter(u => u.slot <= 2);
+  const backE = livingE.filter(u => u.slot >= 3);
+  if (tgtType === 'all') return livingE;
+  if (tgtType === 'row') return frontE.length ? frontE : backE;
+  if (tgtType === 'col') {
+    const pick = (frontE.length ? frontE : backE)[0];
+    const lane = pick.slot % 3;
+    return livingE.filter(u => u.slot % 3 === lane);
+  }
+  if (tgtType === 'single_back') return [backE.length ? backE.sort((a,b)=>a.hp-b.hp)[0] : frontE[0]];
+  if (tgtType === 'heal_all') return livingA;
+  if (tgtType === 'heal_low') return [livingA.sort((a,b)=>(a.hp/a.maxHp)-(b.hp/b.maxHp))[0]];
+  if (tgtType === 'self_shield') return [frontE.length ? frontE[Math.floor(Math.random()*frontE.length)] : backE[0]];
+  // single_front
+  return [frontE.length ? frontE.sort((a,b)=>Math.abs((a.slot%3)-(attacker.slot%3))-Math.abs((b.slot%3)-(attacker.slot%3)))[0] : backE[0]];
+}
+
+window.skipBattle = () => {
+  if (!battleCtx) return;
+  battleCtx.skipping = true;
+};
+
+async function runBattleLoop(token) {
+  const ctx = battleCtx;
+  while (ctx.turn <= ctx.maxTurns && token === battleToken) {
+    document.getElementById('bt-turn').textContent = ctx.turn;
+    const queue = [...ctx.pUnits, ...ctx.eUnits].filter(u => !u.dead).sort((a,b) => b.spd - a.spd + (Math.random()*4-2));
+    for (const actor of queue) {
+      if (token !== battleToken) return;
+      if (actor.dead) continue;
+      if (ctx.pUnits.every(u=>u.dead) || ctx.eUnits.every(u=>u.dead)) break;
+
+      const allies = actor.side==='p' ? ctx.pUnits : ctx.eUnits;
+      const enemies = actor.side==='p' ? ctx.eUnits : ctx.pUnits;
+      const sp = SPECIES[actor.speciesId];
+      const useUlt = actor.rage >= 100 && (actor.side==='e' || autoUlt || actor.queuedUlt);
+      const skill = useUlt ? sp.ult : sp.s1;
+      if (useUlt) { actor.rage = 0; actor.queuedUlt = false; }
+      else actor.rage = Math.min(100, actor.rage + 36);
+
+      const targets = pickTargets(actor, skill.tgt, allies, enemies);
+      if (!targets.length) continue;
+
+      if (!ctx.skipping) {
+        const aEl = document.getElementById('u-' + actor.key);
+        if (aEl) {
+          aEl.classList.add('acting');
+          aEl.style.transform = actor.side==='p' ? 'translateX(26px) scale(1.08)' : 'translateX(-26px) scale(1.08)';
+        }
+        if (useUlt) { showMoveBanner(`${actor.name} tung Tuyệt Chiêu: ${skill.n}!`); playSfx('ult'); }
+        else playSfx('hit');
+        playMoveVfx(skill.fx, actor, targets);
+        await wait(useUlt ? 340 : 200);
+        if (aEl) { aEl.style.transform = ''; aEl.classList.remove('acting'); }
+      }
+
+      if (skill.tgt === 'heal_all' || skill.tgt === 'heal_low') {
+        if (!ctx.skipping) playSfx('heal');
+        targets.forEach(t => {
+          const heal = Math.round(actor.atk * 1.45 * actor.skM * (skill.tgt==='heal_low'?1.4:1));
+          t.hp = Math.min(t.maxHp, t.hp + heal);
+          t.shield = Math.max(t.shield, Math.round(heal * 0.45));
+          spawnFloat(t.key, `+${fmt(heal)}`, '#34d399', 15);
+          syncUnitDom(t);
         });
-    }
-
-    function buyUnit(i) {
-        const item = G.shop[i];
-        if (!item || G.gold < 3 || G.isCombat) return;
-        for (let x = 0; x < 7; x++) {
-            if (!G.units.find(u => u.x === x && u.y === 5)) {
-                G.gold -= 3;
-                G.units.push({ ...item, x, y: 5, star: 1, curHp: item.hp, curMp: 0, items: '', stun:0, shield:0, id: Math.random() });
-                G.shop[i] = null;
-                checkEvo(); renderShop(); render(); updateUI();
-                return;
-            }
-        }
-        log("Hàng chờ đã đầy!");
-    }
-
-    function checkEvo() {
-        const groups = {};
-        G.units.forEach(u => { const k = `${u.type}_${u.star}`; groups[k] = (groups[k] || []); groups[k].push(u); });
-        for (let k in groups) {
-            if (groups[k].length >= 3) {
-                const f = groups[k][0];
-                G.units = G.units.filter(u => !groups[k].slice(0, 3).includes(u));
-                G.units.push({ ...CONFIG.TYPES[f.type], type: f.type, x: f.x, y: f.y, star: f.star+1, 
-                    hp: f.hp*2.5, atk: f.atk*2.2, curHp: f.hp*2.5, curMp: 0, items: f.items, stun:0, shield:0, id: Math.random() });
-                log("TIẾN HÓA CẤP SAO!");
-                checkEvo();
-            }
-        }
-    }
-
-    function buyExp() {
-        if (G.gold >= 4 && G.lvl < 8) {
-            G.gold -= 4; G.exp += 4;
-            if (G.exp >= G.lvl * 4) { G.exp = 0; G.lvl++; }
-            updateUI();
-        }
-    }
-
-    function handleDrop(e, x, y) {
-        document.querySelectorAll('.cell').forEach(c => c.classList.remove('highlight'));
-        const id = e.dataTransfer.getData('uid');
-        const unit = G.units.find(u => u.id == id);
-        if (unit && y >= 3) {
-            const onBoard = G.units.filter(u => u.y < 5).length;
-            if (unit.y === 5 && y < 5 && onBoard >= G.lvl) { log("Cần lên Cấp để thêm quân!"); return; }
-            unit.x = x; unit.y = y;
-            render(); updateUI();
-        }
-    }
-
-    function useItemOnUnit(x, y) {
-        if (G.inventory.length === 0 || G.isCombat) return;
-        const unit = G.units.find(u => u.x === x && u.y === y);
-        if (unit) {
-            const item = G.inventory.shift();
-            unit.atk += item.atk;
-            unit.hp += item.hp; unit.curHp += item.hp;
-            unit.items += item.i;
-            log(`Đã lắp ${item.n} cho ${unit.n}!`);
-            render(); updateUI();
-        }
-    }
-
-    function render() {
-        document.querySelectorAll('.unit').forEach(u => u.remove());
-        
-        // Vẽ quân mình
-        G.units.forEach(u => {
-            const cell = document.getElementById(`cell-${u.x}-${u.y}`);
-            if (cell) cell.appendChild(createUnitEl(u, false));
+        logLine(`💚 <b>${actor.name}</b> dùng <i>${skill.n}</i> hồi máu &amp; tạo khiên!`);
+      } else {
+        let totalDmg = 0;
+        targets.forEach(t => {
+          const tm = getTypeMult(actor.types[0], t.types);
+          const crit = Math.random() < (useUlt ? 0.25 : 0.14);
+          const raw = (actor.atk * 1.38 * skill.p * actor.skM * tm * (crit?1.45:1)) - t.def * 0.42;
+          let dmg = Math.max(Math.round(actor.atk * 0.35), Math.round(raw * (0.94 + Math.random()*0.12)));
+          if (t.shield > 0) {
+            const abs = Math.min(t.shield, dmg);
+            t.shield -= abs; dmg -= abs;
+          }
+          t.hp = Math.max(0, t.hp - dmg);
+          if (actor.side === 'p') ctx.dmgDealt += dmg;
+          totalDmg += dmg;
+          t.rage = Math.min(100, t.rage + 14);
+          if (t.hp <= 0) { t.dead = true; }
+          if (!ctx.skipping) {
+            const tel = document.getElementById('u-' + t.key);
+            if (tel) { tel.classList.remove('hit'); void tel.offsetWidth; tel.classList.add('hit'); }
+            const col = crit ? '#fbbf24' : (tm > 1.1 ? '#fb7185' : '#f8fafc');
+            const label = `${crit?'CRIT! ':''}-${fmt(dmg)}${tm>1.1?'!':''}`;
+            spawnFloat(t.key, label, col, crit||useUlt ? 19 : 15);
+            if (tm > 1.15) spawnFloat(t.key, 'KHẮC HỆ', '#fde047', 11);
+          }
+          syncUnitDom(t);
         });
-
-        // Vẽ quân địch
-        G.enemies.forEach(e => {
-            const cell = document.getElementById(`cell-${e.x}-${e.y}`);
-            if (cell) cell.appendChild(createUnitEl(e, true));
-        });
-    }
-
-    function createUnitEl(u, isEnemy) {
-        const el = document.createElement('div');
-        el.className = `unit ${u.c} ${u.curMp >= u.mpM ? 'ult-ready' : ''} ${isEnemy ? 'enemy-unit' : ''}`;
-        el.draggable = !G.isCombat && !isEnemy;
-        el.innerHTML = `<div class="unit-star">${'★'.repeat(u.star)}</div>${u.n}
-            <div class="hp-bar"><div class="hp-fill" style="width:${(u.curHp/u.hp)*100}%; ${u.shield > 0 ? 'background:white' : ''}"></div></div>
-            <div class="mp-bar"><div class="mp-fill" style="width:${(u.curMp/u.mpM)*100}%"></div></div>
-            <div class="items-icons">${u.items}</div>`;
-        if(!isEnemy) el.ondragstart = e => e.dataTransfer.setData('uid', u.id);
-        return el;
-    }
-
-    async function startCombat() {
-        if (G.isCombat || G.units.filter(u => u.y < 5).length === 0) return;
-        G.isCombat = true;
-        document.getElementById('fight-btn').disabled = true;
-
-        // BƯỚC 1: TẠO QUÂN ĐỊCH VÀ HIỆN RA
-        G.enemies = [];
-        const count = Math.min(G.round + 1, 10);
-        for(let i=0; i<count; i++){
-            const t = Object.keys(CONFIG.TYPES)[Math.floor(Math.random()*7)];
-            G.enemies.push({ 
-                ...CONFIG.TYPES[t], type: t, 
-                x: i % 7, y: Math.floor(i / 7), 
-                star: G.round > 5 ? 2 : 1, 
-                hp: CONFIG.TYPES[t].hp * (1 + G.round * 0.25), 
-                atk: CONFIG.TYPES[t].atk * (1 + G.round * 0.15), 
-                curHp: CONFIG.TYPES[t].hp * (1 + G.round * 0.25), 
-                curMp: 0, items: '', stun: 0, shield: 0, id: Math.random() 
-            });
+        if (skill.tgt === 'self_shield') {
+          actor.shield += Math.round(actor.maxHp * 0.24);
+          spawnFloat(actor.key, '+KHIÊN', '#38bdf8', 13);
         }
-        render(); // Gọi render để quân địch "rơi" xuống
-        await new Promise(r => setTimeout(r, 800)); // Chờ hiệu ứng rơi hoàn tất mới đánh
-
-        // BƯỚC 2: VÒNG LẶP CHIẾN ĐẤU
-        while(G.units.filter(u=>u.y < 5).length > 0 && G.enemies.length > 0) {
-            const syn = getSyn();
-            
-            // Ta đánh
-            G.units.filter(u=>u.y < 5).forEach(u => {
-                if (u.stun > 0) { u.stun--; return; }
-                const target = G.enemies[0]; if (!target) return;
-                let d = u.atk * (syn.fire ? 1.4 : 1);
-                dealDmg(u, target, d);
-                if (syn.water) u.curHp = Math.min(u.hp, u.curHp + u.hp*0.05);
-                u.curMp = Math.min(u.mpM, u.curMp + (syn.thunder ? 30 : 20));
-                if (u.curMp >= u.mpM) castSkill(u, G.enemies, G.units.filter(u=>u.y<5));
-            });
-
-            // Địch đánh
-            G.enemies.forEach(e => {
-                if (e.stun > 0) { e.stun--; return; }
-                const targets = G.units.filter(u=>u.y < 5); if (targets.length === 0) return;
-                const t = targets[Math.floor(Math.random()*targets.length)];
-                let d = e.atk; if (syn.earth) d *= 0.7;
-                dealDmg(e, t, d);
-                e.curMp = Math.min(e.mpM, e.curMp + 20);
-                if (e.curMp >= e.mpM) castSkill(e, G.units.filter(u=>u.y<5), G.enemies);
-            });
-
-            G.enemies = G.enemies.filter(e => e.curHp > 0);
-            G.units = G.units.filter(u => u.y === 5 || u.curHp > 0);
-            render();
-            await new Promise(r => setTimeout(r, 600));
+        if (useUlt && !ctx.skipping) {
+          const stg = document.getElementById('arena-stage');
+          stg.classList.remove('shake'); void stg.offsetWidth; stg.classList.add('shake');
         }
-        endCombat();
+        logLine(`${useUlt?'💥':'⚔️'} <b>${actor.name}</b> dùng <i>${skill.n}</i> gây <b>${fmt(totalDmg)}</b> sát thương.`);
+      }
+      syncUnitDom(actor);
+      if (!ctx.skipping) await wait(useUlt ? 240 : 120);
     }
+    ctx.turn++;
+  }
+  if (token === battleToken) finishBattle();
+}
 
-    function getSyn() {
-        const counts = {};
-        G.units.filter(u=>u.y < 5).forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
-        return { fire: counts.fire >= 3, water: counts.water >= 3, earth: counts.earth >= 3, thunder: counts.thunder >= 2 };
+function finishBattle() {
+  const ctx = battleCtx;
+  const aliveP = ctx.pUnits.filter(u => !u.dead).length;
+  const eDead = ctx.eUnits.every(u => u.dead);
+  state.stats.battles++;
+  let html = '';
+
+  if (ctx.mode === 'boss') {
+    const dmg = ctx.dmgDealt;
+    const g = Math.round(600 + dmg * 0.14);
+    const exp = Math.round(180 + dmg * 0.04);
+    const gem = Math.min(220, Math.round(40 + dmg / 600));
+    const st = dmg >= 15000 ? 4 : (dmg >= 6000 ? 2 : 1);
+    state.gold += g; state.exp += exp; state.gem += gem; state.stone += st;
+    state.stats.bossDmg += dmg;
+    playSfx('win');
+    html = `<h2 style="color:var(--gold); margin-top:0;">🔥 Kết Thúc Khiêu Chiến Boss!</h2>
+      <p>Tổng sát thương gây ra: <b style="font-size:20px; color:var(--red);">${fmt(dmg)}</b></p>
+      <p>Thưởng cày chay: <b>+${fmt(g)}🪙 +${fmt(exp)}🍬 +${gem}💎 +${st}🔮</b></p>`;
+  } else if (eDead) {
+    state.stats.wins++;
+    playSfx('win');
+    if (ctx.mode === 'stage') {
+      const st = ctx.rewards;
+      const stars = aliveP >= 5 ? 3 : (aliveP >= 3 ? 2 : 1);
+      const firstWin = !state.cleared[st.id];
+      state.cleared[st.id] = Math.max(state.cleared[st.id]||0, stars);
+      const gem = firstWin ? st.gem : Math.round(st.gem * 0.25);
+      const t1 = firstWin ? (st.t1||0) : (Math.random()<0.4?1:0);
+      const t2 = firstWin ? (st.t2||0) : 0;
+      const stone = firstWin ? (st.st||0) : (Math.random()<0.35?1:0);
+      state.gold += st.g; state.exp += st.exp; state.gem += gem; state.t1 += t1; state.t2 += t2; state.stone += stone;
+      state.shards[st.sh] = (state.shards[st.sh]||0) + (firstWin?6:2);
+      html = `<h2 style="color:var(--green); margin-top:0;">🎉 CHIẾN THẮNG! ${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</h2>
+        <p>${firstWin?'Thưởng vượt ải lần đầu:':'Thưởng cày lại:'}</p>
+        <p><b>+${fmt(st.g)}🪙 +${fmt(st.exp)}🍬 +${gem}💎 ${t1?`+${t1}⚪ `:''}${t2?`+${t2}🟣 `:''}${stone?`+${stone}🔮 `:''}+${firstWin?6:2} Mảnh ${SPECIES[st.sh].n}</b></p>`;
+    } else if (ctx.mode === 'tower') {
+      const r = ctx.rewards;
+      state.towerFloor++; state.stats.towerWins++;
+      state.coin += r.coin; state.stone += r.stone; state.gold += r.gold; state.exp += r.exp;
+      html = `<h2 style="color:var(--gold); margin-top:0;">🗼 Vượt Tầng ${r.floor} Thành Công!</h2>
+        <p><b>+${r.coin}🏆 +${r.stone}🔮 +${fmt(r.gold)}🪙 +${fmt(r.exp)}🍬</b></p>`;
     }
+  } else {
+    playSfx('lose');
+    html = `<h2 style="color:var(--red); margin-top:0;">💀 THẤT BẠI!</h2>
+      <p>Hãy nâng cấp level, tiến hóa Pokémon, xếp Tank hàng trước hoặc quay thêm Pokémon mạnh hơn nhé!</p>`;
+  }
 
-    function dealDmg(a, v, d) {
-        if (v.shield > 0) { v.shield--; spawnVFX(v, "🛡️ Né", "white"); return; }
-        v.curHp -= d; v.curMp = Math.min(v.mpM, v.curMp + 10);
-        spawnVFX(v, `-${Math.floor(d)}`, "red");
+  saveState(); renderAll();
+  document.getElementById('battle-overlay').classList.remove('show');
+  openModal(`${html}<div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+    <button class="btn btn-primary" onclick="closeModal()">Xong</button></div>`);
+}
+
+// ===================== 11. CANVAS VFX (POKEDEX MOVE EFFECTS) =====================
+const fxCanvas = document.getElementById('fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+let particles = [];
+let beams = [];
+let rafId = null;
+
+function resizeFxCanvas() {
+  const rect = document.getElementById('arena-wrap').getBoundingClientRect();
+  fxCanvas.width = rect.width * devicePixelRatio;
+  fxCanvas.height = rect.height * devicePixelRatio;
+  fxCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener('resize', () => {
+  if (document.getElementById('battle-overlay').classList.contains('show')) resizeFxCanvas();
+});
+
+function unitCenter(key) {
+  const el = document.getElementById('u-' + key);
+  const w = document.getElementById('arena-wrap').getBoundingClientRect();
+  if (!el) return { x: w.width/2, y: w.height/2 };
+  const r = el.getBoundingClientRect();
+  return { x: r.left - w.left + r.width/2, y: r.top - w.top + r.height/2 };
+}
+
+function playMoveVfx(fx, actor, targets) {
+  const a = unitCenter(actor.key);
+  const tList = targets.map(t => unitCenter(t.key));
+  const palette = {
+    fire:['#ffedd5','#f97316','#dc2626'], fire_big:['#fef08a','#f97316','#b91c1c'],
+    water:['#e0f2fe','#38bdf8','#0369a1'], water_big:['#bae6fd','#0ea5e9','#1d4ed8'],
+    leaf:['#dcfce7','#4ade80','#15803d'], solar:['#fef9c3','#4ade80','#16a34a'],
+    elec:['#fef9c3','#facc15','#eab308'], elec_big:['#ffffff','#fde047','#ca8a04'],
+    dark:['#e9d5ff','#9333ea','#312e81'], dark_big:['#f3e8ff','#7e22ce','#0f172a'],
+    psy:['#fce7f3','#f472b6','#a21caf'], psy_big:['#fdf4ff','#e879f9','#701a75'],
+    dragon:['#cffafe','#6366f1','#312e81'], dragon_big:['#a7f3d0','#34d399','#4338ca'],
+    aura:['#e0f2fe','#3b82f6','#1e3a8a'], aura_big:['#fff','#38bdf8','#2563eb'],
+    ice:['#ecfeff','#67e8f9','#0891b2'], ice_big:['#fff','#22d3ee','#0284c7'],
+    earth:['#fef3c7','#d97706','#78350f'], heal:['#dcfce7','#34d399','#6ee7b7']
+  };
+  const cols = palette[fx] || palette.aura;
+  const big = fx.includes('big') || ['solar','earth'].includes(fx);
+
+  tList.forEach(pt => {
+    if (fx.includes('elec')) {
+      beams.push({ type:'lightning', x1:pt.x, y1:0, x2:pt.x, y2:pt.y, col:cols[1], life:18, max:18 });
+    } else if (fx !== 'heal') {
+      beams.push({ type:'beam', x1:a.x, y1:a.y, x2:pt.x, y2:pt.y, col:cols[1], core:cols[0], w: big?18:7, life:16, max:16 });
     }
-
-    function castSkill(u, enemies, allies) {
-        u.curMp = 0;
-        if (u.type === 'fire') { enemies[0].curHp -= u.atk * 2.5; log("BỘC PHÁ!"); }
-        else if (u.type === 'water') { allies.forEach(a => a.curHp = Math.min(a.hp, a.curHp + 80)); log("HỒI XUÂN!"); }
-        else if (u.type === 'earth') { u.shield = 2; log("THẠCH GIÁP!"); }
-        else if (u.type === 'thunder') { enemies[0].stun = 2; log("TÊ LIỆT!"); }
-        else if (u.type === 'dark') { u.curHp = Math.min(u.hp, u.curHp + u.atk * 1.5); log("MA HÚT!"); }
-        else { enemies[0].curHp -= u.atk * 1.2; log("TẤN CÔNG!"); }
+    const count = big ? 22 : 10;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (big ? 2.5 : 1.5) + Math.random() * (big ? 6 : 3.5);
+      particles.push({
+        x: pt.x, y: pt.y,
+        vx: Math.cos(ang)*spd, vy: fx==='heal' ? -Math.abs(Math.sin(ang)*spd) : Math.sin(ang)*spd,
+        r: (big?4:2.5) + Math.random()*(big?7:4),
+        col: cols[Math.floor(Math.random()*cols.length)],
+        life: 24 + Math.random()*14, max: 38
+      });
     }
+  });
+  if (!rafId) loopFx();
+}
 
-    function spawnVFX(u, t, c) {
-        const cell = document.getElementById(`cell-${u.x}-${u.y}`);
-        if (!cell) return;
-        const v = document.createElement('div'); v.className = 'vfx-text';
-        v.style.color = c; v.innerText = t;
-        cell.appendChild(v); setTimeout(() => v.remove(), 800);
+function loopFx() {
+  const w = fxCanvas.width / devicePixelRatio, h = fxCanvas.height / devicePixelRatio;
+  fxCtx.clearRect(0, 0, w, h);
+
+  beams = beams.filter(b => b.life > 0);
+  beams.forEach(b => {
+    const alpha = b.life / b.max;
+    fxCtx.save();
+    fxCtx.globalAlpha = alpha;
+    if (b.type === 'lightning') {
+      fxCtx.strokeStyle = b.col; fxCtx.lineWidth = 4; fxCtx.shadowColor = b.col; fxCtx.shadowBlur = 14;
+      fxCtx.beginPath(); fxCtx.moveTo(b.x1, b.y1);
+      for (let i = 1; i <= 6; i++) {
+        fxCtx.lineTo(b.x1 + (Math.random()*36 - 18), b.y1 + (b.y2 - b.y1)*(i/6));
+      }
+      fxCtx.stroke();
+    } else {
+      fxCtx.strokeStyle = b.col; fxCtx.lineWidth = b.w * alpha; fxCtx.lineCap = 'round';
+      fxCtx.shadowColor = b.col; fxCtx.shadowBlur = 16;
+      fxCtx.beginPath(); fxCtx.moveTo(b.x1, b.y1); fxCtx.lineTo(b.x2, b.y2); fxCtx.stroke();
+      fxCtx.strokeStyle = b.core; fxCtx.lineWidth = b.w * 0.4 * alpha;
+      fxCtx.beginPath(); fxCtx.moveTo(b.x1, b.y1); fxCtx.lineTo(b.x2, b.y2); fxCtx.stroke();
     }
+    fxCtx.restore();
+    b.life--;
+  });
 
-    function endCombat() {
-        G.isCombat = false;
-        document.getElementById('fight-btn').disabled = false;
-        if (G.enemies.length === 0) {
-            log("THẮNG! Nhận vật phẩm.");
-            G.gold += 6 + Math.floor(G.gold * 0.1);
-            G.inventory.push(CONFIG.ITEMS[Math.floor(Math.random()*3)]);
-            G.round++;
-        } else {
-            const d = G.enemies.length * 10; G.hp -= d;
-            log(`THUA! Mất ${d} HP`);
-        }
-        G.units.forEach(u => { u.curHp = u.hp; u.curMp = 0; u.stun = 0; u.shield = 0; });
-        if (G.hp <= 0) { alert("GAME OVER! Bạn đạt vòng " + G.round); location.reload(); }
-        updateUI(); rollShop(true); render();
-    }
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    fxCtx.save();
+    fxCtx.globalAlpha = Math.max(0, p.life / p.max);
+    fxCtx.fillStyle = p.col;
+    fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.r * (p.life/p.max), 0, Math.PI*2); fxCtx.fill();
+    fxCtx.restore();
+    p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life--;
+  });
 
-    function updateUI() {
-        document.getElementById('gold').innerText = G.gold;
-        document.getElementById('hp').innerText = G.hp;
-        document.getElementById('lvl').innerText = G.lvl;
-        document.getElementById('round').innerText = G.round;
-        document.getElementById('pop').innerText = G.units.filter(u=>u.y < 5).length;
-        document.getElementById('max-pop').innerText = G.lvl;
-        document.getElementById('inventory-count').innerText = G.inventory.length;
+  if (beams.length || particles.length) rafId = requestAnimationFrame(loopFx);
+  else { fxCtx.clearRect(0, 0, w, h); rafId = null; }
+}
 
-        const counts = {};
-        G.units.filter(u=>u.y < 5).forEach(u => counts[u.type] = (counts[u.type] || 0) + 1);
-        const synEl = document.getElementById('synergies');
-        synEl.innerHTML = '<b>TỘC HỆ:</b><br>';
-        for(let s in CONFIG.SYNERGIES) {
-            const active = (counts[s]||0) >= CONFIG.SYNERGIES[s].req;
-            synEl.innerHTML += `<div class="syn-item ${active?'syn-active':''}">
-                ${s.toUpperCase()} (${counts[s]||0}/${CONFIG.SYNERGIES[s].req})<br>${CONFIG.SYNERGIES[s].b}
-            </div>`;
-        }
-    }
-
-    function l
+// BOOT
+if (!state.shop.length) initShop();
+renderAll();
+</script>
+</body>
+</html>
