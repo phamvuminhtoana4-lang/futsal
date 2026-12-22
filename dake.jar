@@ -5,10 +5,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public class DarkFruitClient implements ClientModInitializer {
     private static KeyBinding z, x, c, v, f;
+    private static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("darkfruit", "controls"));
 
     @Override
     public void onInitializeClient() {
@@ -28,7 +30,7 @@ public class DarkFruitClient implements ClientModInitializer {
     }
 
     private static KeyBinding bind(String translationKey, int key) {
-        return KeyBindingHelper.registerKeyBinding(new KeyBinding(translationKey, InputUtil.Type.KEYSYM, key, "category.darkfruit"));
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding(translationKey, InputUtil.Type.KEYSYM, key, CATEGORY));
     }
 }
 
@@ -43,6 +45,8 @@ import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -63,11 +67,14 @@ import net.minecraft.util.math.Vec3d;
 
 public class DarkFruitMod implements ModInitializer {
     public static final String MOD_ID = "darkfruit";
-    public static final Item DARK_V1 = register("dark_fruit_v1", new DarkFruitItem(false));
-    public static final Item DARK_V2 = register("dark_fruit_v2", new DarkFruitItem(true));
+    public static final Item DARK_V1 = register("dark_fruit_v1", false);
+    public static final Item DARK_V2 = register("dark_fruit_v2", true);
 
-    private static Item register(String name, Item item) {
-        return Registry.register(Registries.ITEM, Identifier.of(MOD_ID, name), item);
+    private static Item register(String name, boolean awakened) {
+        Identifier id = Identifier.of(MOD_ID, name);
+        RegistryKey<Item> key = RegistryKey.of(RegistryKeys.ITEM, id);
+        return Registry.register(Registries.ITEM, id,
+            new DarkFruitItem(new Item.Settings().registryKey(key), awakened));
     }
 
     @Override
@@ -211,7 +218,7 @@ public class DarkFruitMod implements ModInitializer {
 
     public static class DarkFruitItem extends Item {
         private final boolean awakened;
-        public DarkFruitItem(boolean awakened) { super(new Item.Settings().maxCount(1)); this.awakened = awakened; }
+        public DarkFruitItem(Item.Settings settings, boolean awakened) { super(settings.maxCount(1)); this.awakened = awakened; }
         @Override
         public TypedActionResult<ItemStack> use(World world, net.minecraft.entity.player.PlayerEntity player, Hand hand) {
             ItemStack stack = player.getStackInHand(hand);
@@ -240,7 +247,7 @@ public class DarkFruitMod implements ModInitializer {
   "id": "darkfruit",
   "version": "${version}",
   "name": "Dark Fruit - Blox Fruits",
-  "description": "Dark Fruit V1 and awakened V2 abilities for Minecraft 1.21.1 Fabric.",
+  "description": "Dark Fruit V1 and awakened V2 abilities for Minecraft 1.21.11 Fabric.",
   "authors": ["OpenAI"],
   "contact": {},
   "license": "MIT",
@@ -250,16 +257,16 @@ public class DarkFruitMod implements ModInitializer {
     "client": ["com.darkfruit.DarkFruitClient"]
   },
   "depends": {
-    "fabricloader": ">=0.16.0",
-    "minecraft": "~1.21.1",
+    "fabricloader": ">=0.18.4",
+    "minecraft": "1.21.11",
     "java": ">=21",
     "fabric-api": "*"
   }
 }
 
-# Dark Fruit - Blox Fruits (Fabric 1.21.1)
+# Dark Fruit - Blox Fruits (Fabric 1.21.11)
 
-Mod prototype for Minecraft 1.21.1 / Fabric / Java 21.
+Mod prototype for Minecraft 1.21.11 / Fabric / Java 21.
 
 ## Features
 - Dark Fruit V1 and Awakened Dark Fruit V2 items.
@@ -271,10 +278,10 @@ Mod prototype for Minecraft 1.21.1 / Fabric / Java 21.
 - Server-side ability effects and damage; client keybinds.
 
 ## Build
-1. Install JDK 21 and Gradle 8.10+ (or open this project in IntelliJ IDEA with the Fabric plugin).
+1. Install JDK 21 and Gradle 9.2.1 or newer (or import this project into IntelliJ IDEA with Gradle JVM set to Java 21).
 2. In this folder run `gradle build`.
 3. The mod jar will be in `build/libs/darkfruit-1.0.0.jar`.
-4. Install Fabric Loader for Minecraft 1.21.1 and put the jar plus Fabric API in `.minecraft/mods`.
+4. Install Fabric Loader for Minecraft 1.21.11, then put `darkfruit-1.0.0.jar` and Fabric API `0.141.7+1.21.11` in `.minecraft/mods`.
 
 ## Use
 - In Creative inventory, open the Combat tab and take either fruit.
@@ -287,12 +294,24 @@ The `/dark z`, `/dark x`, `/dark c`, `/dark v`, `/dark f` commands are also avai
 ## Notes
 This is an original fan-made implementation inspired by the Dark fruit concept. It is not affiliated with or endorsed by the Blox Fruits developers.
 
+
+## 1.21.11 toolchain
+- Minecraft: 1.21.11
+- Java: 21
+- Fabric Loom: 1.14.0 (remap plugin for obfuscated 1.21.11)
+- Yarn mappings: 1.21.11+build.4
+- Fabric Loader: 0.18.4
+- Fabric API: 0.141.7+1.21.11
+
+## Build status
+This ZIP contains the editable source project, not a precompiled mod JAR. Run the build command above on a machine with internet access so Gradle can download Minecraft/Fabric dependencies. The generated JAR is `build/libs/darkfruit-1.0.0.jar`.
+
 org.gradle.jvmargs=-Xmx2G
 org.gradle.parallel=true
-minecraft_version=1.21.1
-yarn_mappings=1.21.1+build.3
-loader_version=0.16.10
-fabric_version=0.116.1+1.21.1
+minecraft_version=1.21.11
+yarn_mappings=1.21.11+build.4
+loader_version=0.18.4
+fabric_version=0.141.7+1.21.11
 mod_version=1.0.0
 maven_group=com.darkfruit
 archives_base_name=darkfruit
@@ -300,7 +319,7 @@ archives_base_name=darkfruit
 @echo off
 where gradle >nul 2>nul
 if errorlevel 1 (
-  echo Gradle was not found. Install Gradle 8.10+ and Java 21, then run this file again.
+  echo Gradle was not found. Install Gradle 9.2.1+ and Java 21, then run this file again.
   pause
   exit /b 1
 )
@@ -310,7 +329,7 @@ echo Build complete. Your mod is in build\libs\darkfruit-1.0.0.jar
 pause
 
 plugins {
-    id 'fabric-loom' version '1.8.13'
+    id 'net.fabricmc.fabric-loom-remap' version '1.14.0'
     id 'maven-publish'
 }
 
