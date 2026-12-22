@@ -1,539 +1,202 @@
-<! HTML DOCTYPE>
+<!DOCTYPE html>
 <html lang="vi">
-<đầu>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<Tiêu đề>Phòng thí nghiệm thử nghiệm chiến đấu One Piece 2D — Phiên bản Sprite</Tiêu đề>
-<phong cách>  :root {
- --vàng: #f5b942;
- --vàng-tối: #9c6710;
- --cyan: #38e8ff;
- --bg: #070b12;
- --tấm panel: rgba(8, 12, 20, 0.78);
- }
- * { kích thước hộp: border-box; biên giới: 0; đệm: 0; user-select: không có; } cơ thể { background: var(--bg); màu sắc: #fff; họ phông chữ: 'Segoe UI', system-ui, -apple-system, sans-serif; Chiều cao: 100VH; tràn: ẩn; màn hình: flex; Align-mục: giữa; Justify-content: giữa;
- } #wrap { vị trí: tương đối; Chiều rộng: tối thiểu (100vw, tính toán (100vh * 16 / 9));
- tỷ lệ khía cạnh: 16 / 9; Bối cảnh: #0a141f; tràn: ẩn; Box-Shadow: 0 20px 70px rgba (0,0,0,0.85); Viền: 1px RGB nguyên khối (255,255,255,0.08);
- } canvas { chiều rộng: 100%; chiều cao: 100%; màn hình: khối;
- } /* ===== TOP HUD ===== */ .top-hud { position: absolute; phía trên: 0; trái: 0; bên phải: 0; Đệm: 10px 16px 0; màn hình: flex; Các mục căn chỉnh: Flex-start; Justify-content: khoảng cách-giữa; sự kiện chỉ điểm: không có; chỉ số z: 10;
- } .fighter-hud { chiều rộng: 41%; màn hình: flex; Align-mục: giữa;
- khoảng cách: 10px;
- } .fighter-hud.right { flex-direction: row-reverse; } .avatar-box { chiều rộng: 68px; chiều cao: 68px; bán kính biên giới: 50%; viền: 3px biến đặc (--vàng); nền: độ dốc xuyên tâm (hình tròn, #1e2d3f, #090e15); tràn: ẩn; co dẻo: 0; box-shadow: 0 0 18px rgba (245,185,66,0.45); vị trí: tương đối;
- } .avatar-box canvas { chiều rộng: 100%; chiều cao: 100%; } .bar-col { flex: 1; màn hình: flex; hướng linh hoạt: cột; khoảng cách: 4px; } .name-row { display: flex; Align-mục: giữa;
- khoảng cách: 8px; độ dày chữ: 900; khoảng cách chữ cái: 1px; kích thước phông chữ: clamp (13px, 1.5vw, 20px); text-shadow: 0 2px 6px rgba (0,0,0,0.95);
- } .fighter-hud.right .name-row { flex-direction: row-reverse; } .tag { font-size: 11px; Đệm: 2px 7px; bán kính viền: 3px; độ dày chữ: 900; Bối cảnh: #8be236; màu sắc: #0b1604; biến đổi: skewX(-16 độ);
- } .tag.cpu { background: #e83b48; màu sắc: #fff; } .hp-shell { chiều cao: 22px; nền: rgba(5, 8, 12, 0.88); viền: 2px #e8d29d đặc; biến đổi: skewX(-18 độ); vị trí: tương đối; tràn: ẩn; box-shadow: 0 3px 10px rgba (0,0,0,0.7);
- } .fighter-hud.right .hp-shell { transform: skewX(18deg); } .hp-trail { vị trí: tuyệt đối; phía trên: 0; đáy: 0; trái: 0; bối cảnh: #ff2b3d; Chuyển cảnh: độ rộng 0.35 giây giảm bớt;
- } .fighter-hud.right .hp-trail { left: auto; bên phải: 0; } .hp-fill { vị trí: tuyệt đối; phía trên: 0; đáy: 0; trái: 0; nền: gradient tuyến tính (90 độ, #ffb41c, #ffe666); chiều rộng: 100%;
- } .fighter-hud.right .hp-fill { trái: auto; bên phải: 0; nền: gradient tuyến tính (270 độ, #ffb41c, #ffe666);
- } .sub-bars { display: flex; Align-mục: giữa;
- khoảng cách: 8px;
- } .fighter-hud.right .sub-bars { flex-direction: row-reverse; } .haki-shell { chiều rộng: 72%; chiều cao: 7px; nền: rgba(0,0,0,0.75); Viền: 1px RGB nguyên khối (56,232,255,0,45); biến đổi: skewX(-18 độ); tràn: ẩn;
- } .fighter-hud.right .haki-shell { transform: skewX(18deg); } .haki-fill { chiều cao: 100%; chiều rộng: 100%; nền: gradient tuyến tính (90 độ, #1ea7ff, biến đổi (--cyan));
- } .pips { display: flex; gap: 4px; } .pip { width: 9px; Chiều cao: 9px; biến đổi: skewX(-20 độ); Bối cảnh: var(--cyan); bóng hộp: 0 0 6px biến (--cyan); độ mờ: 0.95;
- } .pip.off { background: rgba(255,255,255,0.2); box-shadow: không có; } /* HẸN GIỜ TRUNG TÂM */ .CENTER-HUD { DISPLAY: FLEX; hướng linh hoạt: cột; Align-mục: giữa;
- khoảng cách: 5px; Sự kiện con trỏ: tự động;
- } .timer-ring { chiều rộng: clamp(54px, 5.2vw, 72px); chiều cao: kẹp (54px, 5.2vw, 72px); bán kính biên giới: 50%; viền: 4px var đặc(--vàng); nền: gradient hình tròn (hình tròn, #181c22 55%, #07090c); màn hình: flex; Align-mục: giữa; Justify-content: giữa; Kích thước chữ: Clamp(22px, 2.3vw, 32px); độ dày chữ: 900; màu sắc: #fff; Box-shadow: 0  0 22px rgba (245,185,66,0.55), inset 0 0 12px rgba (0,0,0,0.9);
- } .hud-btn { background: rgba(8,12,18,0.82); Viền: 1px RGB nguyên khối (245,185,66,0.55); màu sắc: #ffe8a6; Kích thước chữ: 11px; độ dày chữ: 800; Đệm: 4px 10px; bán kính viền: 4px; con trỏ: con trỏ; khoảng cách chữ cái: 0.6px; Sự kiện con trỏ: tự động; chuyển tiếp: 0,15 giây;
- } .hud-btn:hover { background: rgba(245,185,66,0.22); } .char-switch-wrap { vị trí: tuyệt đối; mặt trên: 84px; bên trái: 18px; màn hình: flex; khoảng cách: 6px; z-index: 12;
- } .test-tools { vị trí: tuyệt đối; mặt trên: 84px; bên phải: 18px; màn hình: flex; khoảng cách: 5px; Flex-wrap: quấn; Justify-content: Flex-end; z-index: 12; Chiều rộng tối đa: 340px;
- } .test-tools .hud-btn.active { background: var(--gold); Màu sắc: #120c02;
- } /* ===== COMBO STRIP ===== */ .combo-strip { vị trí: tuyệt đối; mặt dưới: 108px; bên trái: 50%; transform: translateX (-50%); nền: rgba(0,0,0,0.68); Viền: 1px RGB nguyên khối (255,255,255,0.2); bán kính viền: 20px; Đệm: 4px 14px; màn hình: flex; Align-mục: giữa;
- khoảng cách: 8px; độ dày chữ: 900; Kích thước phông chữ: 13px; khoảng cách chữ cái: 1px; chỉ số z: 10; sự kiện chỉ điểm: không có;
- } .combo-key { padding: 2px 6px; bán kính viền: 4px; Màu: RGBA (255,255,255,0.65); chuyển tiếp: 0,12 giây;
- } .combo-key.lit { background: var(--gold); màu sắc: #140e02; biến đổi: scale(1.18); box-shadow: 0 0 12px var(--vàng);
- } /* ===== HUD DƯỚI ===== */ .bottom-hud { vị trí: tuyệt đối; đáy: 0; trái: 0; bên phải: 0; Đệm: 8px 18px 12px; màn hình: flex; Align-items: Flex-End; Justify-content: khoảng cách-giữa; nền: gradient tuyến tính (lên trên, rgba(0,0,0,0.88) 45%, trong suốt); chỉ số z: 10;
- } .key-hints { display: grid;
- lưới-mẫu-cột: lặp lại(2, tự động);
- khoảng cách: 6px 14px; Kích thước phông chữ: 12px; độ nặng phông chữ: 700; màu sắc: #eaeaea; Bóng văn bản: 0 2px 4px #000;
- } .kh { display: flex; Align-mục: giữa; khoảng cách: 6px; } kbd { nền: #f0f0f0; Màu sắc: #111; biên giớiadius: 4px; Đệm: 2px 6px; Kích thước chữ: 11px; độ dày chữ: 900; Box-Shadow: 0 2px 0 #777;
- } .skills-row { display: flex; Align-items: Flex-End;
- khoảng cách: 16px;
- } .skill-item { display: flex; hướng linh hoạt: cột; Align-mục: giữa;
- khoảng cách: 4px; con trỏ: con trỏ; vị trí: tương đối;
- } .skill-circle { width: clamp(54px, 5vw, 68px); Chiều cao: kẹp (54px, 5vw, 68px); bán kính biên giới: 50%; viền: 3px biến đặc (--vàng); Bối cảnh: #141c27; tràn: ẩn; vị trí: tương đối; box-shadow: 0 0 14px rgba (245,185,66,0.35); chuyển tiếp: biến đổi 0.1 giây;
- } .skill-item.ult .skill-circle { width: clamp(60px, 5.5vw, 76px); chiều cao: kẹp (60px, 5.5vw, 76px); màu viền: #ffde6b; Box-Shadow: 0 0 20px RGB (255,190,50,0.65);
- } .skill-item:active .skill-circle, .skill-item.flash .skill-circle { transform: scale(0.9); bộ lọc: độ sáng (1.35); } .skill-circle canvas { chiều rộng: 100%; chiều cao: 100%; màn hình: khối; } .skill-cd { vị trí: tuyệt đối; lộ: 0; nền: rgba(0,0,0,0.72); màn hình: không có; Align-mục: giữa; Justify-content: giữa; Kích thước chữ: 22px; độ dày chữ: 900; màu sắc: #fff;
- } .skill-key { vị trí: tuyệt đối; dưới: 18px; bên phải: -2px; Bối cảnh: #fff; Màu sắc: #111; độ dày chữ: 900; Kích thước chữ: 11px; Chiều rộng: 19px; Chiều cao: 19px; bán kính viền: 4px; màn hình: flex; Align-mục: giữa; Justify-content: giữa; Viền: 1px solid #000; box-shadow: 0 2px 4px #000;
- } .skill-name { font-size: 10px; độ dày chữ: 900; khoảng cách chữ cái: 0.4px; màu sắc: #ffe8a6; chuyển đổi văn bản: chữ hoa; Bóng văn bản: 0 2px 4px #000; khoảng trắng: nowrap;
- } .util-row { display: flex; gap: 8px; } .util-btn { chiều rộng: 36px; chiều cao: 36px; bán kính biên giới: 50%; Viền: 1px RGB nguyên khối (255,255,255,0.45); nền: rgba(10,14,20,0.75); màu sắc: #fff; Kích thước chữ: 15px; con trỏ: con trỏ; màn hình: flex; Align-mục: giữa; Justify-content: giữa;
- } .util-btn:hover { background: rgba(245,185,66,0.28); màu viền: var(--vàng); } /* ===== ASSET LOADER MODAL ===== */ .modal-bg { vị trí: tuyệt đối; lộ: 0; nền: rgba(3, 6, 12, 0.86); màn hình: không có; Align-mục: giữa; Justify-content: giữa; chỉ số z: 30;
- } .modal-bg.open { display: flex; } .modal { chiều rộng: tối thiểu (90%, 560px); Bối cảnh: #101824; viền: 2px biến đặc (--vàng); bán kính viền: 12px; Đệm: 18px 20px; box-shadow: 0 20px 60px rgba (0,0,0,0.9);
- } .modal h3 { màu: var(--vàng); lề-đáy: 8px; kích thước phông chữ: 18px; } .modal p { font-size: 13px; màu sắc: #c7d4e3; chiều cao đường thẳng: 1.5; lề-đáy: 12px; } .file-grid { display: grid;
- lưới-mẫu-cột: 1fr 1fr;
- khoảng cách: 10px; lề-đáy: 12px;
- } .file-card { nền: rgba(255,255,255,0.05); viền: 1px dashed rgba (245,185,66,0.5); bán kính biên giới</B1866>: ; :  ; : ;
- }   { : block; : ; : ; : ; }   { : ; : ; : ; }  { : ; : ; : ; }  { : ; } </phong cách>
-</đầu>
-<cơ thể>
-<div id="wrap">
-  <canvas id="game" chiều rộng="1280" chiều cao="720"></vải>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONE PIECE: GRAND DUEL 2D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
 
-  <!-- HUD TRÊN ĐỈNH -->
-  <div class="top-hud">
-    <lớp div="fighter-hud bên trái">
-      <div class="avatar-box"><canvas id="av1" width="68" height="68"></vải></Div>
-      <div class="bar-col">
-        <div class="name-row"><span class="tag">P1</vành><span id="p1Name">LUFFY</vành></Div>
-        <div class="hp-shell"><div class="hp-trail" id="p1Trail"></Div><div class="hp-fill" id="p1Hp"></Div></Div>
-        <div class="sub-bars">
-          <div class="haki-shell"><div class="haki-fill" id="p1Haki"></Div></Div>
-          <div class="pips" id="p1Pips"><div class="pip"></Div><div class="pip"></Div><div class="pip"></Div></Div>
-        </Div>
-      </Div>
-    </Div>
-
-    <div class="center-hud">
-      <div class="timer-ring" id="timer">99</Div>
-      <button class="hud-btn" id="modeBtn">ĐỐI KHÁNG: LUYỆN TẬP ▾</nút bấm>
-    </Div>
-
-    <lớp div="fighter-hud bên phải">
-      <div class="avatar-box"><canvas id="av2" chiều rộng="68" chiều cao="68"></vải></Div>
-      <div class="bar-col">
-        <div class="name-row"><span class="tag cpu" id="p2Tag">CPU</vành><span id="p2Name">ZORO</vành></Div>
-        <div class="hp-shell"><div class="hp-trail" id="p2Trail"></Div><div class="hp-fill" id="p2Hp"></Div></Div>
-        <div class="sub-bars">
-          <div class="haki-shell"><div class="haki-fill" id="p2Haki"></Div></Div>
-          <div class="pips" id="p2Pips"><div class="pip"></Div><div class="pip"></Div><div class="pip"></Div></Div>
-        </Div>
-      </Div>
-    </Div>
-  </Div>
-
-  <!-- CÔNG CỤ CHUYỂN ĐỔI & KIỂM TRA NHANH -->
-  <div class="char-switch-wrap">
-    <button class="hud-btn" id="swapCharBtn">▾ ĐỔI NHÂN VẬT (P1)</button>
-    <button class="hud-btn" id="openLoaderBtn">📁 NẠP ẢNH PNG</button>
-  </div>
-  <div class="test-tools">
-    <button class="hud-btn" id="resetBtn">Đặt lại</button>
-    <button class="hud-btn" id="healBtn">Hồi máu</button>
-    <button class="hud-btn" id="noCdBtn">Bỏ hồi chiêu</button>
-    <button class="hud-btn" id="hbBtn">Hitbox</button>
-    <button class="hud-btn" id="slowBtn">Tốc độ 50%</button>
-  </div>
-
-  <!-- COMBO STRIP -->
-  <div class="combo-strip" id="comboStrip">
-    <span class="combo-key" data-k="e">E</span><span>→</span>
-    <span class="combo-key" data-k="e2">E</vành><vành>→</vành>
-    <span class="combo-key" data-k="j">J</vành><vành>→</vành>
-    <span class="combo-key" data-k="k">K</vành><vành>→</vành>
-    <span class="combo-key" data-k="l">L</vành><vành>/</vành>
-    <Span class="combo-key" data-k="u">U</vành>
-  </Div>
-
-  <!-- HUD DƯỚI -->
-  <div class="bottom-hud">
-    <div class="key-hints">
-      <lớp div="kh"><kbd>A</kbd><kbd>D</kbd> Di chuyển</Div>
-      <lớp div="kh"><kbd>W</kbd> Nhảy</Div>
-      <lớp div="kh"><kbd>E</kbd> Đánh</Div>
-      <lớp div="kh"><kbd>S</kbd> Đỡ đòn</Div>
-    </Div>
-
-    <div class="skills-row" id="skillsRow"></Div>
-
-    <div class="util-row">
-      <button class="util-btn" id="helpBtn" title="Hướng dẫn">?</nút bấm>
-      <button class="util-btn" id="muteBtn" title="Âm thanh">🔊</nút bấm>
-      <button class="util-btn" id="fullBtn" title="Toàn màn hình">⛶</nút bấm>
-      <button class="util-btn" id="pauseBtn" title="Tạm dừng">⏸</nút bấm>
-    </Div>
-  </Div>
-
-  <!-- MODAL LOADER -->
-  <div class="modal-bg" id="loaderModal">
-    <div class="modal">
-      <H3>📁 Nạp Sprite Sheet & Icon Chiêu (Nguyên tác)</H3>
-      <p>Game tự động tìm 4 file <b>luffy_sheet.png</b>, <b>luffy_skills.png</b>, <b>zoro_sheet.png</b>, <b>zoro_skills.png</b> trong cùng thư mục. Nếu bạn lưu tên khác, chọn trực tiếp ở đây:</p>
-      <div class="file-grid">
-        <div class="file-card">
-          <nhãn hiệu>Luffy Sprite 3×2 <span class="status-dot" id="st_luffy_sheet">Chưa có</vành></nhãn hiệu>
-          <loại đầu vào="file" accept="image/*" data-key="luffy_sheet" />
-        </Div>
-        <div class="file-card">
-          <nhãn hiệu>Biểu tượng Luffy 2×2 <span class="status-dot" id="st_luffy_skills">Chưa có</vành></nhãn hiệu>
-          <loại đầu vào="file" accept="image/*" data-key="luffy_skills" />
-        </Div>
-        <div class="file-card">
-          <nhãn hiệu>Zoro Sprite 3×2 <span class="status-dot" id="st_zoro_sheet">Chưa có</vành></nhãn hiệu>
-          <loại đầu vào="file" accept="image/*" data-key="zoro_sheet" />
-        </Div>
-        <div class="file-card">
-          <nhãn hiệu>Biểu tượng Zoro 2×2 <span class="status-dot" id="st_zoro_skills">Chưa có</span></label>
-          <input type="file" accept="image/*" data-key="zoro_skills" />
+    <!-- TOP HUD -->
+    <header class="top-hud">
+      <!-- PLAYER 1 -->
+      <div class="hud-side left">
+        <div class="portrait-frame">
+          <canvas id="p1-avatar" width="76" height="76"></canvas>
+        </div>
+        <div class="bars-wrap">
+          <div class="name-line">
+            <span class="role-badge p1">P1</span>
+            <span class="char-name" id="p1-name">LUFFY</span>
+          </div>
+          <div class="hp-bar-outer">
+            <div class="hp-lag" id="p1-hp-lag"></div>
+            <div class="hp-fill" id="p1-hp-fill"></div>
+            <div class="hp-shine"></div>
+          </div>
+          <div class="sub-row">
+            <div class="energy-outer"><div class="energy-fill" id="p1-energy-fill"></div></div>
+            <div class="charge-pips" id="p1-pips">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
         </div>
       </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-        <label style="font-size:12px; color:#d8e6f5; display:flex; gap:6px; align-items:center;">
-          <input type="checkbox" id="stripWhiteChk" checked /> Tự lọc nền trắng nếu ảnh bị dính nền
-        </label>
-        <button class="hud-btn" id="closeLoaderBtn" style="padding:7px 18px; font-size:13px;">XONG</button>
+
+      <!-- CENTER TIMER -->
+      <div class="center-hud">
+        <div class="timer-circle">
+          <span id="round-timer">99</span>
+        </div>
+        <div class="round-tag" id="round-label">ROUND 1</div>
+        <div class="dropdown-anchor">
+          <button class="glass-btn" id="btn-mode-menu">ĐỐI KHÁNG ▾</button>
+          <div class="dropdown-panel center" id="mode-dropdown">
+            <button data-mode="cpu-easy">Đấu Máy — Dễ</button>
+            <button data-mode="cpu-normal" class="active">Đấu Máy — Vừa</button>
+            <button data-mode="cpu-hard">Đấu Máy — Khó</button>
+            <button data-mode="pvp">2 Người (PvP)</button>
+            <button data-mode="training">Luyện Tập (Không tụt giờ)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PLAYER 2 / CPU -->
+      <div class="hud-side right">
+        <div class="portrait-frame">
+          <canvas id="p2-avatar" width="76" height="76"></canvas>
+        </div>
+        <div class="bars-wrap">
+          <div class="name-line">
+            <span class="role-badge cpu" id="p2-tag">CPU</span>
+            <span class="char-name" id="p2-name">ZORO</span>
+          </div>
+          <div class="hp-bar-outer">
+            <div class="hp-lag" id="p2-hp-lag"></div>
+            <div class="hp-fill" id="p2-hp-fill"></div>
+            <div class="hp-shine"></div>
+          </div>
+          <div class="sub-row">
+            <div class="energy-outer"><div class="energy-fill" id="p2-energy-fill"></div></div>
+            <div class="charge-pips" id="p2-pips">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- CHARACTER SELECT DROPDOWN + SPRITE LOADER -->
+    <div class="quick-left-bar">
+      <div class="dropdown-anchor">
+        <button class="glass-btn" id="btn-char-menu"><kbd class="mini-k">C</kbd> ĐỔI NHÂN VẬT ▾</button>
+        <div class="dropdown-panel roster-panel" id="char-dropdown">
+          <div class="roster-col">
+            <div class="roster-title">CHỌN P1</div>
+            <div id="p1-roster" class="roster-grid"></div>
+          </div>
+          <div class="roster-col">
+            <div class="roster-title">CHỌN ĐỐI THỦ (CPU / P2)</div>
+            <div id="p2-roster" class="roster-grid"></div>
+          </div>
+        </div>
+      </div>
+      <button class="glass-btn" id="btn-load-sprites">📁 NẠP SPRITE</button>
+    </div>
+
+    <!-- COMBO COUNTER -->
+    <div id="combo-counter" class="combo-counter hidden">
+      <div class="combo-num" id="combo-num">0</div>
+      <div class="combo-lbl">HITS COMBO</div>
+    </div>
+
+    <!-- ULTIMATE CUT-IN OVERLAY -->
+    <div id="cutin-overlay" class="cutin-overlay hidden">
+      <div class="cutin-band">
+        <canvas id="cutin-portrait" width="160" height="160"></canvas>
+        <div class="cutin-text">
+          <div class="cutin-char" id="cutin-char">LUFFY</div>
+          <div class="cutin-skill" id="cutin-skill">KING KONG GUN</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KO / ROUND RESULT OVERLAY -->
+    <div id="ko-banner" class="ko-banner hidden">
+      <div class="ko-title" id="ko-title">K.O.</div>
+      <div class="ko-sub" id="ko-sub">LUFFY WINS</div>
+      <button class="rematch-btn" id="btn-rematch">ĐẤU LẠI (ENTER)</button>
+    </div>
+
+    <!-- COMBO GUIDE BAR -->
+    <div class="combo-guide" id="combo-bar">
+      <span class="cg-key" data-k="j">J</span><span class="cg-sep">&gt;</span>
+      <span class="cg-key" data-k="basic">SPACE</span><span class="cg-sep">&gt;</span>
+      <span class="cg-key" data-k="k">K</span><span class="cg-sep">&gt;</span>
+      <span class="cg-key" data-k="l">L</span><span class="cg-sep">/</span>
+      <span class="cg-key" data-k="u">U</span>
+    </div>
+
+    <!-- BOTTOM HUD -->
+    <footer class="bottom-hud">
+      <div class="controls-legend">
+        <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd><span>Di chuyển</span></div>
+        <div class="ctrl-item"><kbd>W</kbd><span>Nhảy</span></div>
+        <div class="ctrl-item"><kbd>SPACE</kbd><span>Đánh</span></div>
+        <div class="ctrl-item"><kbd>S</kbd><span>Đỡ đòn</span></div>
+      </div>
+
+      <div class="skills-bar" id="skills-bar"></div>
+
+      <div class="utility-btns">
+        <button class="circle-util" id="btn-help" title="Hướng dẫn & Phím tắt">?</button>
+        <button class="circle-util" id="btn-mute" title="Bật/Tắt âm thanh">🔊</button>
+        <button class="circle-util" id="btn-fullscreen" title="Toàn màn hình">⛶</button>
+        <button class="circle-util" id="btn-pause" title="Tạm dừng">⏸</button>
+      </div>
+    </footer>
+
+    <!-- HELP MODAL -->
+    <div class="modal-backdrop hidden" id="help-modal">
+      <div class="modal-box">
+        <h2>HƯỚNG DẪN CHIẾN ĐẤU</h2>
+        <div class="help-cols">
+          <div>
+            <h3>Người chơi 1 (P1)</h3>
+            <ul>
+              <li><b>A / D</b>: Di chuyển trái / phải (nhấn 2 lần để Lướt)</li>
+              <li><b>W</b>: Nhảy (Sanji nhảy được 2 nhịp Sky Walk)</li>
+              <li><b>S</b>: Đỡ đòn (bấm sát lúc địch đánh kích hoạt <b>Haki Quan Sát</b>)</li>
+              <li><b>SPACE hoặc E</b>: Đánh thường (Combo 3 nhịp)</li>
+              <li><b>J / K / L / U</b>: 4 Kỹ năng &amp; Tuyệt chiêu Ultimate</li>
+              <li><b>C</b>: Mở nhanh bảng đổi nhân vật</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Người chơi 2 (Chế độ 2P)</h3>
+            <ul>
+              <li><b>← / → / ↑ / ↓</b>: Di chuyển / Nhảy / Đỡ</li>
+              <li><b>Numpad 0</b>: Đánh thường</li>
+              <li><b>Numpad 1 / 2 / 3 / 4</b>: 4 Kỹ năng &amp; Ultimate</li>
+            </ul>
+            <h3>Mẹo nạp ảnh nguyên tác</h3>
+            <p>Bỏ ảnh PNG vào thư mục <code>sprites/</code> theo tên <code>luffy_sheet.png</code>, <code>luffy_skills.png</code>... hoặc bấm nút <b>📁 NẠP SPRITE</b> chọn trực tiếp trên máy.</p>
+          </div>
+        </div>
+        <button class="rematch-btn" id="btn-close-help">ĐÓNG</button>
+      </div>
+    </div>
+
+    <!-- SPRITE LOADER MODAL -->
+    <div class="modal-backdrop hidden" id="sprite-modal">
+      <div class="modal-box wide">
+        <h2>📁 NẠP ẢNH SPRITE &amp; ICON CHIÊU</h2>
+        <p class="modal-note">Khi chạy qua <code>node server.js</code>, game tự đọc ảnh trong thư mục <code>sprites/</code>. Nếu mở thẳng file HTML, chọn ảnh tại đây (tự lọc nền trắng &amp; canh chân chạm đất).</p>
+        <div id="sprite-inputs" class="sprite-inputs-grid"></div>
+        <div class="modal-actions">
+          <label class="chk-line"><input type="checkbox" id="chk-strip-bg" checked /> Tự xóa nền trắng / viền sáng quanh nhân vật</label>
+          <button class="rematch-btn" id="btn-close-sprites">XONG</button>
+        </div>
       </div>
     </div>
   </div>
-</div>
-              <chữ viết> (() => { const canvas = document.getElementById('game');  const ctx = canvas.getContext('2d'); const W = vải.width, H = vải.cao; const FLOOR_Y = 585;  ====== 1. SỔ ĐĂNG KÝ NHÂN VẬT (MỞ RỘNG DỄ DÀNG CHO 7 NHÂN VẬT CÒN LẠI) U======  Bảng Sprite 3x2: [0:nhàn rỗi, 1:chạy, 2:nhảy, 3:tấn công, 4:bảo vệ, 5:đặc biệt]  Lưới kỹ năng 2x2: cửa sổ [0:J, 1:K, 2:L, 3:U]. CHARACTER_REGISTRY = { luffy: { id: 'luffy', tên: 'LUFFY', màu sắc: '#ff3b30', trọng âm: '#ffd54a', sheetFile: 'luffy_sheet.png', skillsFile: 'luffy_skills.png', tỉ lệ: 0.98, tốc độ: 400, jumpVel: -760, maxHp: 1000, kỹ năng: [
- { key:'j', tên:'GOMU PISTOL', cd:4, dmg:85, tầm xa:290, kb:420, khởi động:0.08, hoạt động:0.16, rec:0.20, fx:'pistol', màu:'#ffaa33' },
- { key:'k', tên:'JET GATLING', cd:7, dmg:24, hits:6, range:205, kb:210, startup:0.09, active:0.42, rec:0.22, fx:'gatling', color:'#ff7aa8' },
- { key:'l', tên:'RED HAWK', cd:11, dmg:145, range:260, kb:650, khởi động:0.22, active:0.20, rec:0.28, fx:'redhawk', màu sắc:'#ff4d1a', dấu ngang:540 },
- { key:'u', tên:'KING KONG GUN', CD:18, dmg:260, tầm xa:340, kb:820, khởi động:0.42, hoạt động:0.28, rec:0.36, fx:'kingkong', màu:'#ffcc33' , ult:true }
- ]
- }, zoro: { id: 'zoro', tên: 'ZORO', màu sắc: '#2ecc71', trọng âm: '#c0392b', sheetFile: 'zoro_sheet.png', skillsFile: 'zoro_skills.png', tỷ lệ: 1.0, tốc độ: 370, jumpVel: -730, maxHp: 1000, kỹ năng: [
- { key:'j', tên: '108 POUND PHOENIX'</B1154>, :, :, :, :, :, :, :, :, :, : },
- { :, :, :, :, :, :, :, :, :, :, :, : },
- { :, :, :, :, :, :, :, :, :, :, : : },
- { :, :, :, :, :, :, :, :, :, :, : : }
- ]
- }
- };  ======  ASSETS = { : , : , : , :  };  = ; {  c = document.createElement();
- c.width = img.naturalWidth || hình chiều rộng;
- c.height = hình ảnh.naturalHeight || hình chiều cao;  g = c.getContext();
- g.drawImage(img, , );  (isSpriteSheet && stripWhite) {  id = g.getImageData(, , c.width, c.height);  d = id.data;   ( i = ; i < d.length; i += ) {  r = d[i], gr = d[i+], b = d[i+];  (R >  & GR >  & B > ) D[i+] = ;  không  (r >  & gr >  & b > ) d[i+] = .min(d[i+], );
- }
- g.putImageData(id, , );
- }  c;
- } {  isSheet = key.endsWith();
- ASSETS[key] = processSheet(img, isSheet);  dot = document.getElementById( + khóa);   (dot) { dot.textContent = ; dot.classList.add(); }
- refreshUI();
- } {  img =  Image();
- img.onload =  setAsset(key, img);
- img.onerror =  {};  img.src = file;
- }
- tryAutoLoad(, );
- tryAutoLoad(, );
- tryAutoLoad(, );
- tryAutoLoad(, ); document.querySelectorAll(.forEach( {
- inp.addEventListener(,  {  f = e.target.files[];  (!f) ;  url = URL.createObjectURL(f);  img = ();
- img.onload =  { setAsset(inp.dataset.key, img); URL.revokeObjectURL(url); };
- img.src = url;
- });
- }); document.getElementById().addEventListener(,  stripWhite = e.target.checked);  ======  audioCtx =  (. AudioContext || window.webkitAudioContext)();  = ; {  (tắt tiếng) ;  (audioCtx.state === ) audioCtx.resume();  o = audioCtx.createOscillator();  g = audioCtx.createGain();
- o.type = loại;
- o.frequency.setValueAtTime(tần số, audioCtx.currentTime);
- o.frequency.exponentialRampToValueAtTime(.max(, tần số * ), audioCtx.currentTime + dur);
- g.gain.setValueAtTime(vol, audioCtx.currentTime);
- g.gain.exponentialRampToValueAtTime(, audioCtx.currentTime + dur);
- o.connect(g); g.connect(audioCtx.destination);
- o.start(); o.stop(audioCtx.currentTime + dur);
- }   = [,  ];  modeIdx = ;  paused = , slowMo = , showHitbox = , noCooldown = ;  bộ đếm thời gian = , timerAcc = ;  hitstop = , shake = , cutin = , obsSlow = ;  các hạt = [], floatTexts = [], projectiles = [], slashes = [];  comboCount = , comboTimer = ; khóa  = {}; {  def = CHARACTER_REGISTRY[charId];  {
- isP1, def, x, : FLOOR_Y, : , : , faceing, : def.maxHp, : def.maxHp, : , :  : , : , : , : ,  , : , : [, , , ], : , : , : , : , : -, : , :  };
- }  p1 = makeFighter(, , , );  p2 = makeFighter(, , -, );  {  c = document.getElementById(canvasId);  g = c.getContext();
- g.clearRect(, , c.width, c.height);  sheet = ASSETS[fighter.def.id + ];  (sheet) {  cw = sheet.width / , ch = sheet.height / ;
- g.drawImage (sheet, cw * , ch * , cw * , ch * , , c.width, c.height);
- }  {
- g.fillStyle = fighter.def.color;
- g.fillRect(, , c.width, c.height);
- g.fillStyle = ; g.font = ; g.textAlign = ;
- g.fillText(fighter.def.name[], c.width/, );
- }
- } {  row = document.getElementById(); 
- row.innerHTML = ;  iconSheet = ASSETS[p1.def.id + ];
- p1.def.skills.forEach( {  item = document.createElement();
- item.classTên =  + (sk.ult ?  : );
- item.id =  + idx;
- item.innerHTML = ;  ic = item.querySelector().getContext();  (iconSheet) {  iw = iconSheet.width / , ih = iconSheet.height / ;  col = idx % , rw = (idx / );
- ic.drawImage(iconSheet, col * iw, rw * ih, iw, , , ); 
- }  {  grad = ic.createRadialGradient(38,38,4,38,38,40);
- grad.addColorStop(, );
- grad.addColorStop(, sk.color);
- grad.addColorStop(, );
- ic.fillStyle = grad; ic.fillRect(0,0,76,76);
- ic.fillStyle = ; ic.font = ; ic.textAlign = ;
- ic.fillText(sk.key.toUpperCase(), , );
- }
- item.addEventListener(,  triggerSkill(p1, p2, idx));
- row.appendChild(item);
- });
- } { document.getElementById().textContent = p1.def.name;  document.getElementById().textContent = p2.def.name; document.getElementById(.textContent = modeIdx ===  ?  : ; document.getElementById(.className = modeIdx ===  ?  ;
- drawAvatar(, trang 1);
- drawAvatar(, trang 2);
- renderSkillBar();
- } {  el = document.querySelector();   (!el) ;
- el.classList.add(); ( el.classList.remove(), );
- }  {  ( i = ; i < count; i++) {  a = () * . PI * ;  sp = ( + () * ) * tốc độ;
- particles.push({
- x, y, : (a)*sp, : (a)*sp - , :  + ()*, : , :  + ()*, màu
- });
- }
- } {
- floatTexts.push({ x, y, text, color, size, : , : - });
- }  {  (def.invuln > )  ;   (def.state ===  & def.stateTimer < ) {
- obsSlow = ;
- def.haki = (, def.haki + );
- def.cds = def.cds.map( .max(, v - ));
- addFloat(def.x, def.y - , , , );
- spawnParticles(def.x, def.y - , , , );
- SFX(, , , ); trả  ;
- }  guarded = def.state === ;  finalDmg = được bảo vệ ? (dmg * ): dmg;
- def.hp = .max(, def.hp - finalDmg);
- def.haki = (, def.haki + (phòng thủ ?  : ));
- att.haki = (, att.haki + );
- def.vx = att.facing * (guarded ? kb *  : kb);  (!guarded) {
- def.vy = - - (, kb * );
- def.hitstun = (,  + sát thương / );
- def.state = ;
- def.flashWhite = ;
- }
- hitstop = được bảo vệ ?  : (sát thương >=  ?  :  );
- shake = .max (shake, phòng thủ ?  : (, sát thương * ));
- spawnParticles (fxX, fxY, guarded ?  : màu sắc, có bảo vệ?  : , có người canh gác?  :  );
- addFloat(fxX + (()*), fxY - , , được bảo vệ ?  : , sát thương >=  ?  : );
- SFX (được bảo vệ ?  : (sát thương >=  ?  : ), sát thương >=  ?  : , có bảo vệ ? : , );  (att.isP1 && !guarded) {
- comboCount++;
- comboTimer = ;
- }  (modeIdx ===  && def.hp <= ) { ( { def.hp = def.def.maxHp; def.trailHp = def.def.maxHp; }, );
- }  ;
- } {  (f.hitstun >  || f.activeSkill || f.atkCooldown > ) ;
- f.state = ;
- f.atkStep = (f.atkStep % ) + ;
- f.stateTimer = ;
- f.atkCooldown = ;
- litCombo(f.atkStep ===  ?  : );
- sfx( + f.atkStep * , , , );
- f.vx = f.facing * ;  dist = (opp.x - f.x);  (dist <  & Math.abs(opp.y - f.y) <  & (opp.x - f.x) === f.facing) {
- áp dụngSát thương(f, opp,  + f.atkStep * ,  + f.atkStep * , f.def.accent, (f.x + opp.x)/, f.y - );
- }  {
- slashes.push({ : f.x + f.facing*, : f.y - , : , : f.facing, : f.def.accent, :  });
- }
- } {  sk = f.def.skills[idx];  (!sk || f.hitstun >  || f.activeSkill) ;  (!noCooldown & f.cds[idx] > ) ;
- f.cds[idx] = không thời gian hồi chiêu?  : sk.cd;
- f.activeSkill = { ... sk, idx, : , :  };
- f.skillHitsDone = ;
- f.skillHitAcc = ;
- f.state = ;
- f.stateTimer = ;
- litCombo(sk.key);  el = document.getElementById( + idx);   (f.isP1 & el) { el.classList.add(); ( el.classList.remove(), ); }  (sk.ult) {
- cutin = { : sk.name, : sk.color, : , : f.def.name };
- hitstop = ;
- SFX(, , , );
- }  {
- SFX(, , , );
- }  (sk.dash) f.vx = f.facing * sk.dash;  (sk.proj) {
- projectiles.push({ : f, : f.x + f.facing * , : f.y - , : f.facing * , : sk.dmg, : sk.kb, : sk.color, : , :  });
- }
- }  {
- f.cds = f.cds.map( .max(, v - dt));
- f.atkCooldown = .max(, f.atkCooldown - dt);
- f.flashWhite = .max(, f.flashWhite - dt);
- f.invuln = .max(, f.invuln - dt);
- f.trailHp += (f.hp - f.trailHp) * (, dt * );
- f.stateTimer += dt;  (f.hitstun > ) {
- f.hitstun -= DT;
- f.vx *= (, dt);  (f.hitstun <= ) f.state = ;
- }  không  (f.activeSkill) {  s = f.activeSkill;
- s.t += dt;
- f.vx *= (, dt); Tổng  s.startup + s.active + s.rec;  (s.t >= s.startup & s.t <= s.startup + s.active & !s.proj) {  hits = s.hits || ;
- f.skillHitAcc -= dt;  (f.skillHitsDone < hits & f.skillHitAcc <= ) {
- f.skillHitAcc = s.active / hits;
- f.skillHitsDone++;
- slashes.push({ : f.x + f.facing * (s.range * ), : f.y - , : s.ult ?  : , : f.facing, : s.color, :  }); khoảng cách  = (opp.x - f.x) * f.facing;  (dist > - & dist < s.range & (opp.y - f.y) < ) {
- applyDamage(f, opp, s.dmg, s.kb, s.color, opp.x - f.facing*, opp.y - );
- }
- }
- }  (s.t >= tổng) {
- f.activeSkill = ;
- f.state = ;
- }
- }  {   move = , jump = , guard = ;  (f.isP1) {  (]) di chuyển -= ;  (]) di chuyển += ;  (keys[]) nhảy = ;  (keys[]) bảo vệ = ;  (keys[]) { keys[] = ; triggerBasic(f, opp); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }
- }  không  (modeIdx === ) {  (keys[]) di chuyển -= ;  (phím[]) di chuyển += ;  (keys[]) jump = ;  (keys[]) guard = ;  (keys[]) { keys[] = ; triggerBasic(f, opp); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); } keys[]) { keys[] = ; triggerSkill(f, opp, ); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }  (keys[]) { keys[] = ; triggerSkill(f, opp, ); }
- }  không  (modeIdx === ) {  f.aiTimer -= dt;  dx = opp.x - f.x;  adx = (dx);
- f.facing = dx >=  ?  : -;  (adx > ) di chuyển = f.facing;  (f.aiTimer <= ) {
- f.aiTimer =  + () * ;  (adx < ) {  r = ();  (r < ) kích hoạtBasic(f, opp);   (r < ) triggerSkill(f, opp, );   (r < ) kích hoạt Kỹ năng (f, opp, );  thì triggerSkill(f, opp, );
- }  không  (adx <  & () < ) {
- triggerSkill(f, opp, );
- }
- }
- }  (guard & f.y >= FLOOR_Y) {  (f.state !== ) f.stateTimer = ;
- f.state = ;
- f.vx *= ;
- }  không  (f.atkCooldown <= ) {
- f.vx = di chuyển * f.def.tốc độ;  (di chuyển !== ) {
- f.facing = di chuyển >  ?  : -;  (f.y >= FLOOR_Y) f.state = ;
- }  không  (f.y >= FLOOR_Y) {
- f.state = ;
- }
- }  (jump & f.y >= FLOOR_Y) {
- f.vy = f.def.jumpVel;
- f.state = ;
- spawnParticles(f.x, FLOOR_Y, , , );
- }
- }  f.vy +=  * dt;
- f.x += f.vx * dt;
- f.y += f.vy * dt;  (f.y > FLOOR_Y) { f.y = FLOOR_Y; f.vy = ; }  (f.y < FLOOR_Y) f.state = f.activeSkill ? : ;
- f.x = .max(, (W - , f.x));  f.state ===  || f.state === ) {
- f.facing = opp.x >= f.x ?  : -;
- }
- }  ====== {   sky = ctx.createLinearGradient(, , );
- sky.addColorStop(, );
- sky.addColorStop(, );
- sky.addColorStop(, );
- ctx.fillStyle = bầu trời;
- ctx.fillRect(, , W, FLOOR_Y);   mg = ctx.createRadialGradient (W/, , , W/, , );
- mg.addColorStop(, );
- mg.addColorStop(, );
- mg.addColorStop(, );
- ctx.fillStyle = mg; ctx.fillRect(, , W, FLOOR_Y);
- ctx.beginPath(); ctx.arc(W/, , , , . PI*);
- ctx.fillStyle = ; ctx.fill();  ctx.fillStyle = ;
- ctx.beginPath(); ctx.moveTo(, FLOOR_Y);  ( x = ; x <= W; x += ) ctx.lineTo(x,  + (x*)* - (x*)*);
- ctx.lineTo(W, FLOOR_Y); ctx.closePath(); ctx.fill();
 
-ctx.fillStyle = ;
- ctx.beginPath(); ctx.moveTo(, FLOOR_Y);  ( x = ; x <= W; x += ) ctx.lineTo(x,  + (x*)*);
- ctx.lineTo(W, FLOOR_Y); ctx.closePath(); ctx.fill();   floor = ctx.createLinearGradient(, FLOOR_Y - , , H);
- floor.addColorStop(, );
- floor.addColorStop(, );
- floor.addColorStop(, );
- ctx.fillStyle = sàn;
- ctx.fillRect(, FLOOR_Y - , W, H - FLOOR_Y + );
- ctx.strokeStyle = ;
- ctx.lineWidth = ;
- ctx.beginPath(); ctx.moveTo(, FLOOR_Y - ); ctx.lineTo(W, FLOOR_Y - ); ctx.stroke();  ctx.fillStyle = ;  ( i = ; i < ; i++) {  px = (i *  + thời gian * ) % W;  py =  + (thời gian *  + i) * ;
- ctx.beginPath(); ctx.arc(px, py, , , . PI*); ctx.fill();
- }
- } { state ===  || state === )  ;  (trạng thái === )  ;  (trạng thái === )  ;  (trạng thái === )  ;  (trạng thái === )  ;  (trạng thái === )  ;  ;
- } {  bob = f.state ===  ? (thời gian * ) *  : ;  ctx.fillStyle = ;
- ctx.beginPath();
- ctx.ellipse(f.x, FLOOR_Y + , , , , , . PI * );
- ctx.fill();
-
-ctx.save();
- ctx.translate (f.x, f.y + bob);
- ctx.scale(f.facing, );  (f.state === ) ctx.rotate(-);  sheet = ASSETS[f.def.id + ];  (sheet) {  idx = stateToFrame(f.state);  cw = tấm rộng / , ch = chiều cao tấm / ;  col = idx % , hàng = (idx / );  drawW =  * f.def.scale;  drawH = drawW * (ch / cw);
- ctx.drawImage(sheet, col * cw, row * ch, cw, ch, -drawW / , -drawH + , drawW, drawH);  (f.flashWhite > ) {
- ctx.globalCompositeOperation = ;
- ctx.fillStyle = ;
- ctx.fillRect(-drawW/, -drawH, drawW, drawH);
- }
- }  {  ctx.fillStyle = f.def.color;
- ctx.fillRect(-, -, , );
- ctx.fillStyle = ;
- ctx.font = ;
- ctx.textAlign = ;
- ctx.fillText(, , -);
- }
- ctx.restore();  (showHitbox) {
- ctx.strokeStyle = f.isP1 ?  : ;
- ctx.lineWidth = ;
- ctx.strokeRect(f.x - f.boxW/, f.y - f.boxH, f.boxW, f.boxH);
- }
- }   last = performance.now(), timeAcc = ; vòng {
- requestAnimationFrame(loop);  = (, (bây giờ - cuối cùng) / );
- cuối = bây giờ;  (tạm dừng) ; thang đo  = (slowMo ?  : ) * (chú ýSlow >  ?  : );
- dt *= thang âm;
- timeAcc += dt;  (obsSlow > ) obsSlow = .max(, obsSlow - dt);  (hitstop > ) {
- hitstop -= dt;
- }  {
- updateFighter (p1, p2, dt);
- updateFighter (p2, p1, dt);  (modeIdx !== ) {
- timerAcc += dt;  (timerAcc >= ) { timerAcc = ; timer = .max(, timer - ); }
- }  projectiles.forEach( {
- pr.x += pr.vx * dt; pr.life -= dt;  target = pr.owner.isP1 ? P2 : P1;  ((pr.x - target.x) <  & (pr.y - (target.y - )) < ) {
- applyDamage (pr.owner, target, pr.dmg, pr.kb, pr.color, pr.x, pr.y);
- pr.life = ;
- }
- });
- projectiles = projectiles.filter( p.life > );
- slashes.forEach( s.life -= dt); slashes = slashes.filter( s.life > );
- particles.forEach( { p.x += p.vx*dt; p.y += p.vy*dt; p.vy += *dt; p.life -= dt; });
- hạt = particles.filter( p.life > );
- floatTexts.forEach( { t.y += t.vy*dt; t.life -= dt; });
- floatTexts = floatTexts.filter( t.life > );  (comboTimer > ) { comboTimer -= dt;  (comboTimer <= ) comboCount = ; }  (cutin) { cutin.t -= dt;  (cutin.t <= ) cutin = ; }
- } ().style.width = (p1.hp / p1.def.maxHp * ) + ; document.getElementById().style.width = (p1.trailHp / p1.def.maxHp * ) + ; document.getElementById().style.width = (p2.hp / p2.def.maxHp * ) + ; document.getElementById().style.width = (p2.trailHp / p2.def.maxHp * ) + ; document.getElementById().style.width = p1.haki + ; document.getElementById().style.width = p2.haki + ; document.getElementById().textContent = (timer).padStart(, );
- p1.cds.forEach( {  el = document.getElementById( + i);   (!el) ;  (v > ) { el.style.display = ; el.textContent = (v); }  thì el.style.display = ;
- });  ctx.save();  (lắc > ) {
- ctx.translate((()*)*shake, (()*)*lắc);
- lắc *= (, dt);  (lắc < ) lắc = ;
- }
- drawArena(timeAcc);
- drawFighter(p1, timeAcc);
- drawFighter(p2, timeAcc);  slashes.forEach( {
- ctx.save();
- ctx.globalAlpha = .max(, s.life * );
- ctx.strokeStyle = màu s.color; ctx.lineWidth = ;
- ctx.beginPath();
- ctx.arc(s.x, s.y, s.r, s.facing >  ? - : , s.facing >  ?  : );
- ctx.stroke();
- ctx.restore();
- });
- projectiles.forEach( {  g = ctx.createRadialGradient(pr.x, pr.y, , pr.x, pr.y, pr.r);
- g.addColorStop(, ); g.addColorStop(, pr.color); g.addColorStop(, );
- ctx.fillStyle = g;
- ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, , . PI*); ctx.fill();
- });
- particles.forEach( {
- ctx.globalAlpha = .max(, p.life / p.maxLife);
- ctx.fillStyle = p.color;
- ctx.beginPath(); ctx.arc(p.x, p.y, p.r, , . PI*); ctx.fill();
- });
- ctx.globalAlpha = ;
-
-floatTexts.forEach( {
- ctx.globalAlpha = (, t.life * );
- ctx.font = ;
- ctx.textAlign = ;
- ctx.strokeStyle = ; ctx.lineWidth = ;
- ctx.strokeText(t.text, t.x, t.y);
- ctx.fillStyle = t.color;
- ctx.fillText(t.text, t.x, t.y);
- });
- ctx.globalAlpha = ;  (comboCount >= ) {
- ctx.font = ;
- ctx.textAlign = ;
- ctx.strokeStyle = ; ctx.lineWidth = ;
- ctx.strokeText(, , );
- ctx.fillStyle = ;
- ctx.fillText(, , );
- }   (cutin) {
- ctx.fillStyle = ;
- ctx.fillRect(, H/ - , W, );
- ctx.fillStyle = cutin.color;
- ctx.fillRect(, H/ - , W, );
- ctx.fillRect(, H/ + , W, );
- ctx.font = ;
- ctx.textAlign = ;
- ctx.strokeStyle = ; ctx.lineWidth = ;
- ctx.strokeText(, W/, H/ + );
- ctx.fillStyle = ;
- ctx.fillText(/, H/ + );
- }
- ctx.restore();
- }  window.addEventListener(,  {
- keys[e.code] = ;  ([, , , , ].includes(e.code)) e.preventDefault();
- }); window.addEventListener(,  keys[e.code] = ); document.getElementById().onclick =  {  ids = (CHARACTER_REGISTRY);  next = ids[(ids.indexOf(p1.def.id) + ) % ids.length];  opp = ids.find( i !== tiếp theo) || tiếp theo;
- p1 = makeFighter (next, , , );
- p2 = makeFighter (opp, , -, );
- refreshUI();
- }; document.getElementById().onclick =  {
- modeIdx = (modeIdx + ) % MODES.length;
- e.target.textContent = ;
- refreshUI();
- }; document.getElementById().onclick =  {
- p1 = makeFighter(p1.def.id, , , );
- p2 = makeFighter(p2.def.id, , -, );
- đồng hồ đếm ngược = ; comboCount = ;
- }; document.getElementById().onclick =  {
- p1.hp = p1.trailHp = p1.def.maxHp; p2.hp = p2.trailHp = p2.def.maxHp;
- }; document.getElementById().onclick =  {
- noCooldown = !noCooldown; e.target.classList.toggle (, noCooldown);  (noCooldown) p1.cds = [];
- }; document.getElementById().onclick =  {
- showHitbox = !showHitbox; e.target.classList.toggle (, showHitbox);
- }; document.getElementById().onclick =  {
- slowMo = !slowMo; e.target.classList.toggle (, slowMo);
- }; document.getElementById().onclick =  {
- tắt tiếng = !tắt tiếng; e.target.textContent = tắt tiếng?  : ;
- }; document.getElementById().onclick =  {
- tạm dừng = !tạm dừng; e.target.textContent = đã tạm dừng?  : ;
- }; document.getElementById().onclick =  {  (!document.fullscreenElement) document.getElementById().requestFullsc reen?. ();   .exitFullscreen?. ();
- }; .getElementById().onclick =  {
- alert();
- }; .getElementById().onclick =   .getElementById().classList.add(); .getElementById().onclick =   .getElementById().classList.remove();
-
-refreshUI();
- requestAnimationFrame(loop);
-})(); </chữ viết>
-</cơ thể>
+  <script src="sound.js"></script>
+  <script src="characters.js"></script>
+  <script src="ai.js"></script>
+  <script src="game.js"></script>
+</body>
 </html>
