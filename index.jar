@@ -1,0 +1,360 @@
+package com.darkfruit;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import org.lwjgl.glfw.GLFW;
+
+public class DarkFruitClient implements ClientModInitializer {
+    private static KeyBinding z, x, c, v, f;
+
+    @Override
+    public void onInitializeClient() {
+        z = bind("key.darkfruit.z", GLFW.GLFW_KEY_Z);
+        x = bind("key.darkfruit.x", GLFW.GLFW_KEY_X);
+        c = bind("key.darkfruit.c", GLFW.GLFW_KEY_C);
+        v = bind("key.darkfruit.v", GLFW.GLFW_KEY_V);
+        f = bind("key.darkfruit.f", GLFW.GLFW_KEY_F);
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player == null || client.getNetworkHandler() == null) return;
+            if (z.wasPressed()) client.getNetworkHandler().sendChatCommand("dark z");
+            if (x.wasPressed()) client.getNetworkHandler().sendChatCommand("dark x");
+            if (c.wasPressed()) client.getNetworkHandler().sendChatCommand("dark c");
+            if (v.wasPressed()) client.getNetworkHandler().sendChatCommand("dark v");
+            if (f.wasPressed()) client.getNetworkHandler().sendChatCommand("dark f");
+        });
+    }
+
+    private static KeyBinding bind(String translationKey, int key) {
+        return KeyBindingHelper.registerKeyBinding(new KeyBinding(translationKey, InputUtil.Type.KEYSYM, key, "category.darkfruit"));
+    }
+}
+
+package com.darkfruit;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemGroups;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
+import net.minecraft.server.command.CommandManager;
+import net.minecraft.server.command.ServerCommandSource;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.util.Hand;
+import net.minecraft.world.World;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+public class DarkFruitMod implements ModInitializer {
+    public static final String MOD_ID = "darkfruit";
+    public static final Item DARK_V1 = register("dark_fruit_v1", new DarkFruitItem(false));
+    public static final Item DARK_V2 = register("dark_fruit_v2", new DarkFruitItem(true));
+
+    private static Item register(String name, Item item) {
+        return Registry.register(Registries.ITEM, Identifier.of(MOD_ID, name), item);
+    }
+
+    @Override
+    public void onInitialize() {
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.COMBAT).register(entries -> {
+            entries.add(DARK_V1);
+            entries.add(DARK_V2);
+        });
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
+            dispatcher.register(CommandManager.literal("dark")
+                .then(CommandManager.argument("skill", StringArgumentType.word())
+                    .executes(ctx -> cast(ctx.getSource(), StringArgumentType.getString(ctx, "skill"))))));
+    }
+
+    private static int cast(ServerCommandSource source, String skill) {
+        final ServerPlayerEntity player;
+        try { player = source.getPlayerOrThrow(); }
+        catch (Exception e) { return 0; }
+        boolean awakened = player.getCommandTags().contains("darkfruit_v2");
+        if (!awakened && !player.getCommandTags().contains("darkfruit_v1")) {
+            player.sendMessage(Text.literal("§8Bạn cần ăn Dark Fruit V1 hoặc V2 trước!"), true);
+            return 0;
+        }
+        ServerWorld world = player.getServerWorld();
+        Vec3d pos = player.getPos().add(0, 1, 0);
+        Vec3d look = player.getRotationVec(1.0F).normalize();
+        double power = awakened ? 1.65 : 1.0;
+        String s = skill.toLowerCase();
+        switch (s) {
+            case "z" -> darkRocks(player, world, pos, look, power, awakened);
+            case "x" -> darkSpiral(player, world, pos, power, awakened);
+            case "c" -> blackHole(player, world, pos, power, awakened);
+            case "v" -> darkWorld(player, world, pos, power, awakened);
+            case "f" -> darkFlight(player, world, look, power, awakened);
+            default -> player.sendMessage(Text.literal("§7Kỹ năng: Z / X / C / V / F"), true);
+        }
+        return 1;
+    }
+
+    private static void darkRocks(ServerPlayerEntity p, ServerWorld w, Vec3d origin, Vec3d look, double power, boolean v2) {
+        Vec3d center = origin.add(look.multiply(5.0));
+        burst(w, center, v2);
+        for (int i = 0; i < 7; i++) {
+            Vec3d at = origin.add(look.multiply(1.5 + i * 0.85));
+            w.spawnParticles(ParticleTypes.DRAGON_BREATH, at.x, at.y, at.z, 18, .55, .45, .55, .04);
+            w.spawnParticles(v2 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.PORTAL, at.x, at.y, at.z, 12, .45, .4, .45, .08);
+        }
+        damage(w, p, center, v2 ? 5.2 : 3.2, v2 ? 13 : 8, look.multiply(0.8 * power));
+        sound(w, p, SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 1.1f, v2 ? .65f : .85f);
+        p.sendMessage(Text.literal(v2 ? "§5§lDARK V2: ABYSSAL SURGE!" : "§8DARK V1: DARK ROCKS!"), true);
+    }
+
+    private static void darkSpiral(ServerPlayerEntity p, ServerWorld w, Vec3d pos, double power, boolean v2) {
+        for (int ring = 0; ring < 5; ring++) {
+            double radius = 1.0 + ring * .72;
+            for (int i = 0; i < 28; i++) {
+                double a = (Math.PI * 2 * i / 28.0) + ring * .55;
+                double x = pos.x + Math.cos(a) * radius;
+                double z = pos.z + Math.sin(a) * radius;
+                double y = pos.y + ring * .45 + Math.sin(a * 2) * .25;
+                w.spawnParticles(v2 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.REVERSE_PORTAL, x, y, z, 2, .08, .08, .08, .015);
+                w.spawnParticles(ParticleTypes.SMOKE, x, y, z, 1, .03, .03, .03, .01);
+            }
+        }
+        damage(w, p, pos, v2 ? 7 : 5, v2 ? 11 : 7, Vec3d.ZERO);
+        sound(w, p, SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, 1.4f, .55f);
+        p.sendMessage(Text.literal(v2 ? "§5§lABYSSAL SPIRAL!" : "§8§lBLACK SPIRAL!"), true);
+    }
+
+    private static void blackHole(ServerPlayerEntity p, ServerWorld w, Vec3d pos, double power, boolean v2) {
+        Vec3d center = pos.add(p.getRotationVec(1).multiply(4.5));
+        double radius = v2 ? 10 : 7;
+        for (int tick = 0; tick < 24; tick++) {
+            double r = radius * (1.0 - tick / 32.0);
+            for (int i = 0; i < 30; i++) {
+                double a = i * Math.PI * 2 / 30.0 + tick * .23;
+                double x = center.x + Math.cos(a) * r;
+                double z = center.z + Math.sin(a) * r;
+                double y = center.y + Math.sin(a * 2 + tick * .2) * (r * .22);
+                w.spawnParticles(v2 ? ParticleTypes.DRAGON_BREATH : ParticleTypes.PORTAL, x, y, z, 2, .06, .06, .06, .01);
+            }
+        }
+        w.spawnParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y, center.z, 55, 1.1, 1.1, 1.1, .04);
+        w.spawnParticles(ParticleTypes.REVERSE_PORTAL, center.x, center.y, center.z, 100, 1.4, 1.4, 1.4, .16);
+        for (LivingEntity target : w.getEntitiesByClass(LivingEntity.class, new Box(center.add(-radius,-radius,-radius), center.add(radius,radius,radius)), e -> e != p && e.isAlive())) {
+            Vec3d pull = center.subtract(target.getPos()).normalize().multiply(v2 ? .72 : .48);
+            target.addVelocity(pull.x, pull.y + .08, pull.z);
+            target.damage(w.getDamageSources().magic(), v2 ? 9 : 5);
+        }
+        sound(w, p, SoundEvents.ENTITY_WITHER_SPAWN, 1.35f, .65f);
+        p.sendMessage(Text.literal(v2 ? "§5§lINFINITE HOLE!" : "§8§lBLACK HOLE!"), true);
+    }
+
+    private static void darkWorld(ServerPlayerEntity p, ServerWorld w, Vec3d pos, double power, boolean v2) {
+        double radius = v2 ? 12 : 8;
+        for (int ring = 0; ring < 4; ring++) {
+            double r = radius * (ring + 1) / 4.0;
+            for (int i = 0; i < 64; i++) {
+                double a = i * Math.PI * 2 / 64.0;
+                double x = pos.x + Math.cos(a) * r;
+                double z = pos.z + Math.sin(a) * r;
+                w.spawnParticles(ring % 2 == 0 ? ParticleTypes.DRAGON_BREATH : ParticleTypes.SOUL, x, pos.y - .8 + ring * .22, z, 2, .08, .02, .08, .01);
+            }
+        }
+        w.spawnParticles(ParticleTypes.EXPLOSION, pos.x, pos.y, pos.z, v2 ? 8 : 4, 1.2, .8, 1.2, .04);
+        w.spawnParticles(ParticleTypes.FLASH, pos.x, pos.y, pos.z, 2, .3, .3, .3, 0);
+        damage(w, p, pos, radius, v2 ? 18 : 11, Vec3d.ZERO);
+        sound(w, p, SoundEvents.ENTITY_GENERIC_EXPLODE, 2.0f, v2 ? .55f : .75f);
+        p.sendMessage(Text.literal(v2 ? "§5§lDARK WORLD: TOTAL ABYSS!" : "§8§lDARK WORLD!"), true);
+    }
+
+    private static void darkFlight(ServerPlayerEntity p, ServerWorld w, Vec3d look, double power, boolean v2) {
+        p.addVelocity(look.x * (v2 ? 1.9 : 1.35), .9 * power, look.z * (v2 ? 1.9 : 1.35));
+        p.velocityModified = true;
+        p.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOW_FALLING, 100, 0, false, false, true));
+        w.spawnParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY() + .5, p.getZ(), 65, .55, .65, .55, .16);
+        w.spawnParticles(v2 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SMOKE, p.getX(), p.getY(), p.getZ(), 35, .4, .25, .4, .08);
+        sound(w, p, SoundEvents.ENTITY_ENDERMAN_TELEPORT, 1.3f, .7f);
+        p.sendMessage(Text.literal(v2 ? "§5§lABYSS FLIGHT!" : "§8§lDARK FLIGHT!"), true);
+    }
+
+    private static void damage(ServerWorld w, ServerPlayerEntity p, Vec3d center, double radius, float amount, Vec3d knockback) {
+        Box box = new Box(center.add(-radius, -radius, -radius), center.add(radius, radius, radius));
+        for (LivingEntity target : w.getEntitiesByClass(LivingEntity.class, box, e -> e != p && e.isAlive())) {
+            if (target.squaredDistanceTo(center) <= radius * radius) {
+                target.damage(w.getDamageSources().magic(), amount);
+                if (knockback.lengthSquared() > 0) target.addVelocity(knockback.x, knockback.y + .18, knockback.z);
+            }
+        }
+    }
+
+    private static void burst(ServerWorld w, Vec3d c, boolean v2) {
+        w.spawnParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, v2 ? 5 : 2, .5, .5, .5, .02);
+        w.spawnParticles(ParticleTypes.DRAGON_BREATH, c.x, c.y, c.z, 65, .8, .7, .8, .12);
+        w.spawnParticles(v2 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.PORTAL, c.x, c.y, c.z, 85, .9, .8, .9, .18);
+    }
+
+    private static void sound(ServerWorld w, ServerPlayerEntity p, net.minecraft.sound.SoundEvent event, float volume, float pitch) {
+        w.playSound(null, p.getBlockPos(), event, SoundCategory.PLAYERS, volume, pitch);
+    }
+
+    public static class DarkFruitItem extends Item {
+        private final boolean awakened;
+        public DarkFruitItem(boolean awakened) { super(new Item.Settings().maxCount(1)); this.awakened = awakened; }
+        @Override
+        public TypedActionResult<ItemStack> use(World world, net.minecraft.entity.player.PlayerEntity player, Hand hand) {
+            ItemStack stack = player.getStackInHand(hand);
+            if (!world.isClient && player instanceof ServerPlayerEntity serverPlayer) {
+                serverPlayer.removeCommandTag("darkfruit_v1");
+                serverPlayer.removeCommandTag("darkfruit_v2");
+                serverPlayer.addCommandTag(awakened ? "darkfruit_v2" : "darkfruit_v1");
+                serverPlayer.sendMessage(Text.literal(awakened ? "§5§lĐÃ THỨC TỈNH DARK FRUIT V2! §dKỹ năng: Z X C V F" : "§8§lĐÃ SỞ HỮU DARK FRUIT V1! §7Kỹ năng: Z X C V F"), false);
+                stack.decrement(1);
+            }
+            return TypedActionResult.success(stack, world.isClient);
+        }
+    }
+}
+
+{"item.darkfruit.dark_fruit_v1":"Trái Bóng Tối V1","item.darkfruit.dark_fruit_v2":"Trái Bóng Tối V2 Thức Tỉnh","key.darkfruit.z":"Kỹ năng Bóng Tối Z","key.darkfruit.x":"Kỹ năng Bóng Tối X","key.darkfruit.c":"Kỹ năng Bóng Tối C","key.darkfruit.v":"Kỹ năng Bóng Tối V","key.darkfruit.f":"Bay Bóng Tối F","category.darkfruit":"Trái Bóng Tối"}
+
+{"item.darkfruit.dark_fruit_v1":"Dark Fruit V1","item.darkfruit.dark_fruit_v2":"Awakened Dark Fruit V2","key.darkfruit.z":"Dark skill Z","key.darkfruit.x":"Dark skill X","key.darkfruit.c":"Dark skill C","key.darkfruit.v":"Dark skill V","key.darkfruit.f":"Dark Flight","category.darkfruit":"Dark Fruit"}
+
+{"parent":"minecraft:item/generated","textures":{"layer0":"darkfruit:item/dark_fruit_v1"}}
+
+{"parent":"minecraft:item/generated","textures":{"layer0":"darkfruit:item/dark_fruit_v2"}}
+
+{
+  "schemaVersion": 1,
+  "id": "darkfruit",
+  "version": "${version}",
+  "name": "Dark Fruit - Blox Fruits",
+  "description": "Dark Fruit V1 and awakened V2 abilities for Minecraft 1.21.1 Fabric.",
+  "authors": ["OpenAI"],
+  "contact": {},
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.darkfruit.DarkFruitMod"],
+    "client": ["com.darkfruit.DarkFruitClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
+
+# Dark Fruit - Blox Fruits (Fabric 1.21.1)
+
+Mod prototype for Minecraft 1.21.1 / Fabric / Java 21.
+
+## Features
+- Dark Fruit V1 and Awakened Dark Fruit V2 items.
+- Z: Dark Rocks / Abyssal Surge.
+- X: Black Spiral / Abyssal Spiral.
+- C: Black Hole / Infinite Hole (pulls and damages nearby mobs).
+- V: Dark World area blast.
+- F: Dark Flight burst with slow falling.
+- Server-side ability effects and damage; client keybinds.
+
+## Build
+1. Install JDK 21 and Gradle 8.10+ (or open this project in IntelliJ IDEA with the Fabric plugin).
+2. In this folder run `gradle build`.
+3. The mod jar will be in `build/libs/darkfruit-1.0.0.jar`.
+4. Install Fabric Loader for Minecraft 1.21.1 and put the jar plus Fabric API in `.minecraft/mods`.
+
+## Use
+- In Creative inventory, open the Combat tab and take either fruit.
+- Right-click the fruit to activate V1 or V2 (the fruit is consumed).
+- Press Z / X / C / V / F to cast abilities.
+- If keybinds conflict, change them in Options > Controls > Key Binds.
+
+The `/dark z`, `/dark x`, `/dark c`, `/dark v`, `/dark f` commands are also available to players who have activated a fruit.
+
+## Notes
+This is an original fan-made implementation inspired by the Dark fruit concept. It is not affiliated with or endorsed by the Blox Fruits developers.
+
+org.gradle.jvmargs=-Xmx2G
+org.gradle.parallel=true
+minecraft_version=1.21.1
+yarn_mappings=1.21.1+build.3
+loader_version=0.16.10
+fabric_version=0.116.1+1.21.1
+mod_version=1.0.0
+maven_group=com.darkfruit
+archives_base_name=darkfruit
+
+@echo off
+where gradle >nul 2>nul
+if errorlevel 1 (
+  echo Gradle was not found. Install Gradle 8.10+ and Java 21, then run this file again.
+  pause
+  exit /b 1
+)
+gradle build
+if errorlevel 1 exit /b 1
+echo Build complete. Your mod is in build\libs\darkfruit-1.0.0.jar
+pause
+
+plugins {
+    id 'fabric-loom' version '1.8.13'
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base { archivesName = project.archives_base_name }
+
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand 'version': project.version }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+    }
+}
+rootProject.name = 'darkfruit-fabric'
