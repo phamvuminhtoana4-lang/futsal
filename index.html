@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" translate="no">
 <head>
   <meta charset="UTF-8" />
+  <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ONE PIECE: GRAND DUEL 2D</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./style.css?v=gh2" />
 </head>
 <body>
   <div id="game-container">
@@ -12,7 +13,6 @@
 
     <!-- TOP HUD -->
     <header class="top-hud">
-      <!-- PLAYER 1 -->
       <div class="hud-side left">
         <div class="portrait-frame">
           <canvas id="p1-avatar" width="76" height="76"></canvas>
@@ -36,11 +36,8 @@
         </div>
       </div>
 
-      <!-- CENTER TIMER -->
       <div class="center-hud">
-        <div class="timer-circle">
-          <span id="round-timer">99</span>
-        </div>
+        <div class="timer-circle"><span id="round-timer">99</span></div>
         <div class="round-tag" id="round-label">ROUND 1</div>
         <div class="dropdown-anchor">
           <button class="glass-btn" id="btn-mode-menu">ĐỐI KHÁNG ▾</button>
@@ -54,7 +51,6 @@
         </div>
       </div>
 
-      <!-- PLAYER 2 / CPU -->
       <div class="hud-side right">
         <div class="portrait-frame">
           <canvas id="p2-avatar" width="76" height="76"></canvas>
@@ -79,7 +75,7 @@
       </div>
     </header>
 
-    <!-- CHARACTER SELECT DROPDOWN + SPRITE LOADER -->
+    <!-- QUICK CONTROLS -->
     <div class="quick-left-bar">
       <div class="dropdown-anchor">
         <button class="glass-btn" id="btn-char-menu"><kbd class="mini-k">C</kbd> ĐỔI NHÂN VẬT ▾</button>
@@ -97,13 +93,19 @@
       <button class="glass-btn" id="btn-load-sprites">📁 NẠP SPRITE</button>
     </div>
 
+    <!-- ASSET MISSING WARNING (TỰ ẨN KHI ĐỦ ẢNH) -->
+    <div id="asset-warning" class="asset-warning hidden">
+      <span id="asset-warning-text"></span>
+      <button id="btn-warn-load">Chọn ảnh từ máy</button>
+    </div>
+
     <!-- COMBO COUNTER -->
     <div id="combo-counter" class="combo-counter hidden">
       <div class="combo-num" id="combo-num">0</div>
       <div class="combo-lbl">HITS COMBO</div>
     </div>
 
-    <!-- ULTIMATE CUT-IN OVERLAY -->
+    <!-- ULTIMATE CUT-IN -->
     <div id="cutin-overlay" class="cutin-overlay hidden">
       <div class="cutin-band">
         <canvas id="cutin-portrait" width="160" height="160"></canvas>
@@ -114,14 +116,14 @@
       </div>
     </div>
 
-    <!-- KO / ROUND RESULT OVERLAY -->
+    <!-- KO BANNER -->
     <div id="ko-banner" class="ko-banner hidden">
       <div class="ko-title" id="ko-title">K.O.</div>
       <div class="ko-sub" id="ko-sub">LUFFY WINS</div>
       <button class="rematch-btn" id="btn-rematch">ĐẤU LẠI (ENTER)</button>
     </div>
 
-    <!-- COMBO GUIDE BAR -->
+    <!-- COMBO GUIDE -->
     <div class="combo-guide" id="combo-bar">
       <span class="cg-key" data-k="j">J</span><span class="cg-sep">&gt;</span>
       <span class="cg-key" data-k="basic">SPACE</span><span class="cg-sep">&gt;</span>
@@ -157,10 +159,10 @@
           <div>
             <h3>Người chơi 1 (P1)</h3>
             <ul>
-              <li><b>A / D</b>: Di chuyển trái / phải (nhấn 2 lần để Lướt)</li>
+              <li><b>A / D</b>: Di chuyển (bấm 2 lần liên tiếp để Dash)</li>
               <li><b>W</b>: Nhảy (Sanji nhảy được 2 nhịp Sky Walk)</li>
-              <li><b>S</b>: Đỡ đòn (bấm sát lúc địch đánh kích hoạt <b>Haki Quan Sát</b>)</li>
-              <li><b>SPACE hoặc E</b>: Đánh thường (Combo 3 nhịp)</li>
+              <li><b>S</b>: Đỡ đòn (bấm sát lúc trúng đòn bật <b>Haki Quan Sát</b>)</li>
+              <li><b>SPACE / E</b>: Đánh thường (Combo 3 nhịp)</li>
               <li><b>J / K / L / U</b>: 4 Kỹ năng &amp; Tuyệt chiêu Ultimate</li>
               <li><b>C</b>: Mở nhanh bảng đổi nhân vật</li>
             </ul>
@@ -172,8 +174,8 @@
               <li><b>Numpad 0</b>: Đánh thường</li>
               <li><b>Numpad 1 / 2 / 3 / 4</b>: 4 Kỹ năng &amp; Ultimate</li>
             </ul>
-            <h3>Mẹo nạp ảnh nguyên tác</h3>
-            <p>Bỏ ảnh PNG vào thư mục <code>sprites/</code> theo tên <code>luffy_sheet.png</code>, <code>luffy_skills.png</code>... hoặc bấm nút <b>📁 NẠP SPRITE</b> chọn trực tiếp trên máy.</p>
+            <h3>Đưa ảnh nguyên tác lên GitHub</h3>
+            <p>Upload đúng tên viết thường vào thư mục <code>sprites/</code>: <code>luffy_sheet.png</code>, <code>luffy_skills.png</code>, <code>zoro_sheet.png</code>, <code>zoro_skills.png</code>... Game tự nạp khi mở link GitHub Pages.</p>
           </div>
         </div>
         <button class="rematch-btn" id="btn-close-help">ĐÓNG</button>
@@ -183,20 +185,24 @@
     <!-- SPRITE LOADER MODAL -->
     <div class="modal-backdrop hidden" id="sprite-modal">
       <div class="modal-box wide">
-        <h2>📁 NẠP ẢNH SPRITE &amp; ICON CHIÊU</h2>
-        <p class="modal-note">Khi chạy qua <code>node server.js</code>, game tự đọc ảnh trong thư mục <code>sprites/</code>. Nếu mở thẳng file HTML, chọn ảnh tại đây (tự lọc nền trắng &amp; canh chân chạm đất).</p>
+        <h2>📁 NẠP SPRITE NGUYÊN TÁC &amp; ẢNH NỀN</h2>
+        <p class="modal-note">Trên GitHub Pages, game tự tìm ảnh trong <code>./sprites/</code> (<code>.png</code>, <code>.jpg</code>, <code>.webp</code>). Nếu muốn test nhanh trước khi upload lên repo, chọn file trực tiếp ở đây.</p>
         <div id="sprite-inputs" class="sprite-inputs-grid"></div>
+        <div class="sp-card" style="margin-bottom: 12px;">
+          <b>Ảnh nền sân đấu tùy chọn (<code>./assets/arena.jpg</code>)</b>
+          <input type="file" accept="image/*" id="bg-file-input" />
+        </div>
         <div class="modal-actions">
-          <label class="chk-line"><input type="checkbox" id="chk-strip-bg" checked /> Tự xóa nền trắng / viền sáng quanh nhân vật</label>
+          <label class="chk-line"><input type="checkbox" id="chk-strip-bg" checked /> Tự xóa nền trắng quanh viền (giữ nguyên răng, mắt, viền trắng nhân vật)</label>
           <button class="rematch-btn" id="btn-close-sprites">XONG</button>
         </div>
       </div>
     </div>
   </div>
 
-  <script src="sound.js"></script>
-  <script src="characters.js"></script>
-  <script src="ai.js"></script>
-  <script src="game.js"></script>
+  <script src="./sound.js?v=gh2"></script>
+  <script src="./characters.js?v=gh2"></script>
+  <script src="./ai.js?v=gh2"></script>
+  <script src="./game.js?v=gh2"></script>
 </body>
 </html>
