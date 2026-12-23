@@ -9832,6 +9832,528 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 37. BUGGY (TỨ HOÀNG HỀ ĐỎ) — BARA BARA NO MI, FESTIVAL & SPECIAL MUGGY BALL
+// -------------------------------------------------------------------------
+(function registerBuggy() {
+  function pushCircusFx(f, fx) {
+    if (!f.buggyFx) f.buggyFx = [];
+    f.buggyFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushSplitGhost(f, x, y, facing) {
+    if (!f.splitGhosts) f.splitGhosts = [];
+    f.splitGhosts.push({ x, y, facing, life: 15, maxLife: 15 });
+  }
+
+  // Vẽ bàn tay tách rời cầm 3 lưỡi dao kẹp kẽ ngón đặc trưng của Buggy!
+  function drawKnifeHand(ctx, x, y, dir, rot, scale, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.rotate(rot);
+    ctx.globalAlpha = a;
+
+    // 3 lưỡi dao bạc sáng loáng kẹp giữa các ngón tay
+    for (let i = -1; i <= 1; i++) {
+      const oy = i * 7;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(6, oy - 2.5);
+      ctx.lineTo(30 - Math.abs(i) * 4, oy);
+      ctx.lineTo(6, oy + 2.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Găng tay trắng + Cổ tay viền đỏ tách rời
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-8, -9, 16, 18, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-12, -7, 5, 14);
+    ctx.restore();
+  }
+
+  // Vẽ quả pháo Buggy Ball / Muggy Ball có biểu tượng đầu lâu mũi đỏ!
+  function drawBuggyBall(ctx, x, y, r, isMuggy) {
+    ctx.save();
+    ctx.translate(x, y);
+    // Thân bom đen/đỏ rực
+    ctx.fillStyle = isMuggy ? '#dc2626' : '#18181b';
+    ctx.strokeStyle = isMuggy ? '#fef08a' : '#ef4444';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Đầu lâu Hề Buggy in trên vỏ đạn
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath(); ctx.arc(-r * 0.16, -r * 0.12, r * 0.1, 0, Math.PI * 2); ctx.arc(r * 0.16, -r * 0.12, r * 0.1, 0, Math.PI * 2); ctx.fill();
+    // Chiếc mũi đỏ tròn nổi bật trên biểu tượng
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, r * 0.05, r * 0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  registerStrawHat('buggy', {
+    name: 'BUGGY (TỨ HOÀNG HỀ ĐỎ)',
+    shortName: 'BUGGY',
+    role: 'Tứ Hoàng · Bara Bara & Bom',
+    themeColor: '#dc2626',
+    secondaryColor: '#38bdf8',
+    speed: 6.1, jumpForce: 14.5, maxHp: 124,
+    skillLabels: { k: '✋ BARA CANNON', u: '🎪 FESTIVAL', i: '💣 MUGGY BALL' },
+    ultMeta: {
+      title: 'SPECIAL MUGGY BALL: ĐẠI PHÁO TỨ HOÀNG!!',
+      shortTitle: 'Siêu Đạn Muggy Ball',
+      subtitle: 'TỨ HOÀNG CROSS GUILD · HỀ ĐỎ BẤT TỬ & ĐẠI PHÁO HỦY DIỆT',
+      bg1: '#450a0a', bg2: '#facc15'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Khi đủ MP tung Chiêu cuối: Tỏa "Bá Khí Tứ Hoàng giả trân" màu vàng-đỏ lấp lánh!
+      if (f.mp >= 70 && f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 38,
+          f.y - 26 - Math.random() * 54,
+          Math.random() < 0.55 ? '#facc15' : '#ef4444',
+          1, 2.2
+        );
+      } else if (f.animTick % 9 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 28,
+          f.y - 30 - Math.random() * 40,
+          Math.random() < 0.5 ? '#38bdf8' : '#facc15',
+          1, 1.5
+        );
+      }
+
+      // 2. Lướt (L): Bara Bara Flight — Phân tách thân bay vút đi để lại mảnh cơ thể & pháo giấy!
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushSplitGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 36, f.stateTick % 4 === 0 ? '#ef4444' : '#facc15', 3, 3.0);
+      }
+
+      // 3. Chiêu K (Bara Bara Cannon): Làm choáng nhẹ bằng vụ nổ tiểu Muggy khi tay chạm mục tiêu!
+      if (f.state === 'skill1' && f.stateTick === 7) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 250 && opp.state !== 'guard') {
+          opp.vx *= 0.2;
+          f.clownDizzy = { x: opp.x, y: opp.y - 72, life: 48 };
+          api.spawnParticles(opp.x, opp.y - 42, '#f97316', 16, 6.2);
+          api.addFloatText(opp.x, opp.y - 104, '🤡 CHỚ NHỜN MŨI ĐỎ!', '#facc15', 13);
+        }
+      }
+
+      // 4. Chiêu U (Bara Bara Festival): Các mảnh cơ thể cầm dao xoay bão 5 hit hút nhẹ đối thủ!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 62;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 142 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.26, 7.0);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushCircusFx(f, { type: 'festival', x: focusX, y: f.y - 44, dir: f.facing, life: 12, maxLife: 12 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#ef4444' : '#38bdf8', 5, 5.2);
+        }
+      }
+
+      // Cập nhật sao choáng rạp xiếc, bóng phân tách & hiệu ứng Bara Bara
+      if (f.clownDizzy && f.clownDizzy.life > 0) {
+        f.clownDizzy.life--;
+        f.clownDizzy.x = opp.x;
+        f.clownDizzy.y = opp.y - 72;
+        if (opp.state !== 'guard') opp.vx *= 0.72;
+      }
+      if (f.splitGhosts && f.splitGhosts.length) {
+        for (let i = f.splitGhosts.length - 1; i >= 0; i--) {
+          f.splitGhosts[i].life--;
+          if (f.splitGhosts[i].life <= 0) f.splitGhosts.splice(i, 1);
+        }
+      }
+      if (f.buggyFx && f.buggyFx.length) {
+        for (let i = f.buggyFx.length - 1; i >= 0; i--) {
+          f.buggyFx[i].life--;
+          if (f.buggyFx[i].life <= 0) f.buggyFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng phân tách, sao choáng rạp xiếc, pháo tay Bara Bara & bão dao Festival trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh phân tách cơ thể khi lướt (Bara Bara Flight)
+      if (f.splitGhosts && f.splitGhosts.length) {
+        f.splitGhosts.forEach(g => {
+          const a = (g.life / g.maxLife) * 0.52;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          // 3 mảnh cơ thể tách rời bay song song cực hài!
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-14, -78, 28, 16); // đầu + mũ
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-16, -54, 32, 18); // thân áo choàng tách giữa
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-10, -24, 20, 22); // chân chạy phía dưới
+          ctx.restore();
+        });
+      }
+
+      // 2. Vòng sao & ngôi sao xiếc quay trên đầu đối thủ vừa trúng pháo tay
+      if (f.clownDizzy && f.clownDizzy.life > 0) {
+        const cd = f.clownDizzy;
+        const a = Math.min(1, cd.life / 14);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.ellipse(cd.x, cd.y, 24, 8, 0, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          const ang = f.animTick * 0.24 + (i * Math.PI * 2) / 3;
+          ctx.fillStyle = i % 2 ? '#ef4444' : '#fde047';
+          ctx.beginPath(); ctx.arc(cd.x + Math.cos(ang) * 22, cd.y + Math.sin(ang) * 7, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng Bara Bara no Mi & Tiểu đạn Muggy
+      if (!f.buggyFx || !f.buggyFx.length) return;
+      f.buggyFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'flyHand') {
+          // Bàn tay cầm dao tách rời bay phóng về phía trước (J2)!
+          const hx = fx.x + fx.dir * (24 + prog * 96);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)'; ctx.lineWidth = 5 * a;
+          ctx.setLineDash([7, 7]);
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(hx, fx.y); ctx.stroke();
+          ctx.setLineDash([]);
+          drawKnifeHand(ctx, hx, fx.y, fx.dir, 0, 1.15, a);
+        } else if (fx.type === 'doubleSpin') {
+          // Song thủ cầm dao xoay tròn cắt ngọt (J3)!
+          const cx = fx.x + fx.dir * (34 + prog * 78);
+          const spin = prog * Math.PI * 4.5;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, 34 + prog * 18, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, 24 + prog * 12, 0, Math.PI * 2); ctx.stroke();
+          drawKnifeHand(ctx, cx + Math.cos(spin) * 26, fx.y + Math.sin(spin) * 26, fx.dir, spin, 1.05, a);
+          drawKnifeHand(ctx, cx - Math.cos(spin) * 26, fx.y - Math.sin(spin) * 26, fx.dir, spin + Math.PI, 1.05, a);
+        } else if (fx.type === 'baraCannon') {
+          // Pháo Tay Bara Bara Ho bay thẳng tới điểm nổ Tiểu Muggy (Chiêu K)!
+          const fly = Math.min(1, prog * 2.2);
+          const hx = fx.x + (fx.tx - fx.x) * fly;
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(hx, fx.y); ctx.stroke();
+          drawKnifeHand(ctx, hx, fx.y, fx.dir, 0, 1.35, a);
+
+          if (prog > 0.35) {
+            const ep = (prog - 0.35) / 0.65;
+            const r = 24 + ep * 74;
+            const bg = ctx.createRadialGradient(fx.tx, fx.y, 8, fx.tx, fx.y, r);
+            bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#fef08a'); bg.addColorStop(0.8, '#ef4444'); bg.addColorStop(1, 'rgba(220,38,38,0)');
+            ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(fx.tx, fx.y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4 * a;
+            ctx.beginPath(); ctx.ellipse(fx.tx, GROUND_Y, 26 + ep * 64, 10 + ep * 16, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'festival') {
+          // Bão Bara Bara Festival: Vòng xoáy tay dao + mảnh áo choàng vây quanh mục tiêu (Chiêu U)!
+          const spin = f.animTick * 0.48;
+          const r = 56 + Math.sin(prog * Math.PI) * 18;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.78, r * 0.42, 0.3, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 4; i++) {
+            const ang = spin + (i * Math.PI) / 2;
+            drawKnifeHand(ctx, fx.x + Math.cos(ang) * r, fx.y + Math.sin(ang) * r * 0.55, fx.dir, ang, 0.95, a);
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Vung 4 lưỡi dao kẹp kẽ ngón chém nhanh giữ sát mục tiêu
+      attack1: { dur: 13, active: [3, 8], dmg: 7, reach: 94, lunge: 2.5, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2' },
+      // J2: BARA BARA HO — Phóng tay cầm dao tách rời vươn dài hất nhẹ lên không
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 118, lunge: 2.8, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushCircusFx(f, { type: 'flyHand', x: f.x + f.facing * 14, y: f.y - 46, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: CIRCUS DOUBLE BLADE — Song thủ xoay tròn mưa dao đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 15, reach: 136, lunge: 4.5, kbX: 6.6, kbY: -5.5, mpGain: 13, hitstop: 6, shake: 6, next: null,
+        onStart(f, opp, api) {
+          pushCircusFx(f, { type: 'doubleSpin', x: f.x + f.facing * 12, y: f.y - 46, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#facc15', 12, 5.5);
+        }
+      },
+
+      // K: BARA BARA CANNON — Phóng tay cầm dao & tiểu đạn Muggy tầm 245px nổ hất tung mục tiêu, nối thẳng J1!
+      skill1: {
+        dur: 19, active: [5, 14], dmg: 16, reach: 245, kbX: 0.9, kbY: -7.4, mpCost: 20, mpGain: 6,
+        hitstop: 5, shake: 6, next: 'attack1',
+        label: '✋ BARA BARA CANNON!!',
+        onStart(f, opp, api) {
+          const dx = (opp.x - f.x) * f.facing;
+          const tx = (dx > 0 && dx < 245)
+            ? opp.x
+            : Math.max(54, Math.min(api.W - 54, f.x + f.facing * 160));
+          pushCircusFx(f, { type: 'baraCannon', x: f.x + f.facing * 16, tx, y: f.y - 46, dir: f.facing, life: 22, maxLife: 22 });
+          api.spawnParticles(f.x + f.facing * 24, f.y - 46, '#ef4444', 10, 5);
+          api.SFX.dash();
+        }
+      },
+
+      // U: BARA BARA FESTIVAL — Phân tách toàn thân xoay bão dao 5 hit hút nhẹ đối thủ vào giữa, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 148, lunge: 5.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🎪 BARA BARA FESTIVAL!!',
+        onStart(f, opp, api) {
+          pushCircusFx(f, { type: 'festival', x: f.x + f.facing * 60, y: f.y - 44, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 45, f.y - 44, '#38bdf8', 14, 6);
+        }
+      },
+
+      // I: SPECIAL MUGGY BALL: ĐẠI PHÁO TỨ HOÀNG!
+      ult: { dmg: 56, kbX: 25, kbY: -12, mpCost: 70, ultDuration: 124, hitFrames: [60, 72, 84, 96, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#450a0a'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Tứ Hoàng vàng rực quanh khung ảnh
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mũ Thuyền Trưởng Tứ Hoàng màu đỏ-vàng có biểu tượng đầu lâu mũi đỏ!
+      ctx.fillStyle = '#b91c1c'; ctx.fillRect(6, 8, 52, 14); ctx.fillRect(14, 3, 36, 10);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 18, 52, 3);
+      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(32, 12, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(32, 13, 2.2, 0, Math.PI * 2); ctx.fill();
+      // Mái tóc xanh dương sáng xòe hai bên cực nổi bật!
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(4, 21, 13, 28); ctx.fillRect(47, 21, 13, 28);
+      // Khuôn mặt hóa trang hề trắng + Kẻ mắt xanh chữ X + CHIẾC MŨI ĐỎ TRÒN TO!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(17, 21, 30, 27);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(21, 24, 5, 11); ctx.fillRect(38, 24, 5, 11); // sọc xanh mắt hề
+      ctx.fillStyle = '#09090b'; ctx.fillRect(21, 28, 5, 4); ctx.fillRect(38, 28, 5, 4);
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(32, 35, 6.2, 0, Math.PI * 2); ctx.fill(); // Mũi đỏ huyền thoại!
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(21, 41, 22, 5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(24, 42, 16, 3);
+      // Áo choàng Tứ Hoàng Cross Guild sọc đỏ-trắng & cầu vai vàng chóe!
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 48, 12, 7); ctx.fillRect(46, 48, 12, 7);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(24, 48, 16, 16);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(24, 52, 16, 3); ctx.fillRect(24, 58, 16, 3);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.46) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.46) * 12) : 0;
+      const cloakWave = Math.round(Math.sin(t * 0.24) * 6);
+
+      // Khi dùng Chiêu U (Bara Bara Festival): Cơ thể Buggy TÁCH LÀM NHIỀU MẢNH bay lơ lửng cực vui!
+      if (f.state === 'skill2') {
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-10, -24, 8, 24); ctx.fillRect(3, -24, 8, 24); // đôi giày vẫn bám mặt đất
+        // Thân áo choàng và cái đầu tách rời lơ lửng cười khoái chí!
+        const hy = -68 + Math.sin(t * 0.6) * 7;
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-16, -48 + Math.cos(t * 0.5) * 5, 32, 14);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-9, hy, 18, 16);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(9, hy + 9, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#b91c1c'; ctx.fillRect(-17, hy - 10, 34, 11);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-17, hy - 2, 34, 3);
+        return;
+      }
+
+      // 1. Áo choàng Tứ Hoàng Cross Guild khổng lồ phồng to đầy uy nghiêm (giả trân!)
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(-14, -64 + bob);
+      ctx.lineTo(-36 - cloakWave, -8 + bob);
+      ctx.lineTo(14, -12 + bob);
+      ctx.lineTo(14, -64 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // 2. Đôi chân & Áo sọc đỏ-trắng đặc trưng + Cầu vai Tứ Hoàng màu vàng!
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-9 - leg, -26 + bob, 8, 26); ctx.fillRect(2 + leg, -26 + bob, 8, 26);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-13, -58 + bob, 26, 32);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-13, -54 + bob, 26, 4); ctx.fillRect(-13, -44 + bob, 26, 4); ctx.fillRect(-13, -34 + bob, 26, 4);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-17, -62 + bob, 11, 7); ctx.fillRect(6, -62 + bob, 11, 7); // cầu vai vàng
+
+      // 3. Đầu hề trắng + Tóc xanh dương dài hai bên + Mũ Thuyền Trưởng đỏ-vàng + MŨI ĐỎ TO!
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(-16, -74 + bob, 8, 24);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-9, -76 + bob, 19, 17);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(3, -73 + bob, 4, 7); // kẻ mắt xanh
+      ctx.fillStyle = '#b91c1c'; ctx.fillRect(-18, -86 + bob, 36, 12);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-18, -77 + bob, 36, 3);
+      // Chiếc mũi đỏ tròn nổi bật (nhấp nháy sáng khi đủ MP!)
+      ctx.fillStyle = f.mp >= 70 && t % 6 < 3 ? '#fef08a' : '#ef4444';
+      ctx.beginPath(); ctx.arc(10, -67 + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      // 4. Bàn tay kẹp dao rạp xiếc (tách rời bay nhẹ về phía trước khi vung đòn!)
+      const atk = f.state.startsWith('attack') || f.state === 'skill1';
+      if (atk) {
+        const reach = f.state === 'skill1' ? 38 : 30;
+        drawKnifeHand(ctx, 12 + reach, -48 + bob, 1, 0, 1.0, 1);
+      } else {
+        drawKnifeHand(ctx, 16, -45 + bob, 1, 0.25, 0.85, 1);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt TỨ HOÀNG BUGGY CROSS GUILD giơ viên MUGGY BALL giữa hào quang vàng-đỏ siêu oai!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#991b1b'); g.addColorStop(0.52, '#450a0a'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.5)', 36);
+
+        // Tia sét "Bá Khí Tứ Hoàng giả lập" vàng-đỏ nổ lách tách sau lưng Buggy!
+        for (let i = 0; i < 8; i++) {
+          drawBolt(ctx, W / 2, H / 2, (i % 2 ? 18 : W - 18), 32 + i * 50, i % 2 ? '#facc15' : '#ef4444', 5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+
+        // Áo choàng Tứ Hoàng Cross Guild đồ sộ + Cầu vai vàng lấp lánh!
+        ctx.fillStyle = '#b91c1c'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-175, 165); ctx.lineTo(-132, 42); ctx.lineTo(132, 42); ctx.lineTo(175, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-142, 36, 48, 22); ctx.strokeRect(-142, 36, 48, 22);
+        ctx.fillRect(94, 36, 48, 22); ctx.strokeRect(94, 36, 48, 22);
+        // Áo sọc đỏ-trắng bên trong
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-62, 54, 124, 112); ctx.strokeRect(-62, 54, 124, 112);
+        ctx.fillStyle = '#dc2626';
+        for (let sy = 68; sy < 155; sy += 26) ctx.fillRect(-60, sy, 120, 12);
+
+        // Mái tóc xanh dương dài tung bay hai bên vai
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.roundRect(-108, -32, 44, 118, 16); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(64, -32, 44, 118, 16); ctx.fill(); ctx.stroke();
+
+        // Mũ Thuyền Trưởng Tứ Hoàng khổng lồ với Đầu Lâu Mũi Đỏ!
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.moveTo(-148, -42); ctx.quadraticCurveTo(0, -148, 148, -42);
+        ctx.quadraticCurveTo(0, -18, -148, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-124, -48, 248, 10);
+        ANIME_FX.inkCircle(ctx, 0, -76, 22, '#f8fafc', 4);
+        ANIME_FX.inkCircle(ctx, 0, -72, 8, '#ef4444', 3);
+
+        // Khuôn mặt hề trắng cel-shaded + Sọc xanh chữ X + CHIẾC MŨI ĐỎ SÁNG CHÓI!
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(-58, -36); ctx.lineTo(58, -36); ctx.lineTo(48, 52); ctx.lineTo(0, 74); ctx.lineTo(-48, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 6;
+        [-26, 26].forEach(ex => {
+          ctx.beginPath(); ctx.moveTo(ex, -28); ctx.lineTo(ex, 12); ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(ex, -8, 15, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ex, -8, 5, 0, Math.PI * 2); ctx.fill();
+        });
+        // Chiếc mũi đỏ huyền thoại rực sáng lấp lánh
+        ANIME_FX.inkCircle(ctx, 0, 12, 18, '#ef4444', 4);
+        ctx.fillStyle = '#fecaca'; ctx.beginPath(); ctx.arc(-5, 6, 5, 0, Math.PI * 2); ctx.fill();
+        // Nụ cười hề đỏ rộng ngoác cực ngông của Tứ Hoàng Buggy!
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-40, 32); ctx.quadraticCurveTo(0, 68, 40, 32); ctx.quadraticCurveTo(0, 42, -40, 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-26, 36, 52, 12);
+
+        // Viên SPECIAL MUGGY BALL đỏ rực phát sáng được nâng trước ngực!
+        const mbR = 20 + cp * 12 + Math.sin(tick * 1.1) * 3;
+        drawBuggyBall(ctx, 0, 108, mbR, true);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SPECIAL MUGGY BALL: ĐẠI PHÁO TỨ HOÀNG!!', 'TỨ HOÀNG BUGGY · ĐỪNG CÓ CHÊ MŨI TA ĐỎ!!', '#facc15', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-ĐỎ RẠP XIẾC
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#dc2626', 'burst'); return; }
+
+      // CẢNH 3: MƯA ĐẠI BÁC BUGGY BALL KHÓA SÂN -> SIÊU ĐẠN MUGGY BALL RƠI XUỐNG NỔ NẤM TOÀN MÀN HÌNH!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        // Mưa đạn Buggy Ball & bàn tay dao Bara Bara lao tới vây chặt đối thủ!
+        const sp = fp / 0.44;
+        for (let i = -2; i <= 2; i++) {
+          const bx = tx + i * 74;
+          const by = 40 + ((sp * 360 + Math.abs(i) * 55) % 340);
+          drawBuggyBall(ctx, bx, by, 24, false);
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(bx, by - 22); ctx.lineTo(bx, Math.max(0, by - 90)); ctx.stroke();
+        }
+        // Viên SPECIAL MUGGY BALL phát sáng đỏ rực lao thẳng xuống tâm mục tiêu!
+        const my = 35 + sp * (ty - 20);
+        drawBuggyBall(ctx, tx, my, 20 + sp * 10, true);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(tx, my, 36 + Math.sin(tick * 0.9) * 6, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        // VỤ NỔ NẤM ĐẶC CHẾ MUGGY BALL KHỔNG LỒ + PHÁO HOA RẠP XIẾC RUNG CHUYỂN CHIẾN TRƯỜNG!
+        const ep = (fp - 0.44) / 0.56;
+        const colW = 110 + ep * 95;
+        const capR = 135 + ep * 235;
+
+        // Cột lửa nấm Muggy Ball bốc thẳng lên trời
+        const cg = ctx.createLinearGradient(tx - colW, 0, tx + colW, 0);
+        cg.addColorStop(0, 'rgba(220,38,38,0)');
+        cg.addColorStop(0.25, `rgba(239,68,68,${(1 - ep * 0.3) * 0.9})`);
+        cg.addColorStop(0.5, '#ffffff');
+        cg.addColorStop(0.75, `rgba(250,204,21,${(1 - ep * 0.3) * 0.9})`);
+        cg.addColorStop(1, 'rgba(220,38,38,0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(tx - colW, 130, colW * 2, 256);
+
+        // Vòm cầu nổ hạt nhân đỏ-cam-vàng rực cháy
+        const bg = ctx.createRadialGradient(tx, 210, 20, tx, 210, capR);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.32, '#fef08a');
+        bg.addColorStop(0.65, '#f97316');
+        bg.addColorStop(0.88, '#dc2626');
+        bg.addColorStop(1, 'rgba(69,10,10,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 210, capR, 0, Math.PI * 2); ctx.fill();
+
+        // Đầu lâu Mũi Đỏ Tứ Hoàng hiện ẩn hiện cực chất giữa đám mây nổ!
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - ep) * 0.85);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(tx, 190, 56, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(tx - 20, 182, 12, 0, Math.PI * 2); ctx.arc(tx + 20, 182, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(tx, 200, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Sóng xung kích rạp xiếc & mảnh vụn nổ tung sàn đấu
+        ctx.strokeStyle = `rgba(250,204,21,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 90 + ep * 455, 26 + ep * 74, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(56,189,248,${1 - ep})`; ctx.lineWidth = 8 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 60 + ep * 360, 18 + ep * 52, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#facc15', 28);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'ĐẠI PHÁO TỨ HOÀNG MUGGY BALL!!', 'TIẾN TỚI ONE PIECE · BĂNG CROSS GUILD MUÔN NĂM!!', '#fde047', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
