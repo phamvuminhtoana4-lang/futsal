@@ -262,6 +262,540 @@
 </div>
 
 <script>
+ // -------------------------------------------------------------------------
+// BỘ 5 CHẾ ĐỘ CHƠI MỞ RỘNG (TỰ ĐỘNG ÁP DỤNG CHO TOÀN BỘ DÀN NHÂN VẬT)
+// Chèn ngay SAU dấu } kết thúc hàm function registerStrawHat(...) { ... }
+// Phím tắt: [M] ẩn/hiện thanh chế độ | [R] reset HP/MP trong Phòng Tập
+// -------------------------------------------------------------------------
+(function installExtraGameModes() {
+  if (typeof registerStrawHat !== 'function' || window.__extraModesInstalled) return;
+  window.__extraModesInstalled = true;
+
+  const MODES = [
+    { id: 'normal', label: '⚔️ Thường', color: '#64748b' },
+    { id: 'training', label: '🎯 Phòng Tập', color: '#10b981' },
+    { id: 'inf_mp', label: '⚡ Vô Hạn Nộ', color: '#f59e0b' },
+    { id: 'sudden_death', label: '💀 Đột Tử', color: '#ef4444' },
+    { id: 'storm', label: '🌪️ Hải Lôi', color: '#a855f7' },
+    { id: 'boss', label: '👑 Boss', color: '#dc2626' }
+  ];
+
+  const state = {
+    mode: 'normal',
+    bossSide: 'right', // 'right' (P2) hoặc 'left' (P1)
+    barOpen: true,
+    rafTick: 0,
+    lastGlobalDrawTick: -1,
+    lastGlobalLogicTick: -1,
+    resetFrames: 0,
+    healLeaveFrames: 0,
+    bannerText: '',
+    bannerColor: '#fef08a',
+    bannerTimer: 0,
+    // Thống kê Phòng Tập
+    comboHits: 0,
+    comboDmg: 0,
+    bestComboDmg: 0,
+    lastHitTick: 0,
+    // Sự kiện Đại Chiến Hải Lôi
+    stormCooldown: 160,
+    hazard: null // { x, warnTick, maxWarn, explodeTick }
+  };
+
+  (function countRaf() {
+    state.rafTick++;
+    requestAnimationFrame(countRaf);
+  })();
+
+  function setMode(nextId) {
+    const prev = state.mode;
+    if (prev === nextId) return;
+    state.mode = nextId;
+    state.hazard = null;
+    state.stormCooldown = 140;
+    state.comboHits = 0;
+    state.comboDmg = 0;
+    if (prev === 'sudden_death' && nextId !== 'sudden_death') {
+      state.healLeaveFrames = 3;
+    }
+    if (nextId === 'training') {
+      state.resetFrames = 3;
+    }
+    const found = MODES.find(m => m.id === nextId);
+    state.bannerText = 'CHẾ ĐỘ: ' + (found ? found.label.toUpperCase() : nextId.toUpperCase());
+    state.bannerColor = found ? found.color : '#fef08a';
+    state.bannerTimer = 110;
+    refreshBarUI();
+  }
+
+  function guessSide(f, opp) {
+    if (typeof f.isAI === 'boolean') return f.isAI ? 'right' : 'left';
+    if (typeof f.isCPU === 'boolean') return f.isCPU ? 'right' : 'left';
+    if (typeof f.player === 'number') return f.player === 2 ? 'right' : 'left';
+    if (typeof f.side === 'string') return (f.side === 'right' || f.side === 'p2') ? 'right' : 'left';
+    if (typeof f.id === 'string') {
+      if (/p2|cpu|ai|bot/i.test(f.id)) return 'right';
+      if (/p1/i.test(f.id)) return 'left';
+    }
+    if (!f.__modeSide && opp && typeof f.x === 'number' && typeof opp.x === 'number') {
+      f.__modeSide = f.x > opp.x ? 'right' : 'left';
+      opp.__modeSide = f.x > opp.x ? 'left' : 'right';
+    }
+    return f.__modeSide || 'left';
+  }
+
+  function fallbackBolt(ctx, x1, y1, x2, y2, color, width, jitter) {
+    if (typeof drawBolt === 'function') {
+      drawBolt(ctx, x1, y1, x2, y2, color, width, jitter);
+      return;
+    }
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    const steps = 6;
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      ctx.lineTo(
+        x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter,
+        y1 + (y2 - y1) * t + (Math.random() - 0.5) * jitter * 0.4
+      );
+    }
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Tạo thanh chọn chế độ gọn gàng (dùng DOM độc lập, không đụng menu cũ)
+  function createBarUI() {
+    if (typeof document === 'undefined' || document.getElementById('op-extra-modes-bar')) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'op-extra-modes-bar';
+    wrap.style.cssText = [
+      'position:fixed', 'bottom:8px', 'left:50%', 'transform:translateX(-50%)',
+      'z-index:9999', 'display:flex', 'align-items:center', 'gap:5px',
+      'padding:5px 8px', 'border-radius:999px',
+      'background:rgba(15,23,42,0.88)', 'border:1px solid rgba(250,204,21,0.55)',
+      'box-shadow:0 6px 20px rgba(0,0,0,0.45)', 'backdrop-filter:blur(6px)',
+      'font-family:system-ui,-apple-system,sans-serif', 'user-select:none'
+    ].join(';');
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.id = 'op-modes-toggle';
+    toggleBtn.type = 'button';
+    toggleBtn.style.cssText = [
+      'border:none', 'border-radius:999px', 'padding:4px 9px', 'cursor:pointer',
+      'font-size:11px', 'font-weight:700', 'color:#fef08a', 'background:#334155'
+    ].join(';');
+    toggleBtn.textContent = '🎮 Chế độ';
+    toggleBtn.addEventListener('click', function (e) {
+      e.currentTarget.blur();
+      state.barOpen = !state.barOpen;
+      refreshBarUI();
+    });
+    wrap.appendChild(toggleBtn);
+
+    const list = document.createElement('div');
+    list.id = 'op-modes-list';
+    list.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;';
+
+    MODES.forEach(m => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.modeId = m.id;
+      btn.textContent = m.label;
+      btn.style.cssText = [
+        'border:1px solid rgba(255,255,255,0.2)', 'border-radius:999px',
+        'padding:4px 9px', 'cursor:pointer', 'font-size:11px', 'font-weight:700',
+        'color:#e2e8f0', 'background:rgba(30,41,59,0.9)', 'transition:all .15s'
+      ].join(';');
+      btn.addEventListener('click', function (e) {
+        e.currentTarget.blur();
+        setMode(m.id);
+      });
+      list.appendChild(btn);
+    });
+
+    // Nút đổi phe Boss (chỉ hiện khi đang chọn Boss)
+    const bossSwap = document.createElement('button');
+    bossSwap.id = 'op-boss-side';
+    bossSwap.type = 'button';
+    bossSwap.style.cssText = [
+      'border:1px solid #f87171', 'border-radius:999px', 'padding:4px 8px',
+      'cursor:pointer', 'font-size:11px', 'font-weight:700', 'color:#fecaca',
+      'background:#7f1d1d', 'display:none'
+    ].join(';');
+    bossSwap.addEventListener('click', function (e) {
+      e.currentTarget.blur();
+      state.bossSide = state.bossSide === 'right' ? 'left' : 'right';
+      state.bannerText = state.bossSide === 'right' ? '👑 P2 HÓA BOSS TỨ HOÀNG' : '👑 P1 HÓA BOSS TỨ HOÀNG';
+      state.bannerColor = '#ef4444';
+      state.bannerTimer = 90;
+      refreshBarUI();
+    });
+    list.appendChild(bossSwap);
+
+    // Nút Reset nhanh trong Phòng Tập
+    const resetBtn = document.createElement('button');
+    resetBtn.id = 'op-training-reset';
+    resetBtn.type = 'button';
+    resetBtn.textContent = '↺ [R] Hồi đầy';
+    resetBtn.style.cssText = [
+      'border:1px solid #34d399', 'border-radius:999px', 'padding:4px 8px',
+      'cursor:pointer', 'font-size:11px', 'font-weight:700', 'color:#a7f3d0',
+      'background:#064e3b', 'display:none'
+    ].join(';');
+    resetBtn.addEventListener('click', function (e) {
+      e.currentTarget.blur();
+      state.resetFrames = 3;
+      state.comboHits = 0;
+      state.comboDmg = 0;
+    });
+    list.appendChild(resetBtn);
+
+    wrap.appendChild(list);
+    document.body.appendChild(wrap);
+    refreshBarUI();
+  }
+
+  function refreshBarUI() {
+    const list = document.getElementById('op-modes-list');
+    const toggleBtn = document.getElementById('op-modes-toggle');
+    const bossSwap = document.getElementById('op-boss-side');
+    const resetBtn = document.getElementById('op-training-reset');
+    if (!list || !toggleBtn) return;
+
+    list.style.display = state.barOpen ? 'flex' : 'none';
+    toggleBtn.textContent = state.barOpen ? '× Ẩn [M]' : '🎮 Chế độ [M]';
+
+    list.querySelectorAll('button[data-mode-id]').forEach(btn => {
+      const m = MODES.find(x => x.id === btn.dataset.modeId);
+      const active = btn.dataset.modeId === state.mode;
+      btn.style.background = active ? (m ? m.color : '#eab308') : 'rgba(30,41,59,0.9)';
+      btn.style.color = active ? '#ffffff' : '#e2e8f0';
+      btn.style.borderColor = active ? '#fef08a' : 'rgba(255,255,255,0.2)';
+    });
+
+    if (bossSwap) {
+      bossSwap.style.display = state.mode === 'boss' ? 'inline-block' : 'none';
+      bossSwap.textContent = state.bossSide === 'right' ? 'Phe: P2 Boss' : 'Phe: P1 Boss';
+    }
+    if (resetBtn) {
+      resetBtn.style.display = state.mode === 'training' ? 'inline-block' : 'none';
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.body) createBarUI();
+    else document.addEventListener('DOMContentLoaded', createBarUI);
+  }
+
+  // Phím tắt [M] ẩn/hiện thanh chế độ & [R] hồi đầy trong Phòng Tập
+  window.addEventListener('keydown', function (e) {
+    if (e.repeat) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+      state.barOpen = !state.barOpen;
+      refreshBarUI();
+    } else if ((e.code === 'KeyR' || e.key === 'r' || e.key === 'R') && state.mode === 'training') {
+      state.resetFrames = 3;
+      state.comboHits = 0;
+      state.comboDmg = 0;
+    }
+  });
+
+  // Lưu hàm gốc và bọc mọi nhân vật đăng ký sau dòng này
+  const origRegister = registerStrawHat;
+  registerStrawHat = function (id, def) {
+    if (!def || typeof def !== 'object') return origRegister(id, def);
+
+    const origOnTick = def.onTick;
+    const origDrawField = def.drawField;
+    def.__modeBaseMaxHp = typeof def.maxHp === 'number' ? def.maxHp : 140;
+    def.__modeBaseSpeed = typeof def.speed === 'number' ? def.speed : 5.5;
+    def.__modeLastSetSpeed = def.__modeBaseSpeed;
+
+    def.onTick = function (f, opp, api) {
+      if (typeof origOnTick === 'function') origOnTick(f, opp, api);
+      if (!f || !opp || !api) return;
+
+      // 1. Giữ tốc độ gốc tương thích cả nhân vật Song Dạng (Kaido V2, Yamato V2, Big Mom V2)
+      if (typeof def.speed === 'number' && Math.abs(def.speed - def.__modeLastSetSpeed) > 0.001) {
+        def.__modeBaseSpeed = def.speed;
+      }
+      let spdMult = 1;
+      if (state.mode === 'storm') spdMult = 1.28;
+      else if (state.mode === 'sudden_death') spdMult = 1.18;
+      def.speed = def.__modeBaseSpeed * spdMult;
+      def.__modeLastSetSpeed = def.speed;
+
+      // 2. Xác định chỉ số HP / MP an toàn
+      const hasHp = typeof f.hp === 'number';
+      const hasMp = typeof f.mp === 'number';
+      const maxHp = (typeof f.maxHp === 'number' && f.maxHp > 0) ? f.maxHp : def.__modeBaseMaxHp;
+
+      // Reset phe & bộ nhớ khi mới bắt đầu trận mới
+      if (typeof f.animTick === 'number' && f.animTick < 4) {
+        f.__modeSide = null;
+        f.__modePrevHp = hasHp ? f.hp : maxHp;
+      }
+      const side = guessSide(f, opp);
+      const isBoss = state.mode === 'boss' && side === state.bossSide;
+
+      // Cập nhật bộ đếm toàn cục 1 lần mỗi frame
+      if (state.lastGlobalLogicTick !== state.rafTick) {
+        state.lastGlobalLogicTick = state.rafTick;
+        if (state.bannerTimer > 0) state.bannerTimer--;
+        if (state.resetFrames > 0) state.resetFrames--;
+        if (state.healLeaveFrames > 0) state.healLeaveFrames--;
+
+        if (state.mode === 'training' && state.comboHits > 0 && state.rafTick - state.lastHitTick > 100) {
+          state.comboHits = 0;
+          state.comboDmg = 0;
+        }
+
+        // Quản lý bão sét Hải Lôi
+        if (state.mode === 'storm') {
+          if (!state.hazard) {
+            state.stormCooldown--;
+            if (state.stormCooldown <= 0) {
+              const W = api.W || 800;
+              state.hazard = {
+                x: Math.round(90 + Math.random() * Math.max(200, W - 180)),
+                warnTick: 65,
+                maxWarn: 65,
+                explodeTick: 0
+              };
+            }
+          } else if (state.hazard.warnTick > 0) {
+            state.hazard.warnTick--;
+            if (state.hazard.warnTick === 0) {
+              state.hazard.explodeTick = 22;
+              if (typeof api.spawnParticles === 'function') {
+                api.spawnParticles(state.hazard.x, (api.GROUND_Y || 380) - 20, '#c084fc', 22, 7.5);
+                api.spawnParticles(state.hazard.x, (api.GROUND_Y || 380) - 20, '#fef08a', 14, 6.5);
+              }
+              if (api.SFX && typeof api.SFX.dash === 'function') api.SFX.dash();
+            }
+          } else if (state.hazard.explodeTick > 0) {
+            state.hazard.explodeTick--;
+            if (state.hazard.explodeTick === 0) {
+              state.hazard = null;
+              state.stormCooldown = 145 + Math.floor(Math.random() * 110);
+            }
+          }
+        }
+      }
+
+      // Reset nhanh khi bấm [R] hoặc mới thoát Đột Tử
+      if (state.resetFrames > 0) {
+        if (hasHp) { f.hp = maxHp; f.__modePrevHp = maxHp; }
+        if (hasMp) f.mp = 100;
+      } else if (state.healLeaveFrames > 0 && hasHp) {
+        f.hp = maxHp;
+        f.__modePrevHp = maxHp;
+      }
+
+      // Tính sát thương vừa nhận (mỗi võ sĩ tự đo HP của chính mình — không đếm trùng)
+      if (typeof f.__modePrevHp !== 'number') f.__modePrevHp = hasHp ? f.hp : maxHp;
+      const dmgTaken = hasHp ? (f.__modePrevHp - f.hp) : 0;
+
+      // 3. Áp dụng luật từng chế độ
+      if (state.mode === 'training') {
+        if (dmgTaken > 0 && dmgTaken < maxHp * 0.95) {
+          state.comboHits++;
+          state.comboDmg += Math.round(dmgTaken);
+          if (state.comboDmg > state.bestComboDmg) state.bestComboDmg = state.comboDmg;
+          state.lastHitTick = state.rafTick;
+        }
+        // Tự hồi HP khi xuống dưới 60% (không chết kể cả dính nguyên 1 Ulti) hoặc khi nghỉ 1.5s
+        if (hasHp && (f.hp < maxHp * 0.6 || (f.hp < maxHp && state.rafTick - state.lastHitTick > 100))) {
+          f.hp = maxHp;
+        }
+        if (hasMp && f.mp < 100) f.mp = 100;
+      } else if (state.mode === 'inf_mp') {
+        if (hasMp && f.state !== 'ult' && f.mp < 100) {
+          f.mp = Math.min(100, f.mp + 5);
+        }
+        if (hasMp && f.animTick % 6 === 0 && typeof api.spawnParticles === 'function') {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 44,
+            f.y - 26 - Math.random() * 54,
+            Math.random() < 0.5 ? '#facc15' : '#ef4444', 1, 2.6
+          );
+        }
+      } else if (state.mode === 'sudden_death') {
+        if (hasHp && f.hp > 1) {
+          f.hp = 1;
+        }
+      } else if (state.mode === 'storm') {
+        // Kiểm tra trúng sét Hải Lôi đúng khung vừa nổ
+        if (state.hazard && state.hazard.explodeTick === 20) {
+          const dist = Math.abs(f.x - state.hazard.x);
+          if (dist < 64 && f.state !== 'dash' && f.state !== 'ult') {
+            if (hasHp && f.hp > 8) f.hp -= 8;
+            f.vy = -6;
+            f.x = Math.max(48, Math.min((api.W || 800) - 48, f.x + (f.x >= state.hazard.x ? 26 : -26)));
+            if (typeof api.addFloatText === 'function') {
+              api.addFloatText(f.x, f.y - 108, '⚡ TRÚNG HẢI LÔI -8', '#c084fc', 13);
+            }
+          }
+        }
+      } else if (state.mode === 'boss') {
+        if (isBoss) {
+          // Boss giáp dày hơn (~35% giảm sát thương thực nhận), hồi MP nhanh & hồi máu chậm
+          if (hasHp && dmgTaken > 0 && dmgTaken < maxHp * 0.9) {
+            const refund = Math.round(dmgTaken * 0.35);
+            f.hp = Math.min(maxHp, f.hp + refund);
+          }
+          if (hasHp && f.hp > 0 && f.hp < maxHp && f.animTick % 90 === 0) {
+            f.hp = Math.min(maxHp, f.hp + 1);
+          }
+          if (hasMp && f.mp < 100) f.mp = Math.min(100, f.mp + 0.14);
+          if (f.animTick % 5 === 0 && typeof api.spawnParticles === 'function') {
+            api.spawnParticles(
+              f.x + (Math.random() - 0.5) * 48,
+              f.y - 30 - Math.random() * 62,
+              Math.random() < 0.5 ? '#ef4444' : '#7c3aed', 1, 2.5
+            );
+          }
+        } else if (hasHp && dmgTaken > 0 && dmgTaken < maxHp * 0.9) {
+          // Người chơi dính đòn từ Boss sẽ mất thêm +35% sát thương
+          const extra = Math.round(dmgTaken * 0.35);
+          f.hp = Math.max(0, f.hp - extra);
+          if (extra > 0 && typeof api.addFloatText === 'function') {
+            api.addFloatText(f.x, f.y - 98, '👑 -' + extra + ' BOSS', '#f87171', 11);
+          }
+        }
+      }
+
+      if (hasHp) f.__modePrevHp = f.hp;
+    };
+
+    def.drawField = function (ctx, f, W, H, GROUND_Y) {
+      if (typeof origDrawField === 'function') origDrawField(ctx, f, W, H, GROUND_Y);
+      if (!ctx || !f) return;
+
+      // Vẽ vòng hào quang Boss trên đúng phe Boss
+      if (state.mode === 'boss') {
+        const isBoss = (f.__modeSide || 'left') === state.bossSide;
+        if (isBoss) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(239,68,68,0.75)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(f.x, f.y - 2, 34, 9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = 'bold 12px system-ui,sans-serif';
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 3;
+          ctx.textAlign = 'center';
+          ctx.strokeText('👑 BOSS TỨ HOÀNG', f.x, f.y - 114);
+          ctx.fillText('👑 BOSS TỨ HOÀNG', f.x, f.y - 114);
+          ctx.restore();
+        }
+      }
+
+      // Các lớp phủ toàn sân chỉ vẽ ĐÚNG 1 LẦN mỗi frame
+      if (state.lastGlobalDrawTick === state.rafTick) return;
+      state.lastGlobalDrawTick = state.rafTick;
+
+      ctx.save();
+
+      // Viền đỏ nguy hiểm cho chế độ Đột Tử
+      if (state.mode === 'sudden_death') {
+        const g = ctx.createRadialGradient(W / 2, H / 2, W * 0.25, W / 2, H / 2, W * 0.65);
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(1, 'rgba(185,28,28,0.34)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+        ctx.font = 'bold 13px system-ui,sans-serif';
+        ctx.fillStyle = '#fecaca';
+        ctx.strokeStyle = '#450a0a';
+        ctx.lineWidth = 3;
+        ctx.textAlign = 'center';
+        ctx.strokeText('💀 ĐỘT TỬ — 1 HIT K.O.!', W / 2, 62);
+        ctx.fillText('💀 ĐỘT TỬ — 1 HIT K.O.!', W / 2, 62);
+      }
+
+      // Cảnh báo & cột sét Hải Lôi
+      if (state.mode === 'storm' && state.hazard) {
+        const hz = state.hazard;
+        if (hz.warnTick > 0) {
+          const pct = 1 - hz.warnTick / hz.maxWarn;
+          ctx.fillStyle = 'rgba(168,85,247,0.22)';
+          ctx.fillRect(hz.x - 56, 0, 112, GROUND_Y);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.ellipse(hz.x, GROUND_Y, 56 * (1 - pct * 0.3), 13, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.font = 'bold 12px system-ui,sans-serif';
+          ctx.fillStyle = '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚡ NÉ SÉT!', hz.x, GROUND_Y - 120);
+        } else if (hz.explodeTick > 0) {
+          const a = hz.explodeTick / 22;
+          ctx.globalAlpha = a;
+          fallbackBolt(ctx, hz.x, 0, hz.x, GROUND_Y, '#581c87', 34, 24);
+          fallbackBolt(ctx, hz.x, 0, hz.x, GROUND_Y, '#c084fc', 16, 22);
+          fallbackBolt(ctx, hz.x, 0, hz.x, GROUND_Y, '#fef08a', 6, 18);
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 6 * a;
+          ctx.beginPath();
+          ctx.ellipse(hz.x, GROUND_Y, 68 + (1 - a) * 44, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Bảng thống kê combo Phòng Tập
+      if (state.mode === 'training') {
+        ctx.fillStyle = 'rgba(15,23,42,0.78)';
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - 118, 48, 236, 48, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 12px system-ui,sans-serif';
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillText('🎯 PHÒNG TẬP · [R] HỒI ĐẦY', W / 2, 66);
+        ctx.font = 'bold 13px system-ui,sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(
+          `HIT: ${state.comboHits}  |  DMG: ${state.comboDmg}  |  MAX: ${state.bestComboDmg}`,
+          W / 2, 85
+        );
+      }
+
+      // Thông báo chuyển chế độ giữa màn hình
+      if (state.bannerTimer > 0) {
+        const a = Math.min(1, state.bannerTimer / 28);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(15,23,42,0.82)';
+        ctx.strokeStyle = state.bannerColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(W / 2 - 165, H / 2 - 96, 330, 42, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = 'bold 15px system-ui,sans-serif';
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.fillText(state.bannerText, W / 2, H / 2 - 70);
+      }
+
+      ctx.restore();
+    };
+
+    return origRegister(id, def);
+  };
+})();
 // ==================== KHỞI TẠO DANH SÁCH 10 THÀNH VIÊN ====================
 const STRAW_HATS = {};
 const STRAW_HAT_ORDER = [];
