@@ -6035,7 +6035,460 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+// -------------------------------------------------------------------------
+// 29. BROOK V2 (SOUL KING) — HỒN VƯƠNG BĂNG ĐỊA NGỤC & KIẾM THUẬT SIÊU TỐC
+// -------------------------------------------------------------------------
+(function registerBrookV2() {
+  function pushIceFx(f, fx) {
+    if (!f.brookFx) f.brookFx = [];
+    f.brookFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
 
+  function pushSoulGhost(f, x, y, facing) {
+    if (!f.soulGhosts) f.soulGhosts = [];
+    f.soulGhosts.push({ x, y, facing, life: 15, maxLife: 15 });
+  }
+
+  registerStrawHat('brook_v2', {
+    name: 'BROOK V2 (SOUL KING)',
+    shortName: 'BROOK V2',
+    role: 'Hồn Vương · Băng & Kiếm',
+    themeColor: '#2dd4bf',
+    secondaryColor: '#facc15',
+    speed: 6.4, jumpForce: 14.9, maxHp: 120,
+    skillLabels: { k: '❄️ HANAUTA', u: '🎸 SOUL PARADE', i: '👑 ORCHESTRA' },
+    ultMeta: {
+      title: 'SOUL KING: BLIZZARD ORCHESTRA!!',
+      shortTitle: 'Bản Giao Hưởng Băng',
+      subtitle: 'HỒN VƯƠNG BROOK · BĂNG GIÁ TỪ ĐỊA NGỤC YOHOHOHO!!',
+      bg1: '#042f2e', bg2: '#2dd4bf'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Đốm linh hồn xanh ngọc & tuyết băng bay nhẹ quanh Brook V2
+      if (f.animTick % 7 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 28,
+          f.y - 26 - Math.random() * 48,
+          Math.random() < 0.65 ? '#5eead4' : '#e0f2fe',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Xuất hồn Soul Walk để lại bóng ma xanh ngọc
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushSoulGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 8, f.y - 36, '#2dd4bf', 3, 3);
+      }
+
+      // 3. Chiêu K (Hanauta Sancho): Nhịp trễ "tra kiếm" kích nổ sương băng lên đối thủ!
+      if (f.state === 'skill1' && f.stateTick === 9) {
+        if (Math.abs(opp.x - f.x) < 155) {
+          f.frostChill = { x: opp.x, y: opp.y, life: 52 };
+          pushIceFx(f, { type: 'shatter', x: opp.x, y: opp.y - 42, life: 16, maxLife: 16 });
+          api.spawnParticles(opp.x, opp.y - 42, '#99f6e4', 16, 6);
+          api.addFloatText(opp.x, opp.y - 102, '❄️ ĐÃ BỊ CHÉM!', '#5eead4', 13);
+        }
+      }
+
+      // 4. Chiêu U (Soul Parade): Gảy đàn Cá Mập giữ nhịp & hút nhẹ đối thủ ăn trọn 5 hit!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 44;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 130 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.24, 6.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 5 === 0) {
+          pushIceFx(f, {
+            type: 'music',
+            x: f.x + f.facing * 24,
+            y: f.y - 44,
+            note: f.stateTick % 10 === 0 ? '♪' : '♫',
+            life: 18, maxLife: 18
+          });
+          api.spawnParticles(focusX, f.y - 42, f.stateTick % 10 === 0 ? '#2dd4bf' : '#c084fc', 4, 4.5);
+        }
+      }
+
+      // 5. Hiệu ứng Băng Địa Ngục làm chậm nhẹ đối thủ vừa dính chiêu
+      if (f.frostChill && f.frostChill.life > 0) {
+        f.frostChill.life--;
+        if (opp.state !== 'guard') {
+          opp.vx *= 0.68;
+          f.frostChill.x = opp.x;
+          f.frostChill.y = opp.y;
+        }
+        if (f.frostChill.life % 10 === 0) {
+          api.spawnParticles(opp.x, opp.y - 24, '#bae6fd', 2, 2.2);
+        }
+      }
+
+      // Cập nhật bóng ma & hiệu ứng băng kiếm
+      if (f.soulGhosts && f.soulGhosts.length) {
+        for (let i = f.soulGhosts.length - 1; i >= 0; i--) {
+          f.soulGhosts[i].life--;
+          if (f.soulGhosts[i].life <= 0) f.soulGhosts.splice(i, 1);
+        }
+      }
+      if (f.brookFx && f.brookFx.length) {
+        for (let i = f.brookFx.length - 1; i >= 0; i--) {
+          f.brookFx[i].life--;
+          if (f.brookFx[i].life <= 0) f.brookFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng xuất hồn, đường kiếm băng, sóng nhạc Soul King & tinh thể băng dưới chân địch
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng ma Xuất Hồn xanh ngọc
+      if (f.soulGhosts && f.soulGhosts.length) {
+        f.soulGhosts.forEach(g => {
+          const a = (g.life / g.maxLife) * 0.55;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#14b8a6';
+          ctx.beginPath(); ctx.arc(0, -76, 16, 0, Math.PI * 2); ctx.fill(); // bóng tóc xù Afro
+          ctx.fillStyle = '#5eead4';
+          ctx.beginPath();
+          ctx.moveTo(-12, -60); ctx.lineTo(12, -60); ctx.lineTo(16, -6); ctx.lineTo(0, -16); ctx.lineTo(-16, -6);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 2. Tinh thể Băng Địa Ngục bám dưới chân đối thủ bị lạnh
+      if (f.frostChill && f.frostChill.life > 0) {
+        const fc = f.frostChill;
+        const a = Math.min(1, fc.life / 14);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.fillStyle = '#99f6e4'; ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 2;
+        for (let i = -1; i <= 1; i++) {
+          const sx = fc.x + i * 16;
+          ctx.beginPath();
+          ctx.moveTo(sx - 8, fc.y + 1);
+          ctx.lineTo(sx, fc.y - (i === 0 ? 34 : 22));
+          ctx.lineTo(sx + 8, fc.y + 1);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. Đường kiếm băng, sóng nhạc Soul Parade & vụ nổ băng trễ
+      if (!f.brookFx || !f.brookFx.length) return;
+      f.brookFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = a;
+
+        if (fx.type === 'thrust') {
+          // Tia đâm kiếm liễu tốc độ ánh sáng xanh-trắng
+          const len = fx.len || 108;
+          ctx.strokeStyle = '#0d9488'; ctx.lineWidth = (fx.w || 12) * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.x + fx.dir * len, fx.y + (fx.dy || 0)); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = Math.max(2, (fx.w || 12) * 0.4 * a);
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.x + fx.dir * len, fx.y + (fx.dy || 0)); ctx.stroke();
+        } else if (fx.type === 'line') {
+          // Đường chém băng ngang Hanauta Sancho!
+          ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+        } else if (fx.type === 'shatter') {
+          // Vụ nổ tinh thể băng hình ngôi sao tuyết khi Brook tra kiếm
+          const r = 18 + prog * 68;
+          ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a;
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2 + 0.3;
+            ctx.beginPath();
+            ctx.moveTo(fx.x + Math.cos(ang) * 10, fx.y + Math.sin(ang) * 10);
+            ctx.lineTo(fx.x + Math.cos(ang) * (r + 14), fx.y + Math.sin(ang) * (r + 14));
+            ctx.stroke();
+          }
+        } else if (fx.type === 'music') {
+          // Vòng sóng âm tím-ngọc & nốt nhạc Soul King bay lên!
+          const r = 24 + prog * 96;
+          ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.5 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = 'bold 24px sans-serif';
+          ctx.fillText(fx.note || '♪', fx.x + Math.cos(prog * 5) * 42, fx.y - 26 - prog * 46);
+          ctx.fillStyle = '#5eead4';
+          ctx.fillText('♫', fx.x - Math.cos(prog * 5) * 42, fx.y - 12 - prog * 54);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Đâm kiếm liễu Gavotte tốc độ cao, đẩy cực nhẹ
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 7, reach: 96, lunge: 2.8, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) {
+          pushIceFx(f, { type: 'thrust', x: f.x + f.facing * 14, y: f.y - 46, dir: f.facing, len: 94, w: 10, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Polka Remise — Liên hoàn 3 mũi kiếm băng siêu nhanh hất nhẹ mục tiêu
+      attack2: {
+        dur: 14, active: [4, 10], dmg: 9, reach: 106, lunge: 3.6, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushIceFx(f, { type: 'thrust', x: f.x + f.facing * 14, y: f.y - 54, dir: f.facing, len: 104, dy: -8, w: 9, life: 12, maxLife: 12 });
+          pushIceFx(f, { type: 'thrust', x: f.x + f.facing * 16, y: f.y - 42, dir: f.facing, len: 110, dy: 0, w: 11, life: 13, maxLife: 13 });
+          pushIceFx(f, { type: 'thrust', x: f.x + f.facing * 14, y: f.y - 32, dir: f.facing, len: 100, dy: 8, w: 9, life: 12, maxLife: 12 });
+        }
+      },
+      // J3: AUBADE COUP DROIT — Phóng luồng kiếm khí băng xuyên thẳng đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 14, reach: 126, lunge: 8.5, kbX: 6.2, kbY: -5.4, mpGain: 13, hitstop: 6, shake: 6, next: null,
+        onStart(f, opp, api) {
+          pushSoulGhost(f, f.x, f.y, f.facing);
+          pushIceFx(f, { type: 'thrust', x: f.x + f.facing * 18, y: f.y - 46, dir: f.facing, len: 134, w: 18, life: 16, maxLife: 16 });
+          pushIceFx(f, { type: 'shatter', x: f.x + f.facing * 116, y: f.y - 46, life: 14, maxLife: 14 });
+          api.spawnParticles(f.x + f.facing * 75, f.y - 46, '#5eead4', 12, 5.5);
+        }
+      },
+
+      // K: HANAUTA SANCHO: YAHAZU GIRI — Lướt chớp xuyên sau lưng đối thủ rồi kích nổ vết chém đóng băng, nối thẳng J1!
+      skill1: {
+        dur: 17, active: [3, 12], dmg: 15, reach: 130, kbX: 1.5, kbY: -4.8, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 6, next: 'attack1',
+        label: '❄️ HANAUTA SANCHO!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 46;
+          pushSoulGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#2dd4bf', 10, 5);
+
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 280) {
+            const passDir = dx >= 0 ? 1 : -1;
+            targetX = opp.x + passDir * 58;
+            if (targetX < 52 || targetX > api.W - 52) targetX = opp.x - passDir * 58;
+          } else {
+            targetX = f.x + Math.sign(dx) * 230;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          pushSoulGhost(f, (oldX + targetX) * 0.5, f.y, dx >= 0 ? 1 : -1);
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushIceFx(f, { type: 'line', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 46, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x, f.y - 46, '#99f6e4', 12, 5.5);
+          api.SFX.dash();
+        }
+      },
+
+      // U: SOUL PARADE: ROCK STAR RIFF — Gảy đàn Cá Mập tỏa sóng linh hồn băng 5 hit giữ mục tiêu, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 128, lunge: 4.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🎸 SOUL PARADE (ROCK)!!',
+        onStart(f, opp, api) {
+          pushIceFx(f, { type: 'music', x: f.x + f.facing * 20, y: f.y - 46, note: '♫', life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 24, f.y - 46, '#2dd4bf', 14, 6);
+        }
+      },
+
+      // I: SOUL KING: BLIZZARD ORCHESTRA!
+      ult: { dmg: 54, kbX: 23, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 72, 84, 96, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#042f2e'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang linh hồn xanh ngọc
+      ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Tóc xù Afro đen khổng lồ + Vương miện Soul King vàng chóe!
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(32, 24, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(19, 12); ctx.lineTo(22, 3); ctx.lineTo(28, 9); ctx.lineTo(32, 2);
+      ctx.lineTo(36, 9); ctx.lineTo(42, 3); ctx.lineTo(45, 12); ctx.closePath(); ctx.fill();
+      // Hộp sọ trắng + Kính ngôi sao đỏ-vàng đặc trưng Soul King!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(20, 22, 24, 24);
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(18, 26, 12, 7); ctx.fillRect(34, 26, 12, 7);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(22, 28, 4, 3); ctx.fillRect(38, 28, 4, 3);
+      // Nụ cười xương hàm YOHOHOHO!
+      ctx.fillStyle = '#111827'; ctx.fillRect(23, 38, 18, 4);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(26, 38, 2, 4); ctx.fillRect(31, 38, 2, 4); ctx.fillRect(36, 38, 2, 4);
+      // Khăn lông hồng + Áo khoác Soul King vàng-cam sặc sỡ
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(10, 46, 44, 7);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(8, 53, 48, 11);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(24, 53, 16, 11);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+
+      // Vầng lửa linh hồn xanh ngọc tỏa nhẹ sau lưng
+      ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
+      ctx.beginPath(); ctx.ellipse(0, -44 + bob, 20 + Math.sin(t * 0.4) * 3, 42, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Dáng siêu cao gầy chuẩn bộ xương Soul King!
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-8 - leg, -34 + bob, 7, 34); ctx.fillRect(2 + leg, -34 + bob, 7, 34); // quần họa tiết đỏ-hoa
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-12, -64 + bob, 24, 32); // áo khoác vàng Soul King
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(-15, -66 + bob, 30, 8); // khăn lông vũ hồng cực cháy!
+      // Đầu lâu trắng + Tóc xù Afro khổng lồ + Vương miện vàng + Kính hồng!
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(-1, -84 + bob, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-8, -103 + bob, 14, 6); // vương miện
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-5, -84 + bob, 14, 16); // hộp sọ
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(1, -80 + bob, 9, 5); // kính ngôi sao
+
+      // Khi dùng Chiêu U: Cầm Đàn Guitar Cá Mập xanh-trắng cực ngầu!
+      if (f.state === 'skill2') {
+        ctx.save();
+        ctx.translate(6, -46 + bob);
+        ctx.rotate(-0.35 + Math.sin(t * 0.8) * 0.12);
+        ctx.fillStyle = '#0284c7'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-18, -10); ctx.lineTo(14, -14); ctx.lineTo(26, 0); ctx.lineTo(14, 14); ctx.lineTo(-18, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(20, -3, 28, 6); // cần đàn
+        ctx.restore();
+      } else {
+        // Thanh kiếm gậy SOUL SOLID phát sáng băng Địa Ngục xanh ngọc!
+        const thrust = f.state.startsWith('attack') || f.state === 'skill1';
+        const len = thrust ? 66 : 48;
+        ctx.fillStyle = '#7e22ce'; ctx.fillRect(8, -50 + bob, 9, 5); // chuôi kiếm tím
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(17, -49 + bob, len, 3);
+        ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2; ctx.strokeRect(17, -50 + bob, len, 5);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt SOUL KING BROOK + Hồn Vương Khổng Lồ rực sáng băng xanh ngọc!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#0f766e'); g.addColorStop(0.55, '#042f2e'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(94,234,212,0.48)', 34);
+
+        // Bóng Linh Hồn Hồn Vương khổng lồ tỏa sương xanh phía sau!
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = '#2dd4bf';
+        ctx.beginPath(); ctx.arc(W / 2, H / 2 - 20, 175 + cp * 35, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Nốt nhạc & bông tuyết băng xoáy quanh khung hình
+        ctx.font = 'bold 34px sans-serif';
+        for (let i = 0; i < 8; i++) {
+          const a = tick * 0.06 + (i / 8) * Math.PI * 2;
+          ctx.fillStyle = i % 2 ? '#fef08a' : '#99f6e4';
+          ctx.fillText(i % 2 ? '♪' : '♫', W / 2 + Math.cos(a) * 255, H / 2 + Math.sin(a) * 145);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+        // Khăn lông vũ hồng + Áo choàng vàng Soul King
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-132, 165); ctx.lineTo(-92, 58); ctx.lineTo(92, 58); ctx.lineTo(132, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f472b6';
+        for (let i = -3; i <= 3; i++) ANIME_FX.inkCircle(ctx, i * 32, 58, 22, '#f472b6', 4);
+
+        // Tóc Afro đen khổng lồ + Vương miện vàng rực sáng!
+        ANIME_FX.inkCircle(ctx, 0, -48, 96, '#111827', 5);
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-48, -118); ctx.lineTo(-38, -158); ctx.lineTo(-14, -130); ctx.lineTo(0, -166);
+        ctx.lineTo(14, -130); ctx.lineTo(38, -158); ctx.lineTo(48, -118); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Hộp sọ cel-shaded + Hốc mắt rực ngọn lửa linh hồn xanh ngọc siêu ngầu!
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(-54, -46); ctx.lineTo(54, -46); ctx.lineTo(44, 52); ctx.lineTo(0, 68); ctx.lineTo(-44, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        [-24, 24].forEach(ex => {
+          ANIME_FX.inkCircle(ctx, ex, -12, 16, '#09090b', 3);
+          ctx.fillStyle = '#2dd4bf'; ctx.beginPath(); ctx.arc(ex, -12, 8 + Math.sin(tick * 0.6) * 2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, -12, 3.5, 0, Math.PI * 2); ctx.fill();
+        });
+        // Tia sáng xanh ngọc quét ngang đôi mắt Hồn Vương
+        ctx.fillStyle = 'rgba(45,212,191,0.82)'; ctx.fillRect(-195, -15, 390, 5);
+        // Hàm răng xương trắng nhe cười YOHOHOHO!
+        ctx.fillStyle = '#09090b'; ctx.fillRect(-36, 22, 72, 22);
+        ctx.fillStyle = '#f8fafc';
+        for (let tx = -32; tx <= 24; tx += 14) ctx.fillRect(tx, 24, 10, 18);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SOUL KING: BLIZZARD ORCHESTRA!!', 'BROOK V2 · BĂNG GIÁ TỪ ĐỊA NGỤC YOHOHOHO!!', '#2dd4bf', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-XANH NGỌC
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#2dd4bf', 'slash'); return; }
+
+      // CẢNH 3: 4 Đường Chém Băng Địa Ngục Đóng Cứng Khối Băng -> Tra Kiếm Kích Nổ Toàn Sân!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      // Bóng Linh Hồn Khổng Lồ của Soul King đứng sừng sững sau sân đấu
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 184, 166, 0.28)';
+      ctx.beginPath(); ctx.arc(tx, 170, 140, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#99f6e4';
+      ctx.beginPath(); ctx.arc(tx - 36, 155, 14, 0, Math.PI * 2); ctx.arc(tx + 36, 155, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      if (fp < 0.55) {
+        // 4 đường kiếm chớp đóng băng đan chéo khóa chặt mục tiêu!
+        const slashes = [
+          { x1: 20, y1: 350, x2: W - 20, y2: 110 },
+          { x1: W - 20, y1: 340, x2: 20, y2: 120 },
+          { x1: 0, y1: ty - 20, x2: W, y2: ty + 20 },
+          { x1: tx - 140, y1: 30, x2: tx + 140, y2: 390 }
+        ];
+        slashes.forEach((s, idx) => {
+          if (fp >= idx * 0.11) {
+            ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 26;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+          }
+        });
+        // Khối băng Địa Ngục dần bao kín đối thủ
+        ctx.fillStyle = 'rgba(153, 246, 228, 0.52)';
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(tx - 65, 384); ctx.lineTo(tx - 82, 230); ctx.lineTo(tx, 145);
+        ctx.lineTo(tx + 82, 230); ctx.lineTo(tx + 65, 384); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        // TRA KIẾM KÍCH NỔ BĂNG ĐỊA NGỤC + BÃO NỐT NHẠC & MẢNH PHA LÊ TOÀN MÀN HÌNH!
+        const ep = (fp - 0.55) / 0.45;
+        const r = 110 + ep * 240;
+        const bg = ctx.createRadialGradient(tx, 275, 20, tx, 275, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.38, '#99f6e4');
+        bg.addColorStop(0.72, '#0d9488');
+        bg.addColorStop(1, 'rgba(4,47,46,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 275, r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = `rgba(153,246,228,${1 - ep})`; ctx.lineWidth = 15 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 75 + ep * 430, 22 + ep * 68, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#5eead4', 24);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'NGƯƠI ĐÃ BỊ CHÉM RỒI... YOHOHOHO!!', 'SOUL SOLID · BĂNG GIÁ ĐỊA NGỤC', '#5eead4', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
