@@ -3608,7 +3608,539 @@
     hideOverlays();
     startNextWave();
   }
+// -------------------------------------------------------------------------
+// HỆ THỐNG ĐỦ COMBO → VĂNG RA, NẰM ĐẤT & ĐỨNG DẬY LẬT KÈO (TOÀN BỘ TƯỚNG)
+// -------------------------------------------------------------------------
+(function installComboKnockdownSystem() {
+  if (window.__COMBO_KD_INSTALLED__) return;
+  window.__COMBO_KD_INSTALLED__ = true;
 
+  // Bạn có thể chỉnh nhanh các thông số ở đây nếu muốn game nhanh/chậm hơn:
+  const KD_CONFIG = {
+    HITS_TO_KNOCKDOWN: 4,      // Số hit combo liên tiếp để đánh văng
+    DMG_TO_KNOCKDOWN: 52,      // Hoặc tổng sát thương trong 1 chuỗi combo
+    COMBO_RESET_FRAMES: 75,    // Quá 75 frame (~1.25s) không dính đòn sẽ reset combo
+    LAUNCH_VX: 13.5,           // Lực văng ngang
+    LAUNCH_VY: -11.5,          // Lực hất tung lên không
+    GRAVITY: 0.68,             // Trọng lực rơi xuống sàn
+    LIE_FRAMES: 68,            // Thời gian nằm đất (~1.13s)
+    GETUP_FRAMES: 22,          // Thời gian chống tay đứng dậy (~0.37s)
+    WAKE_SHIELD_FRAMES: 55,    // Thời gian khiên bất tử sau khi đứng dậy (~0.92s)
+    WAKE_MP_BONUS: 12,         // Hồi nhẹ MP khi bật dậy để phản công
+    WAKE_PUSH_DIST: 130,       // Đẩy nhẹ đối thủ đứng sát xác khi đứng dậy
+    AFTER_ULT_KNOCKDOWN: true  // Hết hoạt ảnh Ulti (I) cũng văng nằm đất để lật kèo
+  };
+
+  function resetKD(f, opp) {
+    f.__kdPhase = null;        // null | 'launch' | 'lie' | 'getup'
+    f.__kdTimer = 0;
+    f.__kdCombo = 0;
+    f.__kdDmg = 0;
+    f.__kdReset = 0;
+    f.__kdTookUlt = false;
+    f.__kdVx = 0;
+    f.__kdVy = 0;
+    f.__kdAirY = 0;
+    f.__kdBounced = false;
+    f.__kdLaunchDir = 1;
+    f.__kdLieX = f.x || 200;
+    f.__kdProtected = false;
+    f.__kdLockedHp = f.hp || 0;
+    f.__kdLockedMp = typeof f.mp === 'number' ? f.mp : 0;
+    f.__kdWakeShield = 0;
+    f.__kdWakeRing = 0;
+    f.__kdDust = [];
+    f.__kdPrevHp = f.hp || 0;
+    f.__kdPrevOppHp = (opp && typeof opp.hp === 'number') ? opp.hp : 0;
+    f.__kdOppPrevState = (opp && opp.state) ? opp.state : 'idle';
+  }
+
+  function addDust(f, x, count) {
+    if (!f.__kdDust) f.__kdDust = [];
+    for (let i = 0; i < count; i++) {
+      f.__kdDust.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: -4 - Math.random() * 10,
+        vx: (Math.random() - 0.5) * 4.8,
+        vy: -1.4 - Math.random() * 3.0,
+        r: 4 + Math.random() * 5,
+        life: 18 + Math.floor(Math.random() * 10),
+        maxLife: 28
+      });
+    }
+  }
+
+  function startKnockdown(f, opp, api, labelText) {
+    const awayDir = (f.x === opp.x)
+      ? (f.facing ? -f.facing : -1)
+      : (f.x > opp.x ? 1 : -1);
+
+    f.__kdPhase = 'launch';
+    f.__kdTimer = 0;
+    f.__kdCombo = 0;
+    f.__kdDmg = 0;
+    f.__kdReset = 0;
+    f.__kdTookUlt = false;
+    f.__kdVx = awayDir * KD_CONFIG.LAUNCH_VX;
+    f.__kdVy = KD_CONFIG.LAUNCH_VY;
+    f.__kdAirY = -2;
+    f.__kdBounced = false;
+    f.__kdLaunchDir = awayDir;
+    f.__kdLieX = f.x;
+    f.__kdProtected = true;
+    f.__kdLockedHp = f.hp;
+    f.__kdLockedMp = typeof f.mp === 'number' ? f.mp : 0;
+    f.__kdWakeShield = 0;
+
+    f.state = 'idle';
+    f.stateTick = 0;
+    f.vx = 0;
+    addDust(f, f.x, 10);
+
+    if (api && typeof api.spawnParticles === 'function') {
+      api.spawnParticles(f.x, f.y - 44, '#fde047', 16, 7.2);
+      api.spawnParticles(f.x, f.y - 44, '#f8fafc', 12, 6.2);
+    }
+    if (api && typeof api.addFloatText === 'function') {
+      api.addFloatText(f.x, f.y - 128, labelText || '💥 ĐỦ COMBO — ĐÁNH VĂNG!!', '#fde047', 14);
+    }
+    if (api && api.SFX && typeof api.SFX.dash === 'function') {
+      try { api.SFX.dash(); } catch (e) {}
+    }
+  }
+
+  function protectResources(f) {
+    if (!f.__kdProtected) return;
+    if (typeof f.__kdLockedHp === 'number' && f.__kdLockedHp > 0 && f.hp < f.__kdLockedHp) {
+      f.hp = f.__kdLockedHp;
+    }
+    if (
+      (f.__kdPhase === 'launch' || f.__kdPhase === 'lie' || f.__kdPhase === 'getup') &&
+      typeof f.mp === 'number' &&
+      typeof f.__kdLockedMp === 'number' &&
+      f.mp < f.__kdLockedMp
+    ) {
+      f.mp = f.__kdLockedMp;
+    }
+  }
+
+  function runKnockdownPre(f, opp) {
+    if (f.animTick <= 1 || f.__kdPrevHp === undefined) {
+      resetKD(f, opp);
+      return false;
+    }
+    const st = f.state || 'idle';
+    // Reset sạch khi bắt đầu hiệp mới (HP hồi vọt lên)
+    if (f.hp > f.__kdPrevHp + 20 || (opp.hp || 0) > (f.__kdPrevOppHp || 0) + 20) {
+      resetKD(f, opp);
+      return false;
+    }
+    // Không cản hoạt ảnh thua cuộc khi đã KO ngoài trạng thái bất tử
+    if ((st === 'ko' || st === 'dead') && !f.__kdProtected) {
+      resetKD(f, opp);
+      return false;
+    }
+    // Nếu đang bất tử (văng / nằm đất / đứng dậy / khiên lật kèo) -> chặn trước khi onTick đọc HP
+    if (f.__kdProtected) {
+      protectResources(f);
+    }
+    return true;
+  }
+
+  function runKnockdownPost(f, opp, api) {
+    const W = (api && api.W) ? api.W : 960;
+    const st = f.state || 'idle';
+    const ost = opp.state || 'idle';
+
+    // Cập nhật hạt bụi chạm sàn
+    if (f.__kdDust && f.__kdDust.length > 0) {
+      for (let i = f.__kdDust.length - 1; i >= 0; i--) {
+        const d = f.__kdDust[i];
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += 0.22;
+        d.vx *= 0.92;
+        d.life--;
+        if (d.life <= 0) f.__kdDust.splice(i, 1);
+      }
+    }
+    if (f.__kdWakeRing > 0) f.__kdWakeRing--;
+
+    // Chặn mọi sát thương lọt qua sau khi origOnTick chạy
+    if (f.__kdProtected) {
+      protectResources(f);
+    }
+
+    // =================================================================
+    // A. ĐANG Ở TRONG GIAI ĐOẠN VĂNG BAY / NẰM ĐẤT / ĐỨNG DẬY
+    // =================================================================
+    if (f.__kdPhase === 'launch') {
+      f.__kdTimer++;
+      f.__kdAirY += f.__kdVy;
+      f.__kdVy += KD_CONFIG.GRAVITY;
+      f.x += f.__kdVx;
+      f.__kdVx *= 0.965;
+
+      // Bật nhẹ khi văng chạm góc màn hình
+      if (f.x < 52) {
+        f.x = 52;
+        f.__kdVx = Math.abs(f.__kdVx) * 0.42;
+      } else if (f.x > W - 52) {
+        f.x = W - 52;
+        f.__kdVx = -Math.abs(f.__kdVx) * 0.42;
+      }
+
+      // Chạm đất: nảy 1 nhịp rồi nằm thẳng xuống sàn
+      if (f.__kdAirY >= 0) {
+        f.__kdAirY = 0;
+        if (!f.__kdBounced && Math.abs(f.__kdVy) > 5.5) {
+          f.__kdBounced = true;
+          f.__kdVy = -4.2;
+          f.__kdVx *= 0.52;
+          addDust(f, f.x, 8);
+          if (api && typeof api.spawnParticles === 'function') {
+            api.spawnParticles(f.x, f.y - 6, '#e2e8f0', 10, 4.6);
+          }
+        } else {
+          f.__kdPhase = 'lie';
+          f.__kdTimer = 0;
+          f.__kdLieX = f.x;
+          f.__kdAirY = 0;
+          f.__kdVx = 0;
+          f.__kdVy = 0;
+          addDust(f, f.x, 12);
+          if (api && typeof api.spawnParticles === 'function') {
+            api.spawnParticles(f.x, f.y - 6, '#cbd5e1', 14, 5.2);
+          }
+          if (api && typeof api.addFloatText === 'function') {
+            api.addFloatText(f.x, f.y - 102, '🛌 NẰM ĐẤT · BẤT TỬ', '#38bdf8', 11);
+          }
+        }
+      }
+
+      f.state = 'idle';
+      f.stateTick = 0;
+      f.vx = 0;
+      f.__kdPrevHp = f.hp;
+      f.__kdPrevOppHp = opp.hp || 0;
+      f.__kdOppPrevState = ost;
+      return;
+    }
+
+    if (f.__kdPhase === 'lie') {
+      f.__kdTimer++;
+      f.x = f.__kdLieX;
+      f.vx = 0;
+      f.state = 'idle';
+      f.stateTick = 0;
+
+      if (f.__kdTimer >= KD_CONFIG.LIE_FRAMES) {
+        f.__kdPhase = 'getup';
+        f.__kdTimer = 0;
+        f.__kdWakeRing = 26;
+
+        // Đẩy đối thủ đứng sát xác ra để có khoảng thở lật kèo
+        const distOpp = opp.x - f.x;
+        if (Math.abs(distOpp) < KD_CONFIG.WAKE_PUSH_DIST && ost !== 'ult') {
+          const pushDir = distOpp >= 0 ? 1 : -1;
+          opp.x = Math.max(52, Math.min(W - 52, f.x + pushDir * KD_CONFIG.WAKE_PUSH_DIST));
+          if (typeof opp.vx === 'number') opp.vx = pushDir * 4.5;
+        }
+
+        // Hồi nhẹ MP lật kèo khi đứng dậy
+        if (typeof f.mp === 'number') {
+          const maxMp = f.maxMp || 100;
+          f.mp = Math.min(maxMp, f.mp + KD_CONFIG.WAKE_MP_BONUS);
+          f.__kdLockedMp = f.mp;
+        }
+
+        if (api && typeof api.spawnParticles === 'function') {
+          api.spawnParticles(f.x, f.y - 36, '#38bdf8', 18, 6.4);
+          api.spawnParticles(f.x, f.y - 36, '#fde047', 12, 5.4);
+        }
+        if (api && typeof api.addFloatText === 'function') {
+          api.addFloatText(f.x, f.y - 122, `✨ ĐỨNG DẬY LẬT KÈO! +${KD_CONFIG.WAKE_MP_BONUS} MP`, '#67e8f9', 13);
+        }
+      }
+
+      f.__kdPrevHp = f.hp;
+      f.__kdPrevOppHp = opp.hp || 0;
+      f.__kdOppPrevState = ost;
+      return;
+    }
+
+    if (f.__kdPhase === 'getup') {
+      f.__kdTimer++;
+      f.x = f.__kdLieX;
+      f.vx = 0;
+      f.state = 'idle';
+      f.stateTick = 0;
+
+      if (f.__kdTimer >= KD_CONFIG.GETUP_FRAMES) {
+        f.__kdPhase = null;
+        f.__kdTimer = 0;
+        f.__kdWakeShield = KD_CONFIG.WAKE_SHIELD_FRAMES;
+        f.__kdLockedHp = f.hp;
+        f.__kdLockedMp = typeof f.mp === 'number' ? f.mp : 0;
+      }
+
+      f.__kdPrevHp = f.hp;
+      f.__kdPrevOppHp = opp.hp || 0;
+      f.__kdOppPrevState = ost;
+      return;
+    }
+
+    // =================================================================
+    // B. KHIÊN BẤT TỬ NGAY SAU KHI ĐỨNG DẬY (ĐƯỢC TOÀN QUYỀN PHẢN CÔNG!)
+    // =================================================================
+    if (f.__kdWakeShield > 0) {
+      f.__kdWakeShield--;
+      if (f.__kdWakeShield === 0) {
+        f.__kdProtected = false;
+      }
+      f.__kdPrevHp = f.hp;
+      f.__kdPrevOppHp = opp.hp || 0;
+      f.__kdOppPrevState = ost;
+      return;
+    }
+
+    // =================================================================
+    // C. BÌNH THƯỜNG: THEO DÕI COMBO TRÚNG ĐÒN ĐỂ KÍCH HOẠT VĂNG RA
+    // =================================================================
+    if (f.hp <= 0) {
+      resetKD(f, opp);
+      return;
+    }
+
+    // Nếu vừa hết hoạt ảnh chiêu cuối (I) của địch mà mình bị trúng đòn -> văng ra nằm đất!
+    if (KD_CONFIG.AFTER_ULT_KNOCKDOWN && f.__kdOppPrevState === 'ult' && ost !== 'ult') {
+      if (f.__kdTookUlt && st !== 'ult' && f.hp > 0) {
+        startKnockdown(f, opp, api, '💥 TRÚNG ULTI — VĂNG LẬT KÈO!!');
+        f.__kdPrevHp = f.hp;
+        f.__kdPrevOppHp = opp.hp || 0;
+        f.__kdOppPrevState = ost;
+        return;
+      }
+      f.__kdTookUlt = false;
+    }
+
+    // Đếm ngược reset combo nếu không trúng đòn tiếp
+    if (f.__kdReset > 0) {
+      f.__kdReset--;
+      if (f.__kdReset === 0) {
+        f.__kdCombo = 0;
+        f.__kdDmg = 0;
+      }
+    }
+
+    // Phát hiện mất máu thật từ đối thủ
+    const loss = (f.__kdPrevHp || 0) - (f.hp || 0);
+    if (loss > 0 && st !== 'ult') {
+      if (ost === 'ult') {
+        f.__kdTookUlt = true;
+      } else {
+        const oppAttacking = ost.startsWith('attack') || ost === 'skill1' || ost === 'skill2';
+        const unblockedOrHeavy = st !== 'guard' || loss >= 6;
+        // Chỉ đếm đòn đánh thật (>= 2 DMG), bỏ qua độc/bỏng rút máu lặt vặt khi địch đứng yên
+        if (unblockedOrHeavy && (oppAttacking || loss >= 6) && loss >= 2) {
+          f.__kdCombo = (f.__kdCombo || 0) + 1;
+          f.__kdDmg = (f.__kdDmg || 0) + loss;
+          f.__kdReset = KD_CONFIG.COMBO_RESET_FRAMES;
+
+          if (f.__kdCombo >= KD_CONFIG.HITS_TO_KNOCKDOWN || f.__kdDmg >= KD_CONFIG.DMG_TO_KNOCKDOWN) {
+            startKnockdown(f, opp, api, `💥 ĐỦ ${f.__kdCombo} COMBO — VĂNG RA!!`);
+          }
+        }
+      }
+    }
+
+    f.__kdPrevHp = f.hp;
+    f.__kdPrevOppHp = opp.hp || 0;
+    f.__kdOppPrevState = ost;
+  }
+
+  function drawKnockdownOverlay(ctx, f, GROUND_Y) {
+    const gY = (typeof GROUND_Y === 'number') ? GROUND_Y : 382;
+
+    // 1. Khói bụi khi đập sàn
+    if (f.__kdDust && f.__kdDust.length > 0) {
+      f.__kdDust.forEach(d => {
+        const a = Math.max(0, d.life / d.maxLife);
+        ctx.save();
+        ctx.globalAlpha = a * 0.72;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(d.x, gY + d.y, d.r * (1.2 - a * 0.4), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // 2. Sóng đẩy ra khi đứng dậy lật kèo
+    if (f.__kdWakeRing > 0) {
+      const p = 1 - f.__kdWakeRing / 26;
+      const a = 1 - p;
+      ctx.save();
+      ctx.globalAlpha = a * 0.9;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2, 10 * a);
+      ctx.beginPath();
+      ctx.ellipse(f.x, gY - 2, 26 + p * 120, 8 + p * 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(1.5, 4 * a);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Thanh bộ đếm Combo đang ăn đòn (hiện từ hit thứ 2 trở đi)
+    if (!f.__kdPhase && (f.__kdCombo || 0) >= 2 && (f.__kdReset || 0) > 0) {
+      const ratio = Math.min(1, f.__kdCombo / KD_CONFIG.HITS_TO_KNOCKDOWN);
+      const col = f.__kdCombo >= KD_CONFIG.HITS_TO_KNOCKDOWN - 1 ? '#facc15' : '#fb7185';
+      ctx.save();
+      ctx.fillStyle = 'rgba(9,9,11,0.88)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(f.x - 36, f.y - 128, 72, 13);
+      ctx.fillStyle = col;
+      ctx.fillRect(f.x - 34, f.y - 126, Math.round(68 * ratio), 9);
+      ctx.strokeRect(f.x - 36, f.y - 128, 72, 13);
+      ctx.font = '900 8.5px Arial Black, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#09090b';
+      ctx.fillText(`COMBO ${f.__kdCombo}/${KD_CONFIG.HITS_TO_KNOCKDOWN}`, f.x, f.y - 118.5);
+      ctx.restore();
+    }
+
+    // 4. Thanh trạng thái khi đang nằm đất
+    if (f.__kdPhase === 'lie') {
+      const left = Math.max(0, 1 - (f.__kdTimer || 0) / KD_CONFIG.LIE_FRAMES);
+      ctx.save();
+      ctx.fillStyle = 'rgba(9,9,11,0.86)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(f.x - 34, gY - 58, 68, 9);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(f.x - 32, gY - 56, Math.round(64 * left), 5);
+      ctx.strokeRect(f.x - 34, gY - 58, 68, 9);
+      ctx.font = '900 8.5px Arial Black, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText('BẤT TỬ', f.x, gY - 62);
+      ctx.restore();
+    }
+
+    // 5. Vòng khiên sáng nhấp nháy trong thời gian lật kèo sau khi đứng dậy
+    if (f.__kdWakeShield > 0) {
+      const pulse = 0.55 + Math.sin(f.__kdWakeShield * 0.65) * 0.3;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y - 44, 34, 48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = '900 8.5px Arial Black, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText('LẬT KÈO!', f.x, f.y - 102);
+      ctx.restore();
+    }
+  }
+
+  // Bọc registerStrawHat để gắn tự động vào TẤT CẢ các nhân vật đăng ký bên dưới
+  if (typeof registerStrawHat === 'function' && !registerStrawHat.__kdWrapped) {
+    const origRegister = registerStrawHat;
+    const wrapped = function (id, def) {
+      if (def && typeof def === 'object') {
+        // 1. Bọc onTick
+        const origOnTick = def.onTick;
+        def.onTick = function (f, opp, api) {
+          if (!f || !opp) {
+            if (typeof origOnTick === 'function') return origOnTick.call(this, f, opp, api);
+            return;
+          }
+          const active = runKnockdownPre(f, opp);
+          if (typeof origOnTick === 'function') origOnTick.call(this, f, opp, api);
+          if (active) runKnockdownPost(f, opp, api);
+        };
+
+        // 2. Bọc moves.onStart để không vô tình ra chiêu lúc đang bay/nằm đất
+        if (def.moves && typeof def.moves === 'object') {
+          Object.keys(def.moves).forEach((mKey) => {
+            const mv = def.moves[mKey];
+            if (!mv || typeof mv !== 'object') return;
+            const origStart = mv.onStart;
+            mv.onStart = function (f, opp, api) {
+              if (f && (f.__kdPhase === 'launch' || f.__kdPhase === 'lie' || f.__kdPhase === 'getup')) {
+                return;
+              }
+              if (typeof origStart === 'function') return origStart.call(this, f, opp, api);
+            };
+          });
+        }
+
+        // 3. Bọc drawSprite để xoay nghiêng nhân vật bay ngược & nằm thẳng trên sàn
+        const origDrawSprite = def.drawSprite;
+        def.drawSprite = function (ctx, f) {
+          if (!f) {
+            if (typeof origDrawSprite === 'function') origDrawSprite.call(this, ctx, f);
+            return;
+          }
+          const phase = f.__kdPhase;
+          if (!phase && !(f.__kdWakeShield > 0)) {
+            if (typeof origDrawSprite === 'function') origDrawSprite.call(this, ctx, f);
+            return;
+          }
+
+          ctx.save();
+          const facing = f.facing || 1;
+          const rotSign = (f.__kdLaunchDir * facing) < 0 ? -1 : 1;
+
+          if (phase === 'launch') {
+            const tilt = Math.min(Math.PI / 2.2, (f.__kdTimer || 0) * 0.14);
+            ctx.translate(0, (f.__kdAirY || 0) - 8);
+            ctx.rotate(rotSign * tilt);
+          } else if (phase === 'lie') {
+            ctx.translate(0, -10);
+            ctx.rotate(rotSign * (Math.PI / 2));
+          } else if (phase === 'getup') {
+            const gp = Math.min(1, (f.__kdTimer || 0) / KD_CONFIG.GETUP_FRAMES);
+            const ease = 1 - Math.pow(1 - gp, 2);
+            ctx.translate(0, -10 * (1 - ease));
+            ctx.rotate(rotSign * (Math.PI / 2) * (1 - ease));
+          }
+
+          // Nhấp nháy nhẹ báo hiệu bất tử lúc đứng dậy / lật kèo
+          if (f.__kdWakeShield > 0 && Math.floor(f.__kdWakeShield / 4) % 2 === 0) {
+            ctx.globalAlpha = 0.62;
+          }
+
+          if (typeof origDrawSprite === 'function') origDrawSprite.call(this, ctx, f);
+          ctx.restore();
+        };
+
+        // 4. Bọc drawField để vẽ bụi đất, thanh COMBO x/4 và vòng khiên LẬT KÈO
+        const origDrawField = def.drawField;
+        def.drawField = function (ctx, f, W, H, GROUND_Y) {
+          if (typeof origDrawField === 'function') origDrawField.call(this, ctx, f, W, H, GROUND_Y);
+          if (f) drawKnockdownOverlay(ctx, f, GROUND_Y);
+        };
+      }
+      return origRegister.call(this, id, def);
+    };
+
+    wrapped.__kdWrapped = true;
+    try {
+      registerStrawHat = wrapped;
+    } catch (e) {
+      console.warn('Không bọc được registerStrawHat (có thể khai báo bằng const). Hãy gửi Phần 4 để ghép trực tiếp.');
+    }
+    if (window.registerStrawHat === origRegister) {
+      try { window.registerStrawHat = wrapped; } catch (e) {}
+    }
+  }
+})();
   // -------------------- GIAO DIỆN DOM GỌN GÀNG --------------------
   function createRaidUI() {
     if (typeof document === 'undefined' || document.getElementById('op-raid-bar')) return;
