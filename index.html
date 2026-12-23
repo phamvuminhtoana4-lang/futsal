@@ -7371,6 +7371,455 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 32. ROB LUCCI (AWAKENED LEOPARD) — CP0 THỨC TỈNH & LỤC THỨC SIÊU TỐC
+// -------------------------------------------------------------------------
+(function registerRobLucci() {
+  function pushLucciFx(f, fx) {
+    if (!f.lucciFx) f.lucciFx = [];
+    f.lucciFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushSoruGhost(f, x, y, facing) {
+    if (!f.soruGhosts) f.soruGhosts = [];
+    f.soruGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ 3 vết cào móng Báo Đốm bọc Haki đỏ-đen cực sắc
+  function drawClawMarks(ctx, x, y, dir, rot, scale, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.rotate(rot);
+    for (let i = -1; i <= 1; i++) {
+      const oy = i * 13;
+      const len = i === 0 ? 58 : 46;
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10 * a;
+      ctx.beginPath(); ctx.moveTo(-len * 0.5, oy - 8); ctx.quadraticCurveTo(0, oy - 16, len * 0.65, oy + 10); ctx.stroke();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5.5 * a;
+      ctx.beginPath(); ctx.moveTo(-len * 0.5, oy - 8); ctx.quadraticCurveTo(0, oy - 16, len * 0.65, oy + 10); ctx.stroke();
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2 * a;
+      ctx.beginPath(); ctx.moveTo(-len * 0.4, oy - 8); ctx.quadraticCurveTo(0, oy - 15, len * 0.55, oy + 8); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('rob_lucci', {
+    name: 'ROB LUCCI (AWAKENED)',
+    shortName: 'ROB LUCCI',
+    role: 'CP0 · Báo Đốm Thức Tỉnh',
+    themeColor: '#f59e0b',
+    secondaryColor: '#ef4444',
+    speed: 6.5, jumpForce: 14.7, maxHp: 126,
+    skillLabels: { k: '🐾 SORU SHIGAN', u: '🩸 CLAW MADARA', i: '💥 ROKUOGAN' },
+    ultMeta: {
+      title: 'SAIDAI RIN: ROKUOGAN!!',
+      shortTitle: 'Lục Vương Thương',
+      subtitle: 'CP0 · BÁO ĐỐM THỨC TỈNH & TỐI THƯỢNG LỤC THỨC',
+      bg1: '#18181b', bg2: '#ef4444'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Làn khói mây đen Thức Tỉnh & tàn lửa Haki đỏ bay quanh Rob Lucci
+      if (f.animTick % 6 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 28,
+          f.y - 36 - Math.random() * 34,
+          Math.random() < 0.72 ? '#18181b' : '#ef4444',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Thuấn Bộ Soru để lại bóng mờ Báo Đốm & khói đen
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushSoruGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 32, '#18181b', 3, 3.2);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 32, '#f59e0b', 1, 2.5);
+      }
+
+      // 3. Chiêu U (Shigan Madara): Cào liên hoàn 5 hit hút nhẹ mục tiêu & xé vết móng Haki!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 48;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 125 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.25, 6.8);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushLucciFx(f, {
+            type: 'claw',
+            x: focusX + (Math.random() - 0.5) * 24,
+            y: f.y - 44 + (Math.random() - 0.5) * 26,
+            dir: f.facing,
+            rot: (Math.random() - 0.5) * 1.4,
+            scale: 1.05,
+            life: 11, maxLife: 11
+          });
+          api.spawnParticles(focusX, f.y - 42, f.stateTick % 8 === 0 ? '#ef4444' : '#f59e0b', 4, 4.8);
+        }
+      }
+
+      // Cập nhật bóng mờ Thuấn Bộ & hiệu ứng Lục Thức
+      if (f.soruGhosts && f.soruGhosts.length) {
+        for (let i = f.soruGhosts.length - 1; i >= 0; i--) {
+          f.soruGhosts[i].life--;
+          if (f.soruGhosts[i].life <= 0) f.soruGhosts.splice(i, 1);
+        }
+      }
+      if (f.lucciFx && f.lucciFx.length) {
+        for (let i = f.lucciFx.length - 1; i >= 0; i--) {
+          f.lucciFx[i].life--;
+          if (f.lucciFx[i].life <= 0) f.lucciFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ Thuấn Bộ, vệt cào Haki, đường chớp Soru & lưỡi gió Rankyaku
+    drawField(ctx, f) {
+      // 1. Bóng mờ Thuấn Bộ (Soru) đen-đỏ
+      if (f.soruGhosts && f.soruGhosts.length) {
+        f.soruGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.55;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(-13, -74, 26, 72);
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+          ctx.strokeRect(-13, -74, 26, 72);
+          ctx.restore();
+        });
+      }
+
+      // 2. Các hiệu ứng Lục Thức & Cào Báo Đốm
+      if (!f.lucciFx || !f.lucciFx.length) return;
+      f.lucciFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = a;
+
+        if (fx.type === 'claw') {
+          drawClawMarks(ctx, fx.x, fx.y, fx.dir, fx.rot || 0, fx.scale || 1, a);
+        } else if (fx.type === 'soruLine') {
+          // Vệt lướt mây đen & tia sét Haki đỏ khi Thuấn Bộ!
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 22 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          if (a > 0.45) drawBolt(ctx, fx.x1, fx.y1, fx.x2, fx.y2, '#ef4444', 3, 14);
+        } else if (fx.type === 'rankyaku') {
+          // Lưỡi gió Lam Cước (Rankyaku) màu xanh-trắng-đỏ bay cắt về phía trước!
+          const cx = fx.x + fx.dir * (22 + prog * 68);
+          ctx.translate(cx, fx.y);
+          ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 52 + prog * 18, -1.1, 1.1); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 52 + prog * 18, -1.1, 1.1); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 52 + prog * 18, -0.95, 0.95); ctx.stroke();
+        } else if (fx.type === 'pierce') {
+          // Vòng sóng đâm Chỉ Súng Shigan!
+          const r = 16 + prog * 48;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.4, r, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.22, r * 0.65, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Cào nhanh móng Báo Đốm — đẩy cực nhẹ giữ mục tiêu dính sát
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 7, reach: 92, lunge: 3.2, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) {
+          pushLucciFx(f, { type: 'claw', x: f.x + f.facing * 44, y: f.y - 44, dir: f.facing, rot: -0.25, scale: 0.92, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Song trảo chéo Haki hất nhẹ mục tiêu lên không
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 9, reach: 100, lunge: 4.2, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushLucciFx(f, { type: 'claw', x: f.x + f.facing * 48, y: f.y - 48, dir: f.facing, rot: 0.35, scale: 1.05, life: 12, maxLife: 12 });
+          pushLucciFx(f, { type: 'claw', x: f.x + f.facing * 50, y: f.y - 40, dir: f.facing, rot: -0.45, scale: 0.9, life: 11, maxLife: 11 });
+        }
+      },
+      // J3: RANKYAKU: HYOBI (Lam Cước Báo Đốm) — Quét lưỡi gió đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 15, reach: 128, lunge: 7.8, kbX: 6.5, kbY: -5.5, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushSoruGhost(f, f.x, f.y, f.facing);
+          pushLucciFx(f, { type: 'rankyaku', x: f.x + f.facing * 20, y: f.y - 44, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 52, f.y - 44, '#38bdf8', 12, 5.5);
+        }
+      },
+
+      // K: SORU: SHIGAN BLITZ — Thuấn Bộ áp sát/ra sau lưng đối thủ, đâm Chỉ Súng Haki hất nhẹ & nối thẳng J1!
+      skill1: {
+        dur: 16, active: [3, 10], dmg: 15, reach: 116, kbX: 1.5, kbY: -4.6, mpCost: 20, mpGain: 6,
+        hitstop: 5, shake: 6, next: 'attack1',
+        label: '🐾 SORU: SHIGAN BLITZ!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 44;
+          pushSoruGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#18181b', 12, 5.5);
+
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 280) {
+            const passDir = dx >= 0 ? 1 : -1;
+            targetX = opp.x + passDir * 54;
+            if (targetX < 52 || targetX > api.W - 52) targetX = opp.x - passDir * 54;
+          } else {
+            targetX = f.x + Math.sign(dx) * 230;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          pushSoruGhost(f, (oldX + targetX) * 0.5, f.y, dx >= 0 ? 1 : -1);
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushLucciFx(f, { type: 'soruLine', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 44, life: 16, maxLife: 16 });
+          pushLucciFx(f, { type: 'pierce', x: f.x + f.facing * 46, y: f.y - 44, life: 14, maxLife: 14 });
+          api.spawnParticles(f.x + f.facing * 32, f.y - 44, '#ef4444', 12, 6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: SHIGAN MADARA — Cào xé Haki liên hoàn 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 5, reach: 122, lunge: 6.2, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🩸 SHIGAN MADARA!!',
+        onStart(f, opp, api) {
+          pushSoruGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(f.x + f.facing * 36, f.y - 42, '#ef4444', 14, 6);
+        }
+      },
+
+      // I: SAIDAI RIN: ROKUOGAN (LỤC VƯƠNG THƯƠNG THỨC TỈNH)!
+      ult: { dmg: 55, kbX: 25, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 70, 82, 96, 110] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang vàng-đỏ Báo Đốm Thức Tỉnh
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Tai báo đốm hai bên + Bờm tóc đen rực khí thế Thức Tỉnh
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath(); ctx.moveTo(10, 22); ctx.lineTo(12, 6); ctx.lineTo(24, 16); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(54, 22); ctx.lineTo(52, 6); ctx.lineTo(40, 16); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(14, 8, 36, 14);
+      // Khuôn mặt Báo Đốm vàng nâu + Đốm đen đặc trưng
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(15, 18, 34, 28);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(17, 21, 4, 3); ctx.fillRect(43, 21, 4, 3); ctx.fillRect(18, 36, 4, 3); ctx.fillRect(42, 36, 4, 3);
+      // Mõm trắng + Mũi đen + Nanh báo sắc bén
+      ctx.fillStyle = '#fef3c7'; ctx.fillRect(23, 33, 18, 12);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(29, 32, 6, 4);
+      // Đôi mắt thú săn mồi sắc lạnh phát sáng vàng-đỏ!
+      ctx.fillStyle = '#09090b'; ctx.fillRect(19, 25, 10, 6); ctx.fillRect(35, 25, 10, 6);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(21, 26, 6, 4); ctx.fillRect(37, 26, 6, 4);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(23, 26, 2, 4); ctx.fillRect(39, 26, 2, 4);
+      // Vòng mây đen Thức Tỉnh quấn quanh cổ áo trắng CP0!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(8, 48, 48, 16);
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath(); ctx.arc(16, 49, 7, 0, Math.PI * 2); ctx.arc(32, 51, 7, 0, Math.PI * 2); ctx.arc(48, 49, 7, 0, Math.PI * 2); ctx.fill();
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+      const tailWave = Math.round(Math.sin(t * 0.25) * 8);
+
+      // 1. Vòng mây lửa đen THỨC TỈNH (Hagoromo) lơ lửng quanh vai cực ngầu!
+      ctx.save();
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(0, -56 + bob, 24, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -56 + bob, 27, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+      ctx.restore();
+
+      // 2. Đuôi Báo Đốm dài uốn lượn phía sau
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -28 + bob);
+      ctx.quadraticCurveTo(-28, -22 + tailWave, -34, -42 + tailWave);
+      ctx.stroke();
+
+      // 3. Quần trắng CP0 + Thắt lưng đen + Cơ thể Báo Đốm Thức Tỉnh thon gọn cơ bắp!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-10 - leg, -30 + bob, 9, 30); ctx.fillRect(2 + leg, -30 + bob, 9, 30);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-11, -33 + bob, 22, 5); // thắt lưng
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-13, -60 + bob, 26, 28); // thân trên báo đốm
+      ctx.fillStyle = '#fef3c7'; ctx.fillRect(-5, -58 + bob, 11, 24); // lông ngực trắng kem
+      // Đốm báo đen trên vai & tay
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-11, -56 + bob, 4, 4); ctx.fillRect(7, -54 + bob, 4, 4); ctx.fillRect(-10, -44 + bob, 4, 4);
+
+      // 4. Đầu Báo Đốm + Tai nhọn + Tóc đen dựng + Mắt thú săn mồi vàng rực!
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-9, -78 + bob, 19, 18);
+      ctx.fillStyle = '#fef3c7'; ctx.fillRect(4, -68 + bob, 8, 7); // mõm báo
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-11, -85 + bob, 20, 9); // tóc đen dựng
+      ctx.fillStyle = '#d97706'; ctx.fillRect(-9, -87 + bob, 5, 6); ctx.fillRect(4, -87 + bob, 5, 6); // tai báo
+      ctx.fillStyle = '#fde047'; ctx.fillRect(3, -72 + bob, 5, 3); // mắt báo phát sáng
+
+      // 5. Cánh tay vuốt Haki đen-đỏ vươn ra khi tấn công!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (atk) {
+        const reach = f.state === 'skill1' ? 54 : 44;
+        ctx.fillStyle = '#18181b'; ctx.fillRect(10, -52 + bob, reach, 10);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(10, -52 + bob, reach, 10);
+        // 3 móng vuốt sắc lẹm đỏ-trắng ở đầu tay
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(10 + reach, -53 + bob, 10, 2.5);
+        ctx.fillRect(12 + reach, -48 + bob, 12, 2.5);
+        ctx.fillRect(10 + reach, -43 + bob, 10, 2.5);
+      } else {
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(10, -48 + bob, 10, 12);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt ROB LUCCI THỨC TỈNH + Mây đen Hagoromo + Hai tay tụ Lục Vương Thương!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#7f1d1d'); g.addColorStop(0.52, '#18181b'); g.addColorStop(1, '#000000');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(239,68,68,0.48)', 34);
+
+        // Sét Haki đen-đỏ giật dữ dội khắp khung hình
+        for (let i = 0; i < 8; i++) {
+          drawBolt(ctx, W / 2, H / 2, (i % 2 ? 20 : W - 20), 35 + i * 52, i % 2 ? '#ef4444' : '#f59e0b', 5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 26); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+
+        // Vòng mây lửa đen THỨC TỈNH khổng lồ cuộn xoáy sau vai Lucci!
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 34;
+        ctx.beginPath(); ctx.arc(0, 22, 138, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, 22, 155, Math.PI * 0.88, Math.PI * 2.12); ctx.stroke();
+
+        // Vai Báo Đốm Thức Tỉnh cơ bắp
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-132, 165); ctx.lineTo(-96, 54); ctx.lineTo(96, 54); ctx.lineTo(132, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(-38, 56, 76, 110);
+
+        // Tai báo đốm + Bờm tóc đen dựng ngược đầy sát khí
+        ctx.fillStyle = '#d97706';
+        [-1, 1].forEach(s => {
+          ctx.beginPath(); ctx.moveTo(s * 34, -56); ctx.lineTo(s * 76, -124); ctx.lineTo(s * 72, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(-66, -42); ctx.lineTo(-56, -112); ctx.lineTo(-18, -86); ctx.lineTo(0, -124);
+        ctx.lineTo(22, -88); ctx.lineTo(58, -112); ctx.lineTo(66, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt Báo Đốm cel-shaded + Đốm đen + Nanh sắc!
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.moveTo(-60, -44); ctx.lineTo(60, -44); ctx.lineTo(50, 52); ctx.lineTo(0, 74); ctx.lineTo(-50, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.ellipse(0, 26, 36, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.moveTo(-12, 8); ctx.lineTo(12, 8); ctx.lineTo(0, 20); ctx.closePath(); ctx.fill();
+
+        // Đôi mắt thú săn mồi ánh vàng rực lóe tia sát khí đỏ!
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -14, 18, 10, ex < 0 ? 0.24 : -0.24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.ellipse(ex, -14, 12, 6, ex < 0 ? 0.24 : -0.24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(ex - 2, -19, 4, 10); // đồng tử dọc loài báo
+        });
+        ctx.fillStyle = 'rgba(239,68,68,0.8)'; ctx.fillRect(-195, -16, 390, 4);
+
+        // Nụ cười nanh báo đầy khát máu + Quả cầu năng lượng Lục Vương Thương tụ trước ngực!
+        ctx.fillStyle = '#450a0a'; ctx.beginPath(); ctx.roundRect(-24, 30, 48, 18, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-18, 31, 6, 9); ctx.fillRect(12, 31, 6, 9);
+
+        const chargeR = 26 + cp * 24 + Math.sin(tick * 0.9) * 4;
+        ANIME_FX.inkCircle(ctx, 0, 104, chargeR, '#ef4444', 5);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 104, chargeR * 0.52, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SAIDAI RIN: ROKUOGAN!!', 'ROB LUCCI · BÁO ĐỐM THỨC TỈNH CP0', '#ef4444', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-ĐỎ SÁT KHÍ
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#ef4444', 'burst'); return; }
+
+      // CẢNH 3: Cào xé tốc độ ánh sáng khóa chặt mục tiêu -> XẢ SIÊU SÓNG LỤC VƯƠNG THƯƠNG (ROKUOGAN)!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        // 4 đường cào Haki đỏ-đen khổng lồ xé chéo khóa đối thủ tại chỗ
+        const cuts = [
+          { x1: tx - 220, y1: ty - 110, x2: tx + 220, y2: ty + 90 },
+          { x1: tx + 220, y1: ty - 110, x2: tx - 220, y2: ty + 90 },
+          { x1: 20, y1: ty, x2: W - 20, y2: ty - 24 },
+          { x1: tx - 140, y1: 40, x2: tx + 140, y2: 380 }
+        ];
+        cuts.forEach((c, idx) => {
+          if (fp >= idx * 0.09) {
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = 30;
+ 
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+          }
+        });
+      } else {
+        // ĐÒN KẾT LIỄU SAIDAI RIN: ROKUOGAN — Luồng sóng xung kích đồng tâm & Haki đỏ-đen thổi tung toàn sân!
+        const ep = (fp - 0.44) / 0.56;
+        const dir = caster.facing;
+        const startX = tx - dir * 130;
+
+        // Cột sóng xung kích nằm ngang cực đại xuyên qua đối thủ
+        const beamH = 125 + ep * 90;
+        ctx.fillStyle = `rgba(239, 68, 68, ${(1 - ep * 0.35) * 0.78})`;
+        ctx.fillRect(0, ty - beamH * 0.5, W, beamH);
+        ctx.fillStyle = `rgba(254, 240, 138, ${(1 - ep * 0.25) * 0.9})`;
+        ctx.fillRect(0, ty - beamH * 0.25, W, beamH * 0.5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, ty - beamH * 0.1, W, beamH * 0.2);
+
+        // 5 Vòng sóng xung kích Rokuogan dồn liên tiếp xuyên màn hình!
+        for (let i = 0; i < 5; i++) {
+          const rx = startX + dir * (i * 95 + ep * 180);
+          const ry = 46 + i * 24 + ep * 42;
+          ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#f59e0b';
+          ctx.lineWidth = Math.max(3, 12 * (1 - ep * 0.5));
+          ctx.beginPath(); ctx.ellipse(rx, ty, ry * 0.32, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // Sét Haki Bá Vương đen-đỏ & vụ nổ tại vị trí mục tiêu
+        for (let b = 0; b < 7; b++) {
+          drawBolt(ctx, tx, ty, tx + (Math.random() - 0.5) * 420, 40 + Math.random() * 340, b % 2 ? '#ef4444' : '#09090b', 5.5, 26);
+        }
+        ctx.strokeStyle = `rgba(245,158,11,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 80 + ep * 440, 24 + ep * 70, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#ef4444', 24);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'LỤC VƯƠNG THƯƠNG TỐI THƯỢNG!!', 'SÓNG XUNG KÍCH XUYÊN PHÁ NỘI TẠNG', '#f59e0b', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
