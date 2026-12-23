@@ -4918,6 +4918,384 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 26. SANJI V2 (IFRIT JAMBE) — QUỶ CƯỚC LỬA XANH & TỐC ĐỘ TÀNG HÌNH
+// -------------------------------------------------------------------------
+(function registerSanjiV2() {
+  function pushFlameArc(f, arc) {
+    if (!f.flameArcs) f.flameArcs = [];
+    f.flameArcs.push(Object.assign({ life: 15, maxLife: 15 }, arc));
+  }
+
+  function pushGhost(f, x, y, facing) {
+    if (!f.afterimages) f.afterimages = [];
+    f.afterimages.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  registerStrawHat('sanji_v2', {
+    name: 'SANJI V2 (IFRIT JAMBE)',
+    shortName: 'SANJI V2',
+    role: 'Quỷ Cước Xanh · Siêu Tốc',
+    themeColor: '#0ea5e9',
+    secondaryColor: '#e0f2fe',
+    speed: 6.5, jumpForce: 14.8, maxHp: 122,
+    skillLabels: { k: '⚡ VANISH', u: '🔥 IFRIT FLURRY', i: '💥 BOEUF BURST' },
+    ultMeta: {
+      title: 'IFRIT JAMBE: BOEUF BURST!!',
+      shortTitle: 'Ifrit Boeuf Burst',
+      subtitle: 'KHUNG XƯƠNG NGOÀI THỨC TỈNH · LỬA XANH SIÊU NHIỆT',
+      bg1: '#082f49', bg2: '#38bdf8'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Tàn lửa xanh & tia điện plasma luôn bốc nhẹ quanh chân phải Ifrit Jambe
+      if (f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + f.facing * 8 + (Math.random() - 0.5) * 14,
+          f.y - 12 - Math.random() * 20,
+          Math.random() < 0.68 ? '#38bdf8' : '#ffffff',
+          1, 2.2
+        );
+      }
+
+      // 2. Lướt (L): Vanishing Speed để lại bóng mờ siêu tốc + tia lửa xanh
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 30, '#38bdf8', 3, 3.2);
+      }
+
+      // Cập nhật bóng mờ
+      if (f.afterimages && f.afterimages.length) {
+        for (let i = f.afterimages.length - 1; i >= 0; i--) {
+          f.afterimages[i].life--;
+          if (f.afterimages[i].life <= 0) f.afterimages.splice(i, 1);
+        }
+      }
+
+      // Cập nhật vệt đá lửa xanh
+      if (f.flameArcs && f.flameArcs.length) {
+        for (let i = f.flameArcs.length - 1; i >= 0; i--) {
+          f.flameArcs[i].life--;
+          if (f.flameArcs[i].life <= 0) f.flameArcs.splice(i, 1);
+        }
+      }
+
+      // 3. Chiêu U (Ifrit Flurry): Đá liên hoàn hút nhẹ mục tiêu & tạo vòng lửa xoáy mỗi 4 frame
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 42;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 120 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.24, 6.5);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushFlameArc(f, {
+            type: 'arc',
+            x: f.x + f.facing * 24,
+            y: f.y - 32 - (f.stateTick % 3) * 14,
+            dir: f.facing,
+            r: 58 + (f.stateTick % 2) * 14,
+            a0: -1.3, a1: 1.25,
+            rot: (Math.random() - 0.5) * 0.5,
+            w: 13, life: 11, maxLife: 11
+          });
+          api.spawnParticles(focusX, f.y - 42, '#7dd3fc', 4, 4.5);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ siêu tốc & vệt đá lửa xanh-trắng plasma trên sân đấu
+    drawField(ctx, f) {
+      if (f.afterimages && f.afterimages.length) {
+        f.afterimages.forEach(a => {
+          ctx.save();
+          ctx.globalAlpha = (a.life / a.maxLife) * 0.5;
+          ctx.translate(Math.round(a.x), Math.round(a.y));
+          ctx.scale(a.facing, 1);
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-12, -72, 24, 70);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(0, -28, 12, 28);
+          ctx.restore();
+        });
+      }
+
+      if (f.flameArcs && f.flameArcs.length) {
+        f.flameArcs.forEach(s => {
+          const a = s.life / s.maxLife;
+          ctx.save();
+          ctx.globalAlpha = a;
+          if (s.type === 'arc') {
+            ctx.translate(s.x, s.y);
+            ctx.scale(s.dir, 1);
+            ctx.rotate(s.rot || 0);
+            ctx.strokeStyle = '#0284c7'; ctx.lineWidth = (s.w || 14) * a + 5;
+            ctx.beginPath(); ctx.arc(0, 0, s.r, s.a0, s.a1); ctx.stroke();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = (s.w || 14) * a;
+            ctx.beginPath(); ctx.arc(0, 0, s.r, s.a0, s.a1); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, (s.w || 14) * 0.4 * a);
+            ctx.beginPath(); ctx.arc(0, 0, s.r + 1, s.a0 + 0.14, s.a1 - 0.14); ctx.stroke();
+          } else if (s.type === 'streak') {
+            ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 18 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 10 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            if (a > 0.4) drawBolt(ctx, s.x1, s.y1, s.x2, s.y2, '#bae6fd', 3, 14);
+          } else if (s.type === 'slam') {
+            const rad = 24 + (1 - a) * 86;
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8 * a;
+            ctx.beginPath(); ctx.ellipse(s.x, s.y, rad, rad * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a;
+            ctx.beginPath(); ctx.ellipse(s.x, s.y, rad * 0.72, rad * 0.18, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.restore();
+        });
+      }
+    },
+
+    moves: {
+      // J1: Cú đá tầm trung siêu nhanh, đẩy cực nhẹ để nối combo mượt
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 7, reach: 88, lunge: 3.0, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) {
+          pushFlameArc(f, { type: 'arc', x: f.x + f.facing * 16, y: f.y - 38, dir: f.facing, r: 56, a0: -0.9, a1: 1.1, w: 12, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Cú đá xoay vòng hất mục tiêu lên nhẹ kèm vệt lửa xanh-trắng kép
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 9, reach: 96, lunge: 4.2, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushFlameArc(f, { type: 'arc', x: f.x + f.facing * 18, y: f.y - 44, dir: f.facing, r: 64, a0: -1.4, a1: 0.85, rot: -0.2, w: 14, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: CONCASSÉ — Đạp bổ gót lửa xanh từ trên xuống tạo sóng nảy vừa tầm nối tiếp K hoặc U!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 14, reach: 112, lunge: 9.5, kbX: 5.5, kbY: -5.8, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushGhost(f, f.x, f.y, f.facing);
+          pushFlameArc(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 48, dir: f.facing, r: 74, a0: -1.65, a1: 1.15, w: 16, life: 16, maxLife: 16 });
+          pushFlameArc(f, { type: 'slam', x: f.x + f.facing * 56, y: api.GROUND_Y, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 48, api.GROUND_Y - 12, '#38bdf8', 12, 5.5);
+        }
+      },
+
+      // K: VANISH BLITZ — Tốc biến tàng hình áp sát/đảo mặt sau lưng đối thủ, đá hất & nối thẳng J1!
+      skill1: {
+        dur: 15, active: [3, 10], dmg: 14, reach: 112, kbX: 1.6, kbY: -4.5, mpCost: 20, mpGain: 6, hitstop: 5, shake: 6,
+        next: 'attack1',
+        label: '⚡ VANISH BLITZ!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 40;
+          pushGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#38bdf8', 10, 5);
+
+          let tx = opp.x - opp.facing * 52;
+          if (tx < 52 || tx > api.W - 52) tx = opp.x + opp.facing * 52;
+          tx = Math.max(48, Math.min(api.W - 48, tx));
+
+          pushGhost(f, oldX + (tx - oldX) * 0.35, f.y - 12, tx >= oldX ? 1 : -1);
+          pushGhost(f, oldX + (tx - oldX) * 0.7, f.y - 8, tx >= oldX ? 1 : -1);
+
+          f.x = tx;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushFlameArc(f, { type: 'streak', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 40, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x, f.y - 40, '#e0f2fe', 14, 6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: IFRIT COLLIER FLURRY — Liên hoàn 5 cú đá lửa xanh giữ chân cực dính, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 5, reach: 118, lunge: 6.5, kbX: 1.4, kbY: -3.0,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🔥 IFRIT FLURRY!!',
+        onStart(f, opp, api) {
+          pushGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(f.x + f.facing * 26, f.y - 36, '#38bdf8', 14, 6);
+        }
+      },
+
+      // I: IFRIT JAMBE: BOEUF BURST!
+      ult: { dmg: 54, kbX: 24, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 70, 80, 92, 110] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#082f49'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang lửa xanh Ifrit sau chân dung
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Tóc vàng rẽ mái che một mắt đặc trưng của Sanji
+      ctx.fillStyle = '#facc15'; ctx.fillRect(10, 4, 44, 24);
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(16, 20, 32, 28);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(14, 16); ctx.lineTo(34, 16); ctx.lineTo(24, 38); ctx.lineTo(14, 34); ctx.closePath(); ctx.fill();
+      // Mắt phải sắc lạnh ánh xanh + Lông mày xoắn
+      ctx.fillStyle = '#0ea5e9'; ctx.fillRect(36, 28, 8, 5);
+      ctx.fillStyle = '#fff'; ctx.fillRect(39, 29, 3, 3);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(35, 24, 10, 2);
+      // Điếu thuốc trắng lóe đốm lửa xanh!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(34, 40, 18, 3);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(50, 39, 4, 5);
+      // Vest Onigashima đỏ rượu vang / đen lịch lãm + Cà vạt đen
+      ctx.fillStyle = '#7f1d1d'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#111827'; ctx.fillRect(24, 48, 16, 16);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(29, 50, 6, 14);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+
+      // Vầng lửa xanh trắng Ifrit Jambe tỏa nhẹ quanh chân trụ
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.beginPath(); ctx.ellipse(4, -22 + bob, 20 + Math.sin(t * 0.5) * 3, 26, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Chân trái quần đen
+      ctx.fillStyle = '#111827'; ctx.fillRect(-10 - leg, -30 + bob, 9, 30);
+
+      // Chân phải rực lửa xanh-trắng Ifrit Jambe!
+      const kicking = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (kicking) {
+        // Thế đá tung cước lửa xanh cực mạnh về phía trước
+        const kickY = f.state === 'attack3' ? -52 : (f.state === 'skill2' ? -44 + Math.sin(t * 1.4) * 14 : -42);
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(4, kickY + bob, 50, 14);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(8, kickY + 2 + bob, 48, 10);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(14, kickY + 4 + bob, 40, 5);
+        if (t % 2 === 0) drawBolt(ctx, 6, kickY + 6 + bob, 60, kickY + 6 + bob, '#bae6fd', 2.5, 9);
+      } else {
+        ctx.fillStyle = '#111827'; ctx.fillRect(2 + leg, -30 + bob, 9, 30);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3; ctx.strokeRect(2 + leg, -30 + bob, 9, 29);
+        ctx.fillStyle = '#e0f2fe'; ctx.fillRect(4 + leg, -16 + bob, 5, 14);
+      }
+
+      // Thân áo vest Onigashima đỏ rượu vang / đen + tay đút túi cực ngầu
+      ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-13, -58 + bob, 26, 30);
+      ctx.fillStyle = '#111827'; ctx.fillRect(-3, -56 + bob, 7, 20);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-1, -54 + bob, 3, 14);
+      // Đầu + Tóc vàng che mắt + Điếu thuốc
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(-9, -76 + bob, 18, 18);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-12, -83 + bob, 24, 11); ctx.fillRect(-11, -76 + bob, 11, 9);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(7, -64 + bob, 8, 2);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(14, -65 + bob, 3, 3);
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt Sanji V2 thức tỉnh khung xương ngoài + Bùng nổ lửa xanh Ifrit Jambe!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#0284c7'); g.addColorStop(0.52, '#082f49'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(125,211,252,0.52)', 34);
+
+        // Tia sét plasma xanh-trắng bùng nổ quanh màn hình
+        for (let i = 0; i < 7; i++) {
+          drawBolt(ctx, W / 2, H / 2, (i % 2 ? 24 : W - 24), 40 + i * 60, i % 2 ? '#38bdf8' : '#ffffff', 5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+        // Lửa xanh trắng bốc ngùn ngụt sau vai
+        for (let i = -3; i <= 3; i++) {
+          ANIME_FX.inkCircle(ctx, i * 44, 54 + Math.sin(tick * 0.6 + i) * 12, 34, 'rgba(56,189,248,0.78)', 4);
+        }
+        // Vest đỏ rượu vang & cà vạt đen
+        ctx.fillStyle = '#7f1d1d'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-130, 165); ctx.lineTo(-92, 54); ctx.lineTo(92, 54); ctx.lineTo(130, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#111827';
+        ctx.beginPath(); ctx.moveTo(-36, 56); ctx.lineTo(36, 56); ctx.lineTo(18, 165); ctx.lineTo(-18, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt cel-shaded sắc nét
+        ctx.fillStyle = '#f4c7a1';
+        ctx.beginPath(); ctx.moveTo(-56, -38); ctx.lineTo(56, -38); ctx.lineTo(44, 54); ctx.lineTo(0, 76); ctx.lineTo(-44, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Tóc vàng rẽ ngôi che mắt trái
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-74, -22); ctx.quadraticCurveTo(-82, -110, 0, -112); ctx.quadraticCurveTo(84, -108, 74, -22);
+        ctx.lineTo(52, -32); ctx.lineTo(20, -48); ctx.lineTo(-10, 18); ctx.lineTo(-56, -4); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Mắt phải rực sáng lửa xanh plasma + Lông mày xoắn
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(26, -6, 16, 8, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(26, -6, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(56,189,248,0.85)'; ctx.fillRect(26, -9, 180, 5);
+
+        // Điếu thuốc trên môi cháy bùng ánh lửa xanh trắng!
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+        ctx.fillRect(14, 34, 72, 10); ctx.strokeRect(14, 34, 72, 10);
+        ANIME_FX.inkCircle(ctx, 90, 39, 14 + Math.sin(tick * 0.8) * 3, '#38bdf8', 3);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(90, 39, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'IFRIT JAMBE: BOEUF BURST!!', 'SANJI V2 · QUỶ CƯỚC LỬA XANH TỐI THƯỢNG', '#38bdf8', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-XANH PLASMA
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#0ea5e9', 'burst'); return; }
+
+      // CẢNH 3: Tốc biến tàng hình đá chớp 5 hướng + BÙNG NỔ HỎA XOÁY XANH TRẮNG BOEUF BURST!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.48) {
+        // 5 đường cước siêu tốc đan chéo quanh mục tiêu kèm bóng lửa xanh
+        const streaks = [
+          { x1: tx - 210, y1: ty - 90, x2: tx + 190, y2: ty + 60 },
+          { x1: tx + 210, y1: ty - 85, x2: tx - 190, y2: ty + 65 },
+          { x1: tx - 230, y1: ty + 35, x2: tx + 220, y2: ty - 55 },
+          { x1: tx + 160, y1: 60,      x2: tx - 120, y2: 370 },
+          { x1: tx - 160, y1: 60,      x2: tx + 120, y2: 370 }
+        ];
+        streaks.forEach((s, idx) => {
+          if (fp >= idx * 0.085) {
+            ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 24;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 12;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+          }
+        });
+      } else {
+        // ĐÒN KẾT LIỄU BOEUF BURST — Cột hỏa xoáy lửa xanh-trắng & tia sét plasma quét tung màn hình!
+        const ep = (fp - 0.48) / 0.52;
+        const beamW = 140 + ep * 150;
+        const cg = ctx.createRadialGradient(tx, 265, 18, tx, 265, beamW * 1.35);
+        cg.addColorStop(0, '#ffffff');
+        cg.addColorStop(0.35, '#bae6fd');
+        cg.addColorStop(0.7, '#0284c7');
+        cg.addColorStop(1, 'rgba(8,47,73,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(tx, 265, beamW * 1.35, 0, Math.PI * 2); ctx.fill();
+
+        // Cột xoáy lửa xanh bắn thẳng lên trời
+        ctx.fillStyle = `rgba(56, 189, 248, ${(1 - ep * 0.45) * 0.78})`;
+        ctx.fillRect(tx - 80 - ep * 60, 20, 160 + ep * 120, 362);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - ep * 0.45) * 0.85})`;
+        ctx.fillRect(tx - 30 - ep * 24, 20, 60 + ep * 48, 362);
+
+        for (let b = 0; b < 7; b++) {
+          drawBolt(ctx, tx, 380, tx + (Math.random() - 0.5) * 380, 30 + Math.random() * 240, b % 2 ? '#7dd3fc' : '#ffffff', 5, 26);
+        }
+        ctx.strokeStyle = `rgba(186,230,253,${1 - ep})`; ctx.lineWidth = 14 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 70 + ep * 420, 22 + ep * 68, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#38bdf8', 22);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'BOEUF BURST!!', 'CÚ ĐÁ HỎA XOÁY LỬA XANH HỦY DIỆT', '#7dd3fc', 0.5);
+    }
+  });
+})();
+
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
