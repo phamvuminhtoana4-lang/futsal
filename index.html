@@ -27534,6 +27534,975 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 49. KAKU (CP9) — TỨ ĐAO LƯU (YONTORYU), BIGAN & RANKYAKU AMANEDACHI
+// -------------------------------------------------------------------------
+(function registerKaku() {
+  function pushKakuFx(f, fx) {
+    if (!f.kakuFx) f.kakuFx = [];
+    f.kakuFx.push(Object.assign({ life: 15, maxLife: 15 }, fx));
+  }
+
+  function pushKakuGhost(f, x, y, facing) {
+    if (!f.kakuGhosts) f.kakuGhosts = [];
+    f.kakuGhosts.push({ x, y, facing, life: 12, maxLife: 12 });
+  }
+
+  // Vẽ thanh kiếm thẳng CP9 (một cặp song kiếm cầm tay)
+  function drawCp9Katana(ctx, x, y, angle, scale, windGlow) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(-12, -2, 12, 4);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, -5, 3, 10);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = windGlow ? '#38bdf8' : '#475569';
+    ctx.lineWidth = windGlow ? 1.8 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(3, -2.2);
+    ctx.lineTo(42, -1.6);
+    ctx.lineTo(48, 0);
+    ctx.lineTo(42, 2.2);
+    ctx.lineTo(3, 2.2);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ đòn gió trảm Rankyaku xanh-trắng
+  function drawWindArc(ctx, x, y, dir, radius, angle, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    ctx.rotate(angle || 0);
+    ctx.globalAlpha = Math.min(1, a * 1.35);
+
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = Math.max(1.5, 11 * a);
+    ctx.beginPath(); ctx.arc(0, 0, radius, -0.95, 0.95); ctx.stroke();
+
+    ctx.strokeStyle = '#bae6fd';
+    ctx.lineWidth = Math.max(1, 5.5 * a);
+    ctx.beginPath(); ctx.arc(2, 0, radius, -0.88, 0.88); ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(0.8, 2.2 * a);
+    ctx.beginPath(); ctx.arc(4, 0, radius, -0.78, 0.78); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ đĩa chém tròn 360° đặc sản Rankyaku: Amanedachi (Chu Thiên Đoạn)
+  function drawAmanedachiRing(ctx, cx, cy, r, tick, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.min(1, a * 1.35);
+
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = Math.max(2, 16 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.24, 0, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = Math.max(1.5, 7 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.96, r * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+
+    // Các lưỡi gió xoáy văng quanh đĩa
+    for (let i = 0; i < 4; i++) {
+      const ang = tick * 0.48 + (i * Math.PI) / 2;
+      const px = Math.cos(ang) * r * 0.95;
+      const py = Math.sin(ang) * r * 0.22;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, 3 * a);
+      ctx.beginPath(); ctx.moveTo(px - 10, py); ctx.lineTo(px + 10, py - 4); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('kaku', {
+    name: 'KAKU (CP9)',
+    shortName: 'KAKU',
+    role: 'CP9 · Tứ Đao Lưu & Hươu Cao Cổ',
+    themeColor: '#f59e0b',
+    secondaryColor: '#38bdf8',
+    speed: 6.4, jumpForce: 14.5, maxHp: 124,
+    skillLabels: { k: '⚡ BIGAN', u: '🌀 CHU THIÊN', i: '🌪️ AMANEDACHI' },
+    ultMeta: {
+      title: 'RANKYAKU: AMANEDACHI!!',
+      shortTitle: 'Chu Thiên Đoạn',
+      subtitle: 'KAKU CP9 · ĐỈNH CAO LỤC THỨC & TỨ ĐAO LƯU',
+      bg1: '#0f172a', bg2: '#38bdf8'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Gió kiếm mờ quanh chân khi đủ MP
+      if (f.animTick % (f.mp >= 70 ? 5 : 10) === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 34,
+          f.y - 24 - Math.random() * 48,
+          Math.random() < 0.6 ? '#bae6fd' : '#f59e0b',
+          1, 2.2
+        );
+      }
+
+      // 2. Lướt (L): Soru — bóng mờ tốc độ CP9
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushKakuGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 30, '#e0f2fe', 2, 3.2);
+      }
+
+      // 3. Chiêu K (Bigan - Súng Mũi): bắn xuyên 255px gắn dấu Rách Giáp gió
+      if (f.state === 'skill1' && f.stateTick === 5) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 260 && opp.state !== 'guard') {
+          f.kakuCut = { x: opp.x, y: opp.y - 44, life: 88 };
+          api.spawnParticles(opp.x, opp.y - 44, '#38bdf8', 14, 5.8);
+          api.addFloatText(opp.x, opp.y - 108, '⚡ BIGAN!', '#38bdf8', 13);
+        }
+      }
+
+      // 4. Chiêu U (Amanedachi): xoay đĩa gió 360° liên hoàn
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 22 && f.stateTick % 4 === 0) {
+        pushKakuFx(f, { type: 'amanedachi', x: f.x, y: f.y - 42, r: 95 + (f.stateTick * 3), life: 12, maxLife: 12 });
+        api.spawnParticles(f.x + (Math.random() - 0.5) * 90, f.y - 42, '#bae6fd', 4, 4.6);
+      }
+
+      // 5. Nội tại Rách Giáp gió: làm chậm nhẹ đối thủ
+      if (f.kakuCut && f.kakuCut.life > 0) {
+        f.kakuCut.life--;
+        f.kakuCut.x = opp.x;
+        f.kakuCut.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.72;
+        if (f.kakuCut.life % 12 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 26, opp.y - 26 - Math.random() * 38, '#bae6fd', 1, 2.2);
+        }
+      }
+
+      if (f.kakuGhosts && f.kakuGhosts.length) {
+        for (let i = f.kakuGhosts.length - 1; i >= 0; i--) {
+          f.kakuGhosts[i].life--;
+          if (f.kakuGhosts[i].life <= 0) f.kakuGhosts.splice(i, 1);
+        }
+      }
+      if (f.kakuFx && f.kakuFx.length) {
+        for (let i = f.kakuFx.length - 1; i >= 0; i--) {
+          f.kakuFx[i].life--;
+          if (f.kakuFx[i].life <= 0) f.kakuFx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f) {
+      if (f.kakuGhosts && f.kakuGhosts.length) {
+        f.kakuGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.45;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-12, -78, 24, 76);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(8, -70, 14, 7); // tàn ảnh mũi vuông!
+          ctx.restore();
+        });
+      }
+
+      if (f.kakuCut && f.kakuCut.life > 0) {
+        const kc = f.kakuCut;
+        const a = Math.min(1, kc.life / 16);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(kc.x - 18, kc.y - 16); ctx.lineTo(kc.x + 18, kc.y + 16); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(kc.x - 18, kc.y + 14); ctx.lineTo(kc.x + 18, kc.y - 14); ctx.stroke();
+        ctx.restore();
+      }
+
+      if (!f.kakuFx || !f.kakuFx.length) return;
+      f.kakuFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        if (fx.type === 'slash') {
+          drawWindArc(ctx, fx.x, fx.y, fx.dir, 56 + prog * 18, fx.angle, a);
+        } else if (fx.type === 'xSlash') {
+          drawWindArc(ctx, fx.x, fx.y, fx.dir, 64 + prog * 22, -0.35, a);
+          drawWindArc(ctx, fx.x, fx.y, fx.dir, 64 + prog * 22, 0.35, a);
+        } else if (fx.type === 'bigan') {
+          const len = 258 * Math.min(1, prog * 2.4);
+          const endX = fx.x + fx.dir * len;
+          ctx.globalAlpha = Math.min(1, a * 1.4);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(Math.min(fx.x, endX), fx.y - 10 * a, Math.abs(len), 20 * a);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(Math.min(fx.x, endX), fx.y - 4.5 * a, Math.abs(len), 9 * a);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, 3 * a);
+          ctx.beginPath(); ctx.ellipse(fx.x + fx.dir * (len * 0.5), fx.y, 12, 22 + prog * 14, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'amanedachi') {
+          drawAmanedachiRing(ctx, fx.x, fx.y, fx.r + prog * 36, f.animTick, a);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      attack1: {
+        dur: 11, active: [3, 7], dmg: 8, reach: 112, lunge: 3.0, kbX: 1.6, kbY: -1.6, mpGain: 9, hitstop: 2, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushKakuFx(f, { type: 'slash', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, angle: -0.15, life: 11, maxLife: 11 });
+        }
+      },
+      attack2: {
+        dur: 14, active: [3, 9], dmg: 10, reach: 122, lunge: 3.8, kbX: 1.9, kbY: -4.2, mpGain: 10, hitstop: 3, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushKakuFx(f, { type: 'xSlash', x: f.x + f.facing * 24, y: f.y - 50, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      attack3: {
+        dur: 19, active: [5, 13], dmg: 15, reach: 146, lunge: 4.6, kbX: 6.0, kbY: -5.4, mpGain: 13, hitstop: 5, shake: 6, next: null,
+        onStart(f, opp, api) {
+          pushKakuFx(f, { type: 'amanedachi', x: f.x + f.facing * 32, y: f.y - 44, r: 66, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 52, f.y - 44, '#38bdf8', 14, 5.8);
+          if (Math.abs(opp.x - f.x) < 170 && opp.state !== 'guard') {
+            f.kakuCut = { x: opp.x, y: opp.y - 44, life: 88 };
+          }
+        }
+      },
+      skill1: {
+        dur: 18, active: [4, 12], dmg: 16, reach: 255, lunge: 2.0, kbX: 2.2, kbY: -4.8,
+        mpCost: 20, mpGain: 7, hitstop: 5, shake: 7, next: 'attack1',
+        label: '⚡ BIGAN: SÚNG MŨI!!',
+        onStart(f, opp, api) {
+          pushKakuFx(f, { type: 'bigan', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 42, f.y - 54, '#facc15', 14, 5.8);
+          api.SFX.dash();
+        }
+      },
+      skill2: {
+        dur: 26, active: [4, 22], dmg: 4, reach: 168, lunge: 1.5, kbX: 1.4, kbY: -3.2,
+        mpCost: 28, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🌀 AMANEDACHI: CHU THIÊN!!',
+        onStart(f, opp, api) {
+          pushKakuFx(f, { type: 'amanedachi', x: f.x, y: f.y - 42, r: 92, life: 18, maxLife: 18 });
+          api.addFloatText(f.x, f.y - 108, '🌀 CHU THIÊN ĐOẠN!', '#bae6fd', 13);
+          if (Math.abs(opp.x - f.x) < 175 && opp.state !== 'guard') {
+            f.kakuCut = { x: opp.x, y: opp.y - 44, life: 92 };
+          }
+          api.SFX.dash();
+        }
+      },
+      ult: { dmg: 58, kbX: 26, kbY: -12, mpCost: 70, ultDuration: 122, hitFrames: [54, 66, 78, 90, 108] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+
+      // Áo vest CP9 đen & sơ mi trắng
+      ctx.fillStyle = '#18181b'; ctx.fillRect(10, 48, 44, 16);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(24, 48, 16, 16);
+
+      // Tai & sừng hươu cao cổ nhỏ trên đầu
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(18, 8, 5, 10); ctx.fillRect(41, 8, 5, 10);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(18, 6, 5, 4); ctx.fillRect(41, 6, 5, 4);
+
+      // Mũ lưỡi trai đen đặc trưng CP9
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath(); ctx.roundRect(14, 14, 36, 12, 4); ctx.fill();
+      ctx.fillRect(12, 22, 42, 4);
+
+      // Mặt Hươu cao cổ vàng đốm nâu + MŨI VUÔNG DÀI đặc sản Kaku!
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(17, 25, 30, 23);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(18, 28, 5, 5); ctx.fillRect(40, 35, 6, 6);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(22, 30, 5, 3); ctx.fillRect(37, 30, 5, 3);
+      // Chiếc mũi vuông nổi bật
+      ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.4;
+      ctx.fillRect(27, 33, 12, 11); ctx.strokeRect(27, 33, 12, 11);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(26, 44, 12, 2);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 12) : 0;
+
+      // Hiệu ứng xoay thân khi tung Chiêu U (Amanedachi)
+      ctx.save();
+      if (f.state === 'skill2') {
+        ctx.scale(Math.cos(t * 0.9) >= 0 ? 1 : -1, 1);
+      }
+
+      // Chân CP9 lai hươu cao cổ + giày đen
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-10 - leg, -26 + bob, 8, 26); ctx.fillRect(2 + leg, -26 + bob, 8, 26);
+      ctx.fillStyle = '#fcd34d';
+      ctx.fillRect(-10 - leg, -26 + bob, 8, 6); ctx.fillRect(2 + leg, -26 + bob, 8, 6);
+
+      // Thân vest đen CP9 + cà vạt xám + tay da hươu đốm nâu
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-12, -56 + bob, 24, 30);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-5, -56 + bob, 10, 22);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-1, -56 + bob, 2, 18);
+
+      // Cổ hươu hơi dài hơn người thường
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(-6, -68 + bob, 12, 14);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-5, -64 + bob, 4, 4); ctx.fillRect(1, -60 + bob, 4, 4);
+
+      // Đầu Hươu cao cổ + Mũ đen CP9 + sừng nhỏ + MŨI VUÔNG DÀI!
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(-9, -82 + bob, 18, 16);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-8, -76 + bob, 5, 5);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-10, -87 + bob, 22, 7);
+      ctx.fillRect(-6, -92 + bob, 3, 5); ctx.fillRect(2, -92 + bob, 3, 5);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(3, -78 + bob, 4, 3);
+      // Mũi vuông chĩa thẳng về trước (kéo dài thêm khi dùng Bigan!)
+      const noseLen = f.state === 'skill1' ? 32 : 14;
+      ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.4;
+      ctx.fillRect(9, -76 + bob, noseLen, 8); ctx.strokeRect(9, -76 + bob, noseLen, 8);
+
+      // Song kiếm Tứ Đao Lưu (2 kiếm cầm tay!)
+      const swinging = f.state.startsWith('attack') || f.state === 'skill2';
+      drawCp9Katana(ctx, 10, -48 + bob, swinging ? Math.sin(t * 0.9) * 0.5 : -0.3, 1.0, swinging || f.mp >= 70);
+      drawCp9Katana(ctx, -6, -46 + bob, swinging ? -2.8 + Math.cos(t * 0.9) * 0.4 : -2.6, 0.92, swinging);
+
+      ctx.restore();
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt Kaku CP9 Lai Hươu Cao Cổ & Song Kiếm Tứ Đao Lưu
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 460);
+        g.addColorStop(0, '#0284c7'); g.addColorStop(0.55, '#0f172a'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(186,230,253,0.45)', 36);
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Vai áo vest đen CP9
+        ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-165, 165); ctx.lineTo(-120, 42); ctx.lineTo(120, 42); ctx.lineTo(165, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đầu hươu cao cổ + đốm nâu + sừng nhỏ + mũ đen
+        ctx.fillStyle = '#fcd34d'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.fillRect(-58, -56, 116, 118); ctx.strokeRect(-58, -56, 116, 118);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-50, -32, 22, 22); ctx.fillRect(28, 12, 24, 24);
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.roundRect(-72, -92, 144, 46, 12); ctx.fill(); ctx.stroke();
+        // Mắt sắc lạnh + Mũi vuông dài biểu tượng
+        [-24, 24].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(ex - 12, -26, 24, 10);
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(ex - 4, -25, 8, 8);
+        });
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4;
+        ctx.fillRect(-20, -6, 62, 34); ctx.strokeRect(-20, -6, 62, 34);
+
+        // Song kiếm chéo trước ngực
+        drawCp9Katana(ctx, -108, 108, -0.35, 2.2, true);
+        drawCp9Katana(ctx, 108, 108, -2.79, 2.2, true);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'RANKYAKU: AMANEDACHI!!', 'YONTORYU · TỨ ĐAO LƯU ĐỈNH CAO CỦA CP9!!', '#bae6fd', cp);
+        return;
+      }
+
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#38bdf8', 'burst'); return; }
+
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.58)'; ctx.fillRect(0, 0, W, H);
+        // Lốc đĩa Rankyaku phình rộng cắt ngang sân đấu!
+        drawAmanedachiRing(ctx, W / 2, ty, 120 + sp * 340, tick * 1.4, 0.96);
+        drawWindArc(ctx, tx - 80, ty, 1, 108, -0.25, 0.9);
+        drawWindArc(ctx, tx + 80, ty, -1, 108, 0.25, 0.9);
+        ANIME_FX.banner(ctx, W, H, 'CHU THIÊN ĐOẠN!!', 'VÒNG GIÓ LƯỠI DAO XÉ NÁT CẢ TÒA THÁP CÔNG LÝ', '#fef08a', sp);
+      } else {
+        const ep = Math.max(0, (fp - 0.44) / 0.56);
+        const r = 155 + ep * 305;
+        const bg = ctx.createRadialGradient(tx, 250, 18, tx, 250, r);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.32, '#bae6fd');
+        bg.addColorStop(0.68, 'rgba(56, 189, 248, 0.85)'); bg.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+        drawAmanedachiRing(ctx, tx, 250, 180 + ep * 260, tick * 1.6, 1 - ep * 0.4);
+        ctx.strokeStyle = `rgba(255,255,255,${1 - ep})`; ctx.lineWidth = 14 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 95 + ep * 460, 24 + ep * 70, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#38bdf8', 28);
+        ANIME_FX.banner(ctx, W, H, 'AMANEDACHI — ĐOẠN TUYỆT!!', 'TỨ ĐAO LƯU: PHÁ HỦY HOÀN TOÀN PHÒNG TUYẾN', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
+ // -------------------------------------------------------------------------
+// 50. KAKU V2 (CP0 THỨC TỈNH) — HẮC VÂN, CỰC BIGAN & BÃO TRẢM VƯỢT TRỘI
+// -------------------------------------------------------------------------
+(function registerKakuV2() {
+  function pushK2Fx(f, fx) {
+    if (!f.k2Fx) f.k2Fx = [];
+    f.k2Fx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushK2Ghost(f, x, y, facing) {
+    if (!f.k2Ghosts) f.k2Ghosts = [];
+    f.k2Ghosts.push({ x, y, facing, life: 13, maxLife: 13 });
+  }
+
+  // Khăn mây lửa đen Thức Tỉnh (Awakened Zoan Black Hagoromo của CP0 Kaku!)
+  function drawBlackHagoromo(ctx, cx, cy, w, h, tick) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, w, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 7.5;
+    ctx.beginPath(); ctx.arc(0, 0, w, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+
+    for (let i = -2; i <= 2; i++) {
+      const ang = Math.PI + (i + 2) * (Math.PI / 4) + Math.sin(tick * 0.16 + i) * 0.1;
+      const px = Math.cos(ang) * w;
+      const py = Math.sin(ang) * h;
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(px, py, 6.2 + (i % 2 === 0 ? 1.8 : 0), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Song kiếm CP0 bọc Haki Vũ Trang đen-vàng-đỏ
+  function drawBlackKatana(ctx, x, y, angle, scale, overdrive) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-14, -2.5, 14, 5);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, -6, 3.5, 12);
+
+    ctx.fillStyle = '#09090b';
+    ctx.strokeStyle = overdrive ? '#ef4444' : '#facc15';
+    ctx.lineWidth = overdrive ? 2.2 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(3.5, -2.6);
+    ctx.lineTo(48, -2.0);
+    ctx.lineTo(56, 0);
+    ctx.lineTo(48, 2.6);
+    ctx.lineTo(3.5, 2.6);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    if (overdrive) {
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(8, -0.5); ctx.lineTo(50, -0.5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Sóng trảm Hắc Phong bọc viền đỏ-vàng
+  function drawBlackWindArc(ctx, x, y, dir, radius, angle, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    ctx.rotate(angle || 0);
+    ctx.globalAlpha = Math.min(1, a * 1.4);
+
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 16 * a);
+    ctx.beginPath(); ctx.arc(0, 0, radius, -1.0, 1.0); ctx.stroke();
+
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = Math.max(1.2, 8 * a);
+    ctx.beginPath(); ctx.arc(2, 0, radius, -0.92, 0.92); ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(0.8, 3 * a);
+    ctx.beginPath(); ctx.arc(4, 0, radius, -0.82, 0.82); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Siêu đĩa Bão Trảm Hắc Vân 360°
+  function drawDarkAmanedachi(ctx, cx, cy, r, tick, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.min(1, a * 1.4);
+
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2.5, 22 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = Math.max(1.5, 10 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.97, r * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(1, 4 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 0.92, r * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+
+    for (let i = 0; i < 6; i++) {
+      const ang = tick * 0.56 + (i * Math.PI) / 3;
+      const px = Math.cos(ang) * r * 0.98;
+      const py = Math.sin(ang) * r * 0.26;
+      ctx.strokeStyle = i % 2 ? '#ffffff' : '#fef08a';
+      ctx.lineWidth = Math.max(1, 3.2 * a);
+      ctx.beginPath(); ctx.moveTo(px - 14, py); ctx.lineTo(px + 14, py - 5); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('kaku_v2', {
+    name: 'KAKU V2 (CP0 THỨC TỈNH)',
+    shortName: 'KAKU V2',
+    role: 'CP0 · Thức Tỉnh Hắc Vân',
+    themeColor: '#dc2626',
+    secondaryColor: '#facc15',
+    speed: 7.3, jumpForce: 15.8, maxHp: 142,
+    skillLabels: { k: '⚡ CỰC BIGAN', u: '🌪️ HẮC VÂN', i: '☠️ TỨ ĐAO' },
+    ultMeta: {
+      title: 'YONTORYU: CỰC HẠN AMANEDACHI!!',
+      shortTitle: 'Bạch Tử Thần CP0',
+      subtitle: 'KAKU V2 THỨC TỈNH · HẮC VÂN & KIẾM PHONG ĐOẠN MỆNH',
+      bg1: '#09090b', bg2: '#dc2626'
+    },
+
+    onTick(f, opp, api) {
+      const maxHp = f.maxHp || 142;
+      const awakenedRage = f.hp > 0 && f.hp < maxHp * 0.6;
+
+      // 1. NỘI TẠI THỨC TỈNH HẮC VÂN: Dưới 60% HP tự hồi nhẹ HP & MP theo thể chất Zoan Thức Tỉnh!
+      if (awakenedRage) {
+        if (f.hp < maxHp && f.animTick % 44 === 0) {
+          f.hp = Math.min(maxHp, f.hp + 1);
+        }
+        if (typeof f.mp === 'number' && f.mp < 100 && f.animTick % 32 === 0) {
+          f.mp = Math.min(100, f.mp + 1);
+        }
+      }
+
+      // Khí thế mây lửa đen + tia sét vàng-đỏ quanh thân
+      if (f.animTick % (awakenedRage || f.mp >= 65 ? 4 : 7) === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 44,
+          f.y - 26 - Math.random() * 62,
+          Math.random() < 0.5 ? '#09090b' : (Math.random() < 0.5 ? '#ef4444' : '#facc15'),
+          awakenedRage ? 2 : 1,
+          2.8
+        );
+      }
+
+      // 2. Lướt (L): Thần Tốc Soru+ — bóng mờ đen-vàng siêu nhanh
+      if (f.state === 'dash') {
+        pushK2Ghost(f, f.x, f.y, f.facing);
+        if (f.stateTick % 2 === 0) {
+          api.spawnParticles(f.x - f.facing * 14, f.y - 34, '#ef4444', 2, 4.0);
+          api.spawnParticles(f.x - f.facing * 10, f.y - 42, '#facc15', 2, 3.2);
+        }
+      }
+
+      // 3. Chiêu U (Bão Trảm Hắc Vân): Hút mạnh đối thủ vào tâm bão 195px & bào MP!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const dx = opp.x - f.x;
+        if (Math.abs(dx) < 200) {
+          if (opp.state !== 'guard') {
+            opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.2, 5.2);
+            opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+          }
+          if (f.stateTick % 6 === 0 && typeof opp.mp === 'number' && opp.mp > 0) {
+            opp.mp = Math.max(0, opp.mp - (opp.state === 'guard' ? 1 : 2));
+          }
+        }
+        if (f.stateTick % 4 === 0) {
+          pushK2Fx(f, { type: 'darkAmanedachi', x: f.x, y: f.y - 44, r: 108 + f.stateTick * 3.2, life: 13, maxLife: 13 });
+          api.spawnParticles(f.x + (Math.random() - 0.5) * 115, f.y - 44, f.stateTick % 8 === 0 ? '#ef4444' : '#facc15', 5, 5.8);
+        }
+      }
+
+      // 4. Nội tại RÁCH GIÁP HẮC ÁM: Làm chậm gắt & bào mòn MP đối thủ!
+      if (f.k2Bleed && f.k2Bleed.life > 0) {
+        f.k2Bleed.life--;
+        f.k2Bleed.x = opp.x;
+        f.k2Bleed.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.58;
+        if (f.k2Bleed.life % 14 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 30, opp.y - 26 - Math.random() * 44, '#dc2626', 2, 2.8);
+          if (typeof opp.mp === 'number' && opp.mp > 0 && opp.state !== 'guard') {
+            opp.mp = Math.max(0, opp.mp - 1);
+          }
+        }
+      }
+
+      if (f.k2Ghosts && f.k2Ghosts.length) {
+        for (let i = f.k2Ghosts.length - 1; i >= 0; i--) {
+          f.k2Ghosts[i].life--;
+          if (f.k2Ghosts[i].life <= 0) f.k2Ghosts.splice(i, 1);
+        }
+      }
+      if (f.k2Fx && f.k2Fx.length) {
+        for (let i = f.k2Fx.length - 1; i >= 0; i--) {
+          f.k2Fx[i].life--;
+          if (f.k2Fx[i].life <= 0) f.k2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // Vòng khí thế Hắc Vân dưới chân
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = f.hp < (f.maxHp || 142) * 0.6 ? '#ef4444' : '#facc15';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 34, 8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Tia Haki đỏ-vàng quanh người khi máu dưới 60% hoặc MP cao
+      if ((f.mp >= 65 || f.hp < (f.maxHp || 142) * 0.6) && f.animTick % 5 === 0) {
+        ctx.save();
+        drawBolt(ctx, f.x - 30, f.y - 78, f.x + 30, f.y - 14, '#09090b', 4, 14);
+        drawBolt(ctx, f.x - 30, f.y - 78, f.x + 30, f.y - 14, '#ef4444', 2, 14);
+        ctx.restore();
+      }
+
+      if (f.k2Ghosts && f.k2Ghosts.length) {
+        f.k2Ghosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.56;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(-13, -84, 26, 82);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-11, -56, 22, 30);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(8, -74, 18, 8);
+          ctx.restore();
+        });
+      }
+
+      // Ấn Rách Giáp Hắc Ám xoay đỏ-đen trên mục tiêu
+      if (f.k2Bleed && f.k2Bleed.life > 0) {
+        const kb = f.k2Bleed;
+        const a = Math.min(1, kb.life / 18);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(kb.x - 24, kb.y - 22); ctx.lineTo(kb.x + 24, kb.y + 22); ctx.moveTo(kb.x - 24, kb.y + 22); ctx.lineTo(kb.x + 24, kb.y - 22); ctx.stroke();
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(kb.x - 24, kb.y - 22); ctx.lineTo(kb.x + 24, kb.y + 22); ctx.moveTo(kb.x - 24, kb.y + 22); ctx.lineTo(kb.x + 24, kb.y - 22); ctx.stroke();
+        if (f.animTick % 4 === 0) {
+          drawBolt(ctx, kb.x - 22, kb.y - 30, kb.x + 22, kb.y + 28, '#facc15', 2, 12);
+        }
+        ctx.restore();
+      }
+
+      if (!f.k2Fx || !f.k2Fx.length) return;
+      f.k2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        if (fx.type === 'bSlash') {
+          drawBlackWindArc(ctx, fx.x, fx.y, fx.dir, 66 + prog * 20, fx.angle, a);
+        } else if (fx.type === 'pastaX') {
+          drawBlackWindArc(ctx, fx.x, fx.y, fx.dir, 74 + prog * 24, -0.45, a);
+          drawBlackWindArc(ctx, fx.x, fx.y, fx.dir, 74 + prog * 24, 0.45, a);
+          ctx.globalAlpha = Math.min(1, a * 1.4);
+          drawBolt(ctx, fx.x - 36, fx.y - 24, fx.x + 36, fx.y + 24, '#facc15', 2.5, 14);
+        } else if (fx.type === 'cucBigan') {
+          // Vệt blink thần tốc + đại pháo mũi vuông Haki đen-đỏ-vàng!
+          ctx.globalAlpha = Math.min(1, a * 1.45);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 22 * a);
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y); ctx.lineTo(fx.x2, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = Math.max(1, 8 * a);
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y); ctx.lineTo(fx.x2, fx.y); ctx.stroke();
+
+          const endX = fx.x2 + fx.dir * (115 * Math.min(1, prog * 2.5));
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(Math.min(fx.x2, endX), fx.y - 16 * a, Math.abs(endX - fx.x2), 32 * a);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(Math.min(fx.x2, endX), fx.y - 7 * a, Math.abs(endX - fx.x2), 14 * a);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(Math.min(fx.x2, endX), fx.y - 3 * a, Math.abs(endX - fx.x2), 6 * a);
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = Math.max(1, 4 * a);
+          ctx.beginPath(); ctx.arc(endX, fx.y, 18 + prog * 36, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'darkAmanedachi') {
+          drawDarkAmanedachi(ctx, fx.x, fx.y, fx.r + prog * 40, f.animTick, a);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Song kiếm Haki đen siêu tốc (9 frames!)
+      attack1: {
+        dur: 9, active: [2, 6], dmg: 10, reach: 128, lunge: 4.4, kbX: 1.7, kbY: -1.7, mpGain: 9, hitstop: 2, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushK2Fx(f, { type: 'bSlash', x: f.x + f.facing * 24, y: f.y - 48, dir: f.facing, angle: -0.18, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Pasta Machine — song trảm Haki xoắn ốc hất lên
+      attack2: {
+        dur: 11, active: [3, 7], dmg: 12, reach: 142, lunge: 5.2, kbX: 1.9, kbY: -4.6, mpGain: 10, hitstop: 3, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushK2Fx(f, { type: 'pastaX', x: f.x + f.facing * 32, y: f.y - 52, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      // J3: Cực Tứ Đao Lưu (Rankyaku Hakurai) — chém 4 hướng gắn Rách Giáp Hắc Ám!
+      attack3: {
+        dur: 16, active: [4, 11], dmg: 19, reach: 164, lunge: 6.2, kbX: 6.2, kbY: -5.8, mpGain: 13, hitstop: 6, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushK2Fx(f, { type: 'darkAmanedachi', x: f.x + f.facing * 42, y: f.y - 46, r: 82, life: 17, maxLife: 17 });
+          api.spawnParticles(f.x + f.facing * 60, f.y - 46, '#ef4444', 18, 6.8);
+          api.spawnParticles(f.x + f.facing * 60, f.y - 46, '#facc15', 10, 6.0);
+          if (Math.abs(opp.x - f.x) < 190 && opp.state !== 'guard') {
+            f.k2Bleed = { x: opp.x, y: opp.y - 44, life: 110 };
+          }
+        }
+      },
+
+      // K: CỰC BIGAN (HẮC MŨI) — Blink Soru+ 320px! Kích nổ PHÁ GIÁP HẮC ÁM (-6 MP & +4 DMG chuẩn)!
+      skill1: {
+        dur: 16, active: [2, 10], dmg: 21, reach: 158, kbX: 1.0, kbY: -6.0, mpCost: 20, mpGain: 8,
+        hitstop: 6, shake: 9, next: 'attack1',
+        label: '⚡ CỰC BIGAN: HẮC MŨI!!',
+        onStart(f, opp, api) {
+          const oldX = f.x;
+          const dx = opp.x - f.x;
+          const dir = dx >= 0 ? 1 : -1;
+          let targetX = Math.abs(dx) <= 320 ? opp.x - dir * 58 : f.x + dir * 255;
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          for (let i = 0; i < 4; i++) {
+            pushK2Ghost(f, oldX + ((targetX - oldX) * i) / 4, f.y, dir);
+          }
+
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0; f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushK2Fx(f, { type: 'cucBigan', x1: oldX, x2: f.x, y: f.y - 54, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 42, f.y - 54, '#facc15', 18, 7.0);
+          api.spawnParticles(f.x + f.facing * 42, f.y - 54, '#ef4444', 14, 6.4);
+
+          if (Math.abs(opp.x - f.x) < 175 && opp.state !== 'guard') {
+            if (f.k2Bleed && f.k2Bleed.life > 0) {
+              opp.vx = 0;
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 6);
+              if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 4);
+              api.addFloatText(opp.x, opp.y - 118, '⚡ PHÁ GIÁP HẮC ÁM!! -6 MP', '#fef08a', 14);
+            } else {
+              api.addFloatText(opp.x, opp.y - 112, '⚡ CỰC BIGAN!!', '#ef4444', 14);
+            }
+            f.k2Bleed = { x: opp.x, y: opp.y - 44, life: 118 };
+          }
+          api.SFX.dash();
+        }
+      },
+
+      // U: BÃO TRẢM HẮC VÂN — Xoay 195px hút vào tâm + 5 hit rút MP cực gắt!
+      skill2: {
+        dur: 26, active: [4, 24], dmg: 6, reach: 195, lunge: 2.0, kbX: 1.0, kbY: -3.2,
+        mpCost: 26, hitstop: 2, shake: 8, multiHit: 5, next: 'attack1',
+        label: '🌪️ BÃO TRẢM HẮC VÂN!!',
+        onStart(f, opp, api) {
+          pushK2Fx(f, { type: 'darkAmanedachi', x: f.x, y: f.y - 44, r: 108, life: 20, maxLife: 20 });
+          api.addFloatText(f.x, f.y - 114, '🌪️ THỨC TỈNH: HẮC VÂN!!', '#ef4444', 14);
+          if (Math.abs(opp.x - f.x) < 205) {
+            f.k2Bleed = { x: opp.x, y: opp.y - 44, life: 120 };
+          }
+          api.SFX.dash();
+        }
+      },
+
+      // I: YONTORYU: CỰC HẠN AMANEDACHI (70 DMG!)
+      ult: { dmg: 70, kbX: 30, kbY: -14, mpCost: 70, ultDuration: 126, hitFrames: [56, 68, 80, 92, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Hắc Vân đỏ-vàng
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+
+      // Áo choàng trắng CP0 viền vàng
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(8, 48, 48, 16);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(8, 48, 48, 4);
+
+      // Mây lửa đen Thức Tỉnh sau vai
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(12, 42, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(52, 42, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Mũ trắng CP0 & tai/sừng hươu cao cổ
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(18, 6, 5, 10); ctx.fillRect(41, 6, 5, 10);
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(14, 13, 36, 12, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(14, 21, 36, 3);
+
+      // Mặt Hươu cao cổ + nửa mặt nạ CP0 trắng + đôi mắt vàng sát khí!
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(17, 25, 30, 23);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(18, 28, 5, 5);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(17, 25, 16, 14); // nửa mặt nạ trắng vỡ
+      ctx.fillStyle = '#facc15'; ctx.fillRect(22, 30, 5, 3); ctx.fillRect(37, 30, 5, 3);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(24, 30.5, 2, 2); ctx.fillRect(39, 30.5, 2, 2);
+
+      // Mũi vuông Haki Vũ Trang đen bóng viền đỏ!
+      ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5;
+      ctx.fillRect(27, 33, 13, 11); ctx.strokeRect(27, 33, 13, 11);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.18) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.56) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.56) * 14) : 0;
+      const coatWave = Math.round(Math.sin(t * 0.28) * 7);
+
+      ctx.save();
+      if (f.state === 'skill2') {
+        ctx.scale(Math.cos(t * 1.1) >= 0 ? 1 : -1, 1);
+      }
+
+      // 1. Khăn mây lửa đen Thức Tỉnh (Awakened Zoan Black Hagoromo!)
+      drawBlackHagoromo(ctx, -2, -56 + bob, 20, 12, t);
+
+      // 2. Đuôi áo choàng trắng CP0 bay mạnh viền vàng
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-12, -58 + bob);
+      ctx.lineTo(-34 - coatWave, -12 + bob);
+      ctx.lineTo(-8, -16 + bob);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 3. Chân bọc Haki Vũ Trang đen bóng!
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1;
+      ctx.fillRect(-10 - leg, -28 + bob, 9, 28); ctx.fillRect(2 + leg, -28 + bob, 9, 28);
+      ctx.strokeRect(-10 - leg, -28 + bob, 9, 28); ctx.strokeRect(2 + leg, -28 + bob, 9, 28);
+
+      // 4. Bộ vest trắng CP0 + huy hiệu vàng
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-13, -58 + bob, 26, 32);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-13, -58 + bob, 26, 4); ctx.fillRect(-13, -30 + bob, 26, 3);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-2, -54 + bob, 4, 22);
+
+      // 5. Cổ dài hươu cao cổ đốm nâu + Mũ trắng CP0 + mặt nạ + MŨI VUÔNG HAKI ĐEN!
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(-6, -70 + bob, 12, 14);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(-5, -66 + bob, 4, 4); ctx.fillRect(1, -61 + bob, 4, 4);
+      ctx.fillStyle = '#fcd34d'; ctx.fillRect(-9, -85 + bob, 18, 17);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-10, -90 + bob, 22, 7);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-10, -85 + bob, 22, 2.5);
+      ctx.fillStyle = '#fbbf24'; ctx.fillRect(-6, -96 + bob, 3.5, 6); ctx.fillRect(2, -96 + bob, 3.5, 6);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(3, -81 + bob, 5, 3);
+
+      const noseLen = f.state === 'skill1' ? 38 : 16;
+      ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.6;
+      ctx.fillRect(9, -78 + bob, noseLen, 9); ctx.strokeRect(9, -78 + bob, noseLen, 9);
+
+      // 6. Song kiếm Haki đen-đỏ-vàng
+      const swinging = f.state.startsWith('attack') || f.state === 'skill2';
+      drawBlackKatana(ctx, 10, -50 + bob, swinging ? Math.sin(t * 1.0) * 0.55 : -0.28, 1.08, true);
+      drawBlackKatana(ctx, -6, -48 + bob, swinging ? -2.8 + Math.cos(t * 1.0) * 0.45 : -2.6, 1.0, true);
+
+      ctx.restore();
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: CẬN MẶT KAKU V2 CP0 THỨC TỈNH — HẮC VÂN, MẶT NẠ VỠ & MẮT VÀNG!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#991b1b'); g.addColorStop(0.45, '#18181b'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.48)', 40);
+
+        for (let i = 0; i < 8; i++) {
+          drawBolt(ctx, W / 2, H / 2, i % 2 ? 12 : W - 12, 28 + i * 48, i % 2 ? '#ef4444' : '#facc15', 4, 26);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+
+        // Khăn mây lửa đen Thức Tỉnh khổng lồ
+        drawBlackHagoromo(ctx, 0, 46, 148, 76, tick);
+
+        // Áo choàng trắng CP0 viền vàng
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-180, 165); ctx.lineTo(-130, 38); ctx.lineTo(130, 38); ctx.lineTo(180, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đầu hươu cao cổ + nửa mặt nạ trắng + mũ CP0
+        ctx.fillStyle = '#fcd34d'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.fillRect(-62, -56, 124, 120); ctx.strokeRect(-62, -56, 124, 120);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-62, -56, 62, 68); // nửa mặt nạ trắng vỡ
+        ctx.fillStyle = '#92400e'; ctx.fillRect(28, 12, 26, 26);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.roundRect(-78, -94, 156, 46, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-76, -54, 152, 8);
+
+        // Đôi mắt vàng-đỏ lóe sáng + Mũi vuông bọc Haki đen bóng!
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.fillRect(ex - 15, -28, 30, 13);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(ex - 7, -26, 14, 9);
+          ctx.fillStyle = '#ef4444'; ctx.fillRect(ex - 3, -24, 6, 5);
+        });
+        ctx.fillStyle = 'rgba(250,204,21,0.86)'; ctx.fillRect(-220, -23, 440, 4);
+        ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5;
+        ctx.fillRect(-22, -4, 70, 36); ctx.strokeRect(-22, -4, 70, 36);
+
+        // Song kiếm Haki đen-đỏ-vàng bắt chéo
+        drawBlackKatana(ctx, -118, 108, -0.32, 2.35, true);
+        drawBlackKatana(ctx, 118, 108, -2.82, 2.35, true);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'YONTORYU: CỰC HẠN AMANEDACHI!!', 'THỨC TỈNH HẮC VÂN — CP0 BẠCH TỬ THẦN GIÁNG LÂM!!', '#fef08a', cp);
+        return;
+      }
+
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#dc2626', 'burst'); return; }
+
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.42) {
+        const sp = fp / 0.42;
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.65)'; ctx.fillRect(0, 0, W, H);
+        // Cơn bão trảm X + Siêu đĩa Hắc Vân nuốt trọn sân đấu!
+        drawDarkAmanedachi(ctx, tx, ty, 130 + sp * 340, tick * 1.8, 0.98);
+        drawBlackWindArc(ctx, tx - 90, ty, 1, 128, -0.35, 0.95);
+        drawBlackWindArc(ctx, tx + 90, ty, -1, 128, 0.35, 0.95);
+        drawBolt(ctx, 20, ty + 48, W - 20, ty - 48, '#facc15', 4.5, 24);
+        ANIME_FX.banner(ctx, W, H, 'HẮC PHONG TỨ ĐAO LƯU!!', 'XÉ RÁCH BẦU TRỜI EGGHEAD TRONG MỘT NHÁT CHÉM', '#ef4444', sp);
+      } else {
+        const ep = Math.max(0, (fp - 0.42) / 0.58);
+        const r = 180 + ep * 320;
+        const bg = ctx.createRadialGradient(tx, 250, 20, tx, 250, r);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.26, '#fef08a');
+        bg.addColorStop(0.56, 'rgba(220, 38, 38, 0.94)'); bg.addColorStop(0.84, 'rgba(9, 9, 11, 0.94)');
+        bg.addColorStop(1, 'rgba(9, 9, 11, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+
+        drawDarkAmanedachi(ctx, tx, 250, 195 + ep * 270, tick * 2.0, Math.max(0.25, 1 - ep * 0.4));
+        for (let b = 0; b < 10; b++) {
+          drawBolt(ctx, tx, 250, b % 2 ? 0 : W, 20 + b * 40, b % 2 ? '#ef4444' : '#facc15', 4.5, 28);
+        }
+        ctx.strokeStyle = `rgba(254,240,138,${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 110 + ep * 490, 28 + ep * 84, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#ef4444', 34);
+        ANIME_FX.banner(ctx, W, H, 'CỰC HẠN AMANEDACHI — ĐOẠN MỆNH!!', 'CP0 THỨC TỈNH · KHÔNG MỘT KẺ NÀO SỐNG SÓT!!', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
