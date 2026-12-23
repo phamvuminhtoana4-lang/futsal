@@ -3404,6 +3404,339 @@ registerStrawHat('katakuri', {
     ANIME_FX.banner(ctx, W, H, 'CHIKARA MOCHI!!', 'LIÊN HOÀN NẮM ĐẤM HAKI VŨ TRANG', '#f472b6', 0.5);
   }
 });
+ // -------------------------------------------------------------------------
+// 20. KATAKURI V2 (DOUGH AWAKENED) — FULL BỘ CHIÊU MOCHI V2 BLOX FRUITS
+// -------------------------------------------------------------------------
+(function registerKatakuriV2() {
+  registerStrawHat('katakuri_v2', {
+    name: 'KATAKURI V2 (DOUGH AWK)',
+    shortName: 'KATAKURI V2',
+    role: 'Mochi V2 · Blox Fruits',
+    themeColor: '#f8fafc',
+    secondaryColor: '#ec4899',
+    speed: 6.1, jumpForce: 14.3, maxHp: 130,
+    skillLabels: { k: '🌊 PASTRY X', u: '🍩 CLOTHESLINE', i: '💥 FUSILLADE' },
+    ultMeta: {
+      title: 'DOUGH FIST FUSILLADE (V)!!',
+      shortTitle: 'Dough V Fusillade',
+      subtitle: 'TRÁI MOCHI THỨC TỈNH · BLOX FRUITS AWAKENED',
+      bg1: '#3b0764', bg2: '#f472b6'
+    },
+
+    onTick(f, opp, api) {
+      // Giảm thời gian hiệu ứng sóng mặt đất Pastry River (X)
+      if (f.pastryRiver && f.pastryRiver.life > 0) f.pastryRiver.life--;
+
+      // Lướt (L) => Hóa Scorching Donut (F) phun lửa + bột Mochi!
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        api.spawnParticles(f.x - f.facing * 12, f.y - 26, '#fff7ed', 4, 3);
+        api.spawnParticles(f.x - f.facing * 16, f.y - 22, '#f97316', 3, 3.5);
+      }
+
+      // Hiệu ứng KÉO & HẤT TUNG y hệt chiêu X (Pastry River) trong Blox Fruits!
+      if (f.state === 'skill1' && f.stateTick === 8) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -20 && dx < 240 && opp.state !== 'guard') {
+          const pullTarget = Math.max(54, Math.min(api.W - 54, f.x + f.facing * 62));
+          opp.x = opp.x + (pullTarget - opp.x) * 0.72;
+          opp.vy = -7.8;
+          opp.onGround = false;
+          api.spawnParticles(opp.x, opp.y - 30, '#fef3c7', 14, 5.5);
+          api.addFloatText(opp.x, opp.y - 96, 'DÍNH MOCHI!', '#fbcfe8', 13);
+        }
+      }
+
+      // Chiêu C (Piercing Clothesline): Lăn kéo đối thủ đi theo bánh xe rồi đập xuống cuối chiêu!
+      if (f.state === 'skill2') {
+        if (f.stateTick >= 6 && f.stateTick <= 22) {
+          if (f.stateTick % 3 === 0) api.spawnParticles(f.x - f.facing * 14, f.y - 18, '#fef3c7', 4, 4);
+          const dist = Math.abs(opp.x - f.x);
+          if (dist < 88 && opp.state !== 'guard') {
+            opp.x = Math.max(52, Math.min(api.W - 52, f.x + f.facing * 42));
+            opp.y = Math.min(api.GROUND_Y, f.y - 14);
+          }
+        }
+        // Nhịp đập đất kết thúc Piercing Clothesline!
+        if (f.stateTick === 25) {
+          api.spawnParticles(f.x + f.facing * 35, api.GROUND_Y - 6, '#fffbeb', 18, 7);
+          api.spawnParticles(f.x + f.facing * 35, api.GROUND_Y - 6, '#ec4899', 10, 5);
+          api.SFX.hit();
+        }
+      }
+    },
+
+    // Vẽ Sóng Gai Mochi (Pastry River X) & Vòng Donut lơ lửng sau lưng Katakuri V2
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Vẽ sóng gai Mochi trắng-kem trồi lên từ mặt đất (Chiêu X Pastry River)
+      if (f.pastryRiver && f.pastryRiver.life > 0) {
+        const pr = f.pastryRiver;
+        const a = Math.min(1, pr.life / 12);
+        const prog = 1 - pr.life / pr.maxLife;
+        ctx.save();
+        ctx.globalAlpha = a;
+        // Sông bột Mochi trắng chảy dọc mặt đất
+        const rx = pr.dir === 1 ? pr.x : pr.x - 220;
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(rx, GROUND_Y - 12, 220, 14);
+        ctx.strokeStyle = '#d97706'; ctx.lineWidth = 2;
+        ctx.strokeRect(rx, GROUND_Y - 12, 220, 14);
+
+        // 5 cột gai Mochi bọc Haki tím-đen chĩa lên hất đối thủ!
+        for (let i = 0; i < 5; i++) {
+          const sx = pr.x + pr.dir * (36 + i * 42);
+          const sh = (44 + (i % 2) * 24) * Math.sin(Math.min(1, prog * 2.2) * Math.PI * 0.65);
+          ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#111827'; ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(sx - 15, GROUND_Y);
+          ctx.lineTo(sx, GROUND_Y - sh - 22);
+          ctx.lineTo(sx + 15, GROUND_Y);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          // Mũi nhọn bọc Haki Vũ Trang đen viền hồng
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath();
+          ctx.moveTo(sx - 7, GROUND_Y - sh * 0.55);
+          ctx.lineTo(sx, GROUND_Y - sh - 22);
+          ctx.lineTo(sx + 7, GROUND_Y - sh * 0.55);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 2. Vòng Donut Mochi Thức Tỉnh xoay nhẹ phía sau lưng (đặc trưng Dough V2!)
+      if (f.state !== 'dash' && f.state !== 'skill2') {
+        const ox = f.x - f.facing * 26;
+        const oy = f.y - 68 + Math.sin(f.animTick * 0.14) * 5;
+        ctx.save();
+        ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(ox, oy, 15, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(ox, oy, 19, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+    },
+
+    moves: {
+      // J1, J2: Đấm Mochi nhanh giữ mục tiêu cực dính
+      attack1: { dur: 14, active: [3, 9], dmg: 8, reach: 88, kbX: 2.2, kbY: -2.0, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2' },
+      attack2: { dur: 16, active: [4, 10], dmg: 10, reach: 96, kbX: 2.8, kbY: -3.5, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3' },
+      // J3: MISSILE JAB (Z) — Phóng nắm đấm Mochi Haki tầm xa hất nhẹ!
+      attack3: { dur: 22, active: [6, 14], dmg: 16, reach: 148, kbX: 9.5, kbY: -6.5, mpGain: 13, hitstop: 7, shake: 7, next: null },
+
+      // K: PASTRY RIVER (X) — Trải sông gai Mochi kéo đối thủ vào & hất tung nối thẳng J hoặc U!
+      skill1: {
+        dur: 22, active: [6, 15], dmg: 17, reach: 225, kbX: 1.0, kbY: -7.5, mpCost: 22, mpGain: 6,
+        hitstop: 5, shake: 7, next: 'attack1',
+        label: '🌊 PASTRY RIVER (X)!!',
+        onStart(f, opp, api) {
+          f.pastryRiver = { x: f.x + f.facing * 12, dir: f.facing, life: 28, maxLife: 28 };
+          api.spawnParticles(f.x + f.facing * 45, api.GROUND_Y - 8, '#fef3c7', 16, 6);
+        }
+      },
+
+      // U: PIERCING CLOTHESLINE (C) — Bánh xe Donut gai lăn kéo nhiều hit rồi đập xuống đất!
+      skill2: {
+        dur: 32, active: [5, 26], dmg: 5, reach: 102, lunge: 12.2, kbX: 4.5, kbY: -3.2,
+        mpCost: 35, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🍩 PIERCING CLOTHESLINE (C)!!'
+      },
+
+      // I: DOUGH FIST FUSILLADE (V) — Nhốt xoáy bột Mochi + 8 cổng đấm liên hoàn kết liễu!
+      ult: { dmg: 54, kbX: 22, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 68, 76, 84, 94, 108] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(0, 0, 64, 64);
+      // Vầng hào quang Donut V2 sau đầu
+      ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(32, 32, 27, 0, Math.PI * 2); ctx.stroke();
+      // Tóc gai đỏ tía rực sáng
+      ctx.fillStyle = '#be185d'; ctx.fillRect(10, 4, 44, 22);
+      ctx.fillStyle = '#e5b892'; ctx.fillRect(16, 18, 32, 22);
+      // Mắt Haki Quan Sát đỏ rực lóe tia hồng
+      ctx.fillStyle = '#ff2a55'; ctx.fillRect(19, 25, 9, 5); ctx.fillRect(36, 25, 9, 5);
+      ctx.fillStyle = '#fff'; ctx.fillRect(22, 26, 3, 3); ctx.fillRect(39, 26, 3, 3);
+      // Khăn quàng lông trắng viền hồng + Gi-lê đen
+      ctx.fillStyle = '#fffbeb'; ctx.fillRect(10, 36, 44, 15);
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(10, 48, 44, 3);
+      ctx.fillStyle = '#111827'; ctx.fillRect(6, 51, 52, 13);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+
+      // 1. Dạng Lướt F: SCORCHING DONUT (Bánh xe Mochi bốc lửa đỏ cam!)
+      if (f.state === 'dash') {
+        ctx.save();
+        ctx.translate(0, -30);
+        ctx.rotate(t * 0.55);
+        // Lửa bao quanh bánh xe
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+        // Lõi bánh Donut trắng kem
+        ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      // 2. Dạng Chiêu C: PIERCING CLOTHESLINE (Bánh xe Donut Gai Haki khổng lồ!)
+      if (f.state === 'skill2') {
+        ctx.save();
+        ctx.translate(0, -38);
+        ctx.rotate(t * 0.52);
+        // Thân bánh Donut trắng kem siêu to
+        ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 15;
+        ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.stroke();
+        // 8 Gai Haki đen nhọn xoay tít mù
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.fillStyle = '#111827';
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a - 0.18) * 32, Math.sin(a - 0.18) * 32);
+          ctx.lineTo(Math.cos(a) * 50, Math.sin(a) * 50);
+          ctx.lineTo(Math.cos(a + 0.18) * 32, Math.sin(a + 0.18) * 32);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+        return;
+      }
+
+      // 3. Dáng đứng chiến đấu của Katakuri V2
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.44) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.44) * 12) : 0;
+
+      ctx.fillStyle = '#111827'; ctx.fillRect(-10 - leg, -32 + bob, 9, 32); ctx.fillRect(2 + leg, -32 + bob, 9, 32);
+      ctx.fillStyle = '#e5b892'; ctx.fillRect(-15, -62 + bob, 30, 32);
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(-12, -56 + bob, 9, 18); // hình xăm hồng rực
+      ctx.fillStyle = '#111827'; ctx.fillRect(-17, -62 + bob, 9, 26); ctx.fillRect(8, -62 + bob, 9, 26);
+      // Khăn lông trắng + Đầu + Tóc gai đỏ tía
+      ctx.fillStyle = '#fffbeb'; ctx.fillRect(-14, -68 + bob, 28, 12);
+      ctx.fillStyle = '#e5b892'; ctx.fillRect(-10, -80 + bob, 20, 14);
+      ctx.fillStyle = '#be185d'; ctx.fillRect(-15, -91 + bob, 30, 15);
+      ctx.fillStyle = '#ff2a55'; ctx.fillRect(4, -74 + bob, 5, 3);
+
+      // Hiệu ứng đòn đánh: Missile Jab (J3) kéo dài tay Mochi khổng lồ!
+      if (f.state === 'attack3' && f.stateTick >= 6 && f.stateTick <= 14) {
+        ctx.fillStyle = '#fffbeb'; ctx.fillRect(12, -54 + bob, 96, 16);
+        ctx.fillStyle = '#111827'; ctx.fillRect(98, -68 + bob, 44, 44);
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3; ctx.strokeRect(98, -68 + bob, 44, 44);
+        // Vòng sóng xung kích màu kem
+        ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(98, -46 + bob, 10, 28, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.state === 'attack1' || f.state === 'attack2') {
+        ctx.fillStyle = '#fffbeb'; ctx.fillRect(10, -52 + bob, 44, 14);
+        ctx.fillStyle = '#18181b'; ctx.fillRect(42, -56 + bob, 22, 22);
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2; ctx.strokeRect(42, -56 + bob, 22, 22);
+      } else {
+        // Hai nắm tay bọc bột Mochi nhỏ giọt trắng kem
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath(); ctx.arc(16, -42 + bob, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 2; ctx.stroke();
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt Katakuri V2 bùng nổ Haki Quan Sát + Hào quang Trái Mochi V2
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#9d174d'); g.addColorStop(0.55, '#3b0764'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(254,243,199,0.45)', 34);
+
+        // Vòng xoáy Mochi V2 trắng kem xoay quanh nền
+        for (let i = 0; i < 6; i++) {
+          const a = tick * 0.08 + (i / 6) * Math.PI * 2;
+          const rx = W / 2 + Math.cos(a) * 235, ry = H / 2 + Math.sin(a) * 135;
+          ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 14;
+          ctx.beginPath(); ctx.arc(rx, ry, 34, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(rx, ry, 42, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+        // Tóc gai đỏ tía dữ tợn
+        ctx.fillStyle = '#be185d'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-82, -26); ctx.lineTo(-98, -104); ctx.lineTo(-46, -80); ctx.lineTo(-22, -130);
+        ctx.lineTo(14, -86); ctx.lineTo(52, -124); ctx.lineTo(92, -90); ctx.lineTo(78, -26); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Khuôn mặt cel-shaded + Đôi mắt Haki Quan Sát lóe tia sáng ngang!
+        ctx.fillStyle = '#e5b892';
+        ctx.beginPath(); ctx.moveTo(-62, -40); ctx.lineTo(62, -40); ctx.lineTo(52, 42); ctx.lineTo(-52, 42); ctx.closePath(); ctx.fill(); ctx.stroke();
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#ff2a55'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(ex, -10, 17, 8, ex < 0 ? 0.2 : -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fff'; ctx.fillRect(ex - 4, -12, 8, 4);
+        });
+        // Tia lóe Haki đỏ rực quét ngang mắt
+        ctx.fillStyle = 'rgba(255,42,85,0.75)';
+        ctx.fillRect(-170, -13, 340, 5);
+        // Khăn quàng lông trắng viền hồng
+        ctx.fillStyle = '#fffbeb'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.roundRect(-88, 14, 176, 88, 22); ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'DOUGH FIST FUSILLADE (V)!!', 'KATAKURI V2 · MOCHI THỨC TỈNH BLOX FRUITS', '#f472b6', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG HỒNG
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#ec4899', 'burst'); return; }
+
+      // CẢNH 3: NHỐT TRONG XOÁY BỘT MOCHI + 8 CỔNG DONUT ĐẤM LIÊN HOÀN + VỤ NỔ KẾT LIỄU!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      // Vòng xoáy bột Mochi khổng lồ dính chặt trên mặt sàn (giống chiêu V Blox Fruits)
+      ctx.fillStyle = '#fffbeb'; ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.ellipse(tx, 382, 160 + fp * 40, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(tx, 382, 110 + Math.sin(tick * 0.5) * 10, 16, 0, 0, Math.PI * 2); ctx.stroke();
+
+      if (fp < 0.72) {
+        // 8 Cổng Donut vây thành hình vòm bắn hàng loạt Nắm Đấm Haki liên hoàn!
+        for (let i = 0; i < 8; i++) {
+          const ang = Math.PI + (i / 7) * Math.PI;
+          const rx = tx + Math.cos(ang) * 215;
+          const ry = 320 + Math.sin(ang) * 215;
+
+          ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 12;
+          ctx.beginPath(); ctx.arc(rx, ry, 28, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(rx, ry, 34, 0, Math.PI * 2); ctx.stroke();
+
+          // Nắm đấm phóng ra thụt vào liên tục theo nhịp cực dồn dập!
+          const cycle = ((fp * 9 + i * 0.37) % 1);
+          const reach = Math.sin(cycle * Math.PI);
+          const fx = rx + (tx - rx) * reach;
+          const fy = ry + (ty - ry) * reach;
+
+          ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 18;
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(fx, fy); ctx.stroke();
+          ctx.fillStyle = '#111827'; ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 4;
+          ctx.fillRect(fx - 22, fy - 22, 44, 44); ctx.strokeRect(fx - 22, fy - 22, 44, 44);
+        }
+      } else {
+        // Đòn cuối V: CỘT BỘT MOCHI & VỤ NỔ HAKI HỒNG-TRẮNG KHỔNG LỒ!
+        const ep = (fp - 0.72) / 0.28;
+        const r = 90 + ep * 210;
+        const bg = ctx.createRadialGradient(tx, 310, 15, tx, 310, r);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#fef3c7'); bg.addColorStop(0.75, '#ec4899'); bg.addColorStop(1, 'rgba(157,23,77,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 310, r, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = `rgba(254,243,199,${1 - ep * 0.6})`; ctx.lineWidth = 14 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 80 + ep * 380, 24 + ep * 65, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#fffbeb', 22);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'DOUGH FIST FUSILLADE!!', 'LIÊN HOÀN ĐẤM MOCHI THỨC TỈNH', '#fbcfe8', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
