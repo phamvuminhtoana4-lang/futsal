@@ -41668,6 +41668,2126 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 69. KOZUKI ODEN (NHỊ KIẾM LƯU · ENMA, AME NO HABAKIRI & NỒI DẦU SÔI)
+// -------------------------------------------------------------------------
+(function registerOden() {
+  function safeBoltO(ctx, x1, y1, x2, y2, col, w, jitter) {
+    if (typeof drawBolt === 'function') {
+      drawBolt(ctx, x1, y1, x2, y2, col, w, jitter);
+      return;
+    }
+    const segs = 5;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w || 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      ctx.lineTo(
+        x1 + (x2 - x1) * t + (Math.random() - 0.5) * (jitter || 14),
+        y1 + (y2 - y1) * t + (Math.random() - 0.5) * (jitter || 14)
+      );
+    }
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function pushFx(f, fx) {
+    if (!f.odnFx) f.odnFx = [];
+    f.odnFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushGhost(f, x, y, facing, awake) {
+    if (!f.odnGhosts) f.odnGhosts = [];
+    f.odnGhosts.push({ x, y, facing, awake: !!awake, life: 12, maxLife: 12 });
+  }
+
+  function drawRingO(ctx, cx, cy, r, a, c1, c2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 14 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c1;
+    ctx.lineWidth = Math.max(1.4, 7 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c2;
+    ctx.lineWidth = Math.max(1, 2.8 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawArcO(ctx, x, y, dir, flip, r, a, c1, c2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, flip ? -1 : 1);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 17 * a);
+    ctx.beginPath(); ctx.arc(0, 0, r, -0.95, 0.85); ctx.stroke();
+    ctx.strokeStyle = c1; ctx.lineWidth = Math.max(1.4, 8.8 * a);
+    ctx.beginPath(); ctx.arc(2, 0, r, -0.88, 0.78); ctx.stroke();
+    ctx.strokeStyle = c2; ctx.lineWidth = Math.max(1, 3.2 * a);
+    ctx.beginPath(); ctx.arc(4, 0, r, -0.75, 0.65); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ dấu chém chữ X đặc trưng (Enma tím + Ame no Habakiri vàng trắng)
+  function drawTogenCross(ctx, cx, cy, size, rot, a, cLeft, cRight) {
+    const s = Math.max(14, size);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot || 0);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    const specs = [
+      { ang: -Math.PI / 4, col: cLeft || '#a855f7', core: '#f3e8ff' },
+      { ang: Math.PI / 4, col: cRight || '#facc15', core: '#fefce8' }
+    ];
+    specs.forEach(({ ang, col, core }) => {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(3, 20 * a);
+      ctx.beginPath(); ctx.moveTo(-s, 0); ctx.lineTo(s, 0); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, 10 * a);
+      ctx.beginPath(); ctx.moveTo(-s * 0.95, 0); ctx.lineTo(s * 0.95, 0); ctx.stroke();
+      ctx.strokeStyle = core; ctx.lineWidth = Math.max(1, 3.6 * a);
+      ctx.beginPath(); ctx.moveTo(-s * 0.86, 0); ctx.lineTo(s * 0.86, 0); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  registerStrawHat('kozuki_oden', {
+    name: 'KOZUKI ODEN (NHỊ KIẾM LƯU)',
+    shortName: 'ODEN',
+    role: 'Samurai Wano · Enma / Habakiri & Sẹo Chữ X',
+    themeColor: '#9333ea',
+    secondaryColor: '#f59e0b',
+    speed: 8.4, jumpForce: 16.0, maxHp: 196,
+    skillLabels: { k: '⚔️ THẬP QUYỀN', u: '🌊 BẠCH LANG', i: '🔥 TOGEN TOTSUKA' },
+    ultMeta: {
+      title: 'ODEN NITORYU: TOGEN TOTSUKA!!',
+      shortTitle: 'Đào Nguyên Thập Quyền',
+      subtitle: 'KOZUKI ODEN · NHỊ KIẾM RYOU & HUYỀN THOẠI 1 GIỜ',
+      bg1: '#3b0764', bg2: '#ea580c'
+    },
+
+    onTick(f, opp, api) {
+      const W = (api && api.W) ? api.W : 960;
+      const maxHp = f.maxHp || 196;
+      const st = f.state || 'idle';
+
+      // Khởi tạo sạch đầu trận
+      if (f.animTick <= 1 || typeof f.odnRyou !== 'number') {
+        f.odnRyou = 35;
+        f.odnPotBuff = 0;         // 5s Ý Chí Đun Sôi sau Ulti
+        f.odnMark = null;         // Ấn Sẹo Chữ X trên người địch
+        f.odnDelayedSlash = null; // Nổ chậm chữ X sau khi lướt K xuyên người
+        f.odnFx = [];
+        f.odnGhosts = [];
+        f.odnPrevOppHp = opp.hp || 0;
+        f.odnPrevSelfHp = f.hp || maxHp;
+        f.odnArmorCd = 0;
+        f.odnGuardChipCd = 0;
+        f.odnBonusUsed = 0;
+        f.odnTotsukaFired = false;
+        f.odnOppX = opp.x;
+        f.odnOppY = opp.y;
+      }
+
+      // Reset khi qua hiệp mới
+      if ((opp.hp || 0) > f.odnPrevOppHp + 20 || (f.hp || 0) > f.odnPrevSelfHp + 30) {
+        f.odnRyou = 35;
+        f.odnPotBuff = 0;
+        f.odnMark = null;
+        f.odnDelayedSlash = null;
+        f.odnArmorCd = 0;
+      }
+
+      f.odnOppX = opp.x;
+      f.odnOppY = opp.y;
+      if (f.odnArmorCd > 0) f.odnArmorCd--;
+      if (f.odnGuardChipCd > 0) f.odnGuardChipCd--;
+      if (f.odnPotBuff > 0) f.odnPotBuff--;
+
+      const boiling = f.hp < maxHp * 0.40 || f.odnPotBuff > 0;
+      const awake = f.odnRyou >= 70 || f.odnPotBuff > 0;
+
+      // Tự tích Haki Ryou (Nồi Dầu Sôi tăng gấp đôi tốc độ!)
+      if (f.hp > 0 && st !== 'ko' && st !== 'dead' && f.animTick % (boiling ? 11 : 22) === 0) {
+        f.odnRyou = Math.min(100, f.odnRyou + 1);
+      }
+
+      // NỘI TẠI: NỒI DẦU SÔI — Giảm 25% DMG (hoàn tối đa 10 DMG/đòn) khi HP < 40% hoặc đang bật Buff sau Ulti!
+      if (boiling && f.hp > 0 && f.hp < f.odnPrevSelfHp && f.odnArmorCd <= 0) {
+        const loss = f.odnPrevSelfHp - f.hp;
+        if (loss <= 36) {
+          const reduce = Math.min(10, Math.max(2, Math.round(loss * 0.25)));
+          f.hp = Math.min(maxHp, f.hp + reduce);
+          f.odnRyou = Math.min(100, f.odnRyou + 5);
+          f.odnArmorCd = 22;
+          pushFx(f, { type: 'ring', x: f.x, y: f.y - 46, r: 58, life: 13, maxLife: 13, c1: '#f97316', c2: '#fde047' });
+          api.spawnParticles(f.x, f.y - 46, '#f97316', 10, 5.2);
+          api.addFloatText(f.x, f.y - 130, `🔥 NỒI DẦU SÔI -${reduce}`, '#fdba74', 11);
+        }
+      }
+
+      // Hào quang Enma tím-vàng cuộn quanh 2 thanh kiếm
+      if (f.animTick % (awake ? 4 : 8) === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * (awake ? 64 : 42),
+          f.y - 24 - Math.random() * 62,
+          Math.random() < 0.55 ? '#a855f7' : (boiling ? '#f97316' : '#facc15'),
+          awake ? 2 : 1,
+          awake ? 4.4 : 2.8
+        );
+      }
+
+      // Lướt để lại tàn ảnh samurai
+      if ((st === 'dash' || st === 'skill1') && f.stateTick % 2 === 0) {
+        pushGhost(f, f.x, f.y, f.facing, awake);
+      }
+
+      // =================================================================
+      // NỔ CHẬM KIỂU SAMURAI SAU KHI LƯỚT XUYÊN BẰNG K (TOGEN TOTSUKA)
+      // =================================================================
+      if (f.odnDelayedSlash) {
+        f.odnDelayedSlash.delay--;
+        if (f.odnDelayedSlash.delay <= 0) {
+          const ds = f.odnDelayedSlash;
+          f.odnDelayedSlash = null;
+          const distToSlash = Math.abs(opp.x - ds.x);
+          pushFx(f, { type: 'crossBig', x: ds.x, y: ds.y, size: ds.detonated ? 128 : 94, life: 22, maxLife: 22 });
+          pushFx(f, { type: 'ring', x: ds.x, y: ds.y, r: ds.detonated ? 115 : 85, life: 18, maxLife: 18, c1: '#a855f7', c2: '#fde047' });
+          api.spawnParticles(ds.x, ds.y, '#a855f7', ds.detonated ? 24 : 14, 8.2);
+          api.spawnParticles(ds.x, ds.y, '#facc15', ds.detonated ? 18 : 10, 7.6);
+
+          if (distToSlash <= 145 && opp.hp > 1 && opp.state !== 'ult') {
+            if (ds.detonated) {
+              const ex = opp.state === 'guard' ? 7 : 14;
+              opp.hp = Math.max(1, opp.hp - ex);
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 8);
+              f.odnRyou = Math.min(100, f.odnRyou + 20);
+              f.odnPrevOppHp = opp.hp;
+              api.addFloatText(opp.x, opp.y - 138, `⚔️ XÉ SẸO CHỮ X!! +${ex} DMG -8 MP`, '#fef08a', 15);
+            } else {
+              const ex = opp.state === 'guard' ? 3 : 7;
+              opp.hp = Math.max(1, opp.hp - ex);
+              f.odnPrevOppHp = opp.hp;
+              api.addFloatText(opp.x, opp.y - 126, `💜 DƯ CHẤN ENMA +${ex}`, '#d8b4fe', 12);
+            }
+          }
+        }
+      }
+
+      // Chiêu U (Đào Nguyên Bạch Lang): kéo nhẹ địch bám theo chuỗi 4 hit
+      if (st === 'skill2' && f.stateTick >= 4 && f.stateTick <= 18) {
+        const dx = opp.x - (f.x + f.facing * 56);
+        if (Math.abs(opp.x - f.x) < 250 && opp.state !== 'guard' && opp.state !== 'ult') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.22, 5.5);
+          opp.x = Math.max(48, Math.min(W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushFx(f, {
+            type: 'arc',
+            x: f.x + f.facing * 28,
+            y: f.y - 46 - (f.stateTick % 8 === 0 ? 12 : 0),
+            dir: f.facing,
+            flip: f.stateTick % 8 === 0,
+            c1: f.stateTick % 8 === 0 ? '#a855f7' : '#f59e0b',
+            c2: f.stateTick % 8 === 0 ? '#f3e8ff' : '#fef9c3',
+            life: 12, maxLife: 12
+          });
+        }
+      }
+
+      // Bào MP đối thủ khi cố đỡ đòn Enma / Habakiri
+      if (
+        opp.state === 'guard' && f.odnGuardChipCd <= 0 &&
+        (st === 'attack3' || st === 'skill1' || st === 'skill2') &&
+        Math.abs(opp.x - f.x) < 220 && f.stateTick >= 3 && f.stateTick <= 12
+      ) {
+        f.odnGuardChipCd = 16;
+        const drain = awake ? 4 : 3;
+        if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - drain);
+        api.addFloatText(opp.x, opp.y - 116, `⚔️ PHÁ THẾ RYOU -${drain} MP`, '#d8b4fe', 11);
+      }
+
+      // Chiêu cuối (I): Bật Ý Chí Đun Sôi 5s + nổ cộng thêm nếu Enma thức tỉnh / có Sẹo Chữ X!
+      if (st === 'ult') {
+        if (f.stateTick === 1) {
+          api.addFloatText(f.x, f.y - 138, '⚔️ ODEN NITORYU — TOGEN TOTSUKA!!', '#fef08a', 15);
+        }
+        if (f.stateTick === 116) {
+          const hadMark = !!(f.odnMark && f.odnMark.life > 0);
+          f.odnPotBuff = 300; // 5 giây Ý Chí Đun Sôi!
+          f.odnRyou = 100;
+          if ((awake || hadMark) && opp.hp > 1) {
+            const ex = 24;
+            opp.hp = Math.max(1, opp.hp - ex);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 12);
+            f.odnPrevOppHp = opp.hp;
+            api.spawnParticles(opp.x, opp.y - 50, '#a855f7', 26, 9.0);
+            api.spawnParticles(opp.x, opp.y - 50, '#facc15', 22, 8.6);
+            api.addFloatText(opp.x, opp.y - 140, '🔥 THẬP QUYỀN CỰC HẠN! +24 DMG -12 MP', '#fef08a', 15);
+          }
+          f.odnMark = { x: opp.x, y: opp.y - 48, life: 300 };
+          api.addFloatText(f.x, f.y - 122, '🔥 Ý CHÍ ĐUN SÔI (5s)!', '#fdba74', 12);
+        }
+      }
+
+      // Xác nhận trúng đòn thật -> cộng Ryou, gắn Sẹo Chữ X & nổ Enma!
+      if (
+        (opp.hp || 0) < f.odnPrevOppHp &&
+        f.odnPrevOppHp - (opp.hp || 0) < 56 &&
+        (st.startsWith('attack') || st === 'skill1' || st === 'skill2')
+      ) {
+        const maxBonus = st === 'skill2' ? 2 : 1;
+        if (f.odnBonusUsed < maxBonus) {
+          f.odnBonusUsed++;
+          f.odnRyou = Math.min(100, f.odnRyou + (st === 'attack3' ? 14 : 8));
+
+          if (awake) {
+            const ex = st === 'attack3' ? 9 : (st === 'skill2' ? 3 : 5);
+            if (opp.hp > 1 && st !== 'skill1') {
+              opp.hp = Math.max(1, opp.hp - ex);
+              pushFx(f, { type: 'crossSmall', x: opp.x, y: opp.y - 48, size: 46, life: 12, maxLife: 12 });
+              api.addFloatText(opp.x, opp.y - 122, `💜 ENMA RYOU +${ex}`, '#e9d5ff', 12);
+            }
+          }
+
+          if (st === 'attack3' || st === 'skill2') {
+            f.odnMark = { x: opp.x, y: opp.y - 48, life: 300 };
+            api.addFloatText(opp.x, opp.y - 108, '✕ GẮN SẸO CHỮ X!', '#facc15', 11);
+          }
+        }
+      }
+
+      // Duy trì Ấn Sẹo Chữ X bám theo mục tiêu
+      if (f.odnMark && f.odnMark.life > 0) {
+        f.odnMark.life--;
+        f.odnMark.x = opp.x;
+        f.odnMark.y = opp.y - 48;
+      }
+
+      f.odnPrevOppHp = opp.hp || 0;
+      f.odnPrevSelfHp = f.hp || 0;
+
+      for (let i = f.odnGhosts.length - 1; i >= 0; i--) {
+        f.odnGhosts[i].life--;
+        if (f.odnGhosts[i].life <= 0) f.odnGhosts.splice(i, 1);
+      }
+      for (let i = f.odnFx.length - 1; i >= 0; i--) {
+        f.odnFx[i].life--;
+        if (f.odnFx[i].life <= 0) f.odnFx.splice(i, 1);
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      const ryou = f.odnRyou || 0;
+      const boiling = f.hp < (f.maxHp || 196) * 0.40 || (f.odnPotBuff || 0) > 0;
+      const awake = ryou >= 70 || (f.odnPotBuff || 0) > 0;
+
+      // Vòng hào quang Ryou / Nồi Dầu Sôi dưới chân Oden
+      drawRingO(
+        ctx, f.x, GROUND_Y - 2,
+        awake ? 56 : 42,
+        awake ? 0.85 : 0.45,
+        boiling ? '#f97316' : '#9333ea',
+        awake ? '#fef08a' : '#e9d5ff',
+        true
+      );
+      if (awake && f.animTick % 2 === 0) {
+        safeBoltO(ctx, f.x - 32, f.y - 52, f.x + 34, f.y - 36, '#09090b', 4, 12);
+        safeBoltO(ctx, f.x - 32, f.y - 52, f.x + 34, f.y - 36, '#a855f7', 2, 10);
+      }
+
+      // Thanh HAKI RYOU & trạng thái ENMA / NỒI DẦU SÔI
+      ctx.save();
+      const bx = f.x - 34, by = f.y - 122;
+      ctx.fillStyle = 'rgba(24,0,36,0.9)';
+      ctx.strokeStyle = boiling ? '#f97316' : (awake ? '#facc15' : '#a855f7');
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, 68, 8);
+      ctx.fillStyle = boiling ? '#f97316' : (awake ? '#a855f7' : '#7e22ce');
+      ctx.fillRect(bx + 1, by + 1, Math.round(66 * (ryou / 100)), 6);
+      ctx.strokeRect(bx, by, 68, 8);
+      ctx.font = '900 8.5px Arial Black, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = boiling ? '#fde047' : '#e9d5ff';
+      const label = (f.odnPotBuff || 0) > 0
+        ? `ĐUN SÔI ${Math.ceil(f.odnPotBuff / 60)}s`
+        : (awake ? 'ENMA THỨC TỈNH' : `RYOU ${ryou}%`);
+      ctx.fillText(label, f.x, by - 4);
+      ctx.restore();
+
+      // Tàn ảnh lướt kiếm
+      (f.odnGhosts || []).forEach(gh => {
+        ctx.save();
+        ctx.globalAlpha = (gh.life / gh.maxLife) * 0.45;
+        ctx.fillStyle = gh.awake ? '#a855f7' : '#f97316';
+        ctx.beginPath(); ctx.ellipse(gh.x, gh.y - 46, 20, 38, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+
+      // Vết sẹo Chữ X phát sáng bám trên đối thủ
+      if (f.odnMark && f.odnMark.life > 0) {
+        const pulse = 0.72 + Math.sin(f.animTick * 0.25) * 0.25;
+        drawTogenCross(ctx, f.odnMark.x, f.odnMark.y, 32, 0, pulse, '#a855f7', '#facc15');
+        ctx.save();
+        ctx.font = '900 8px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('[K] XÉ SẸO', f.odnMark.x, f.odnMark.y - 38);
+        ctx.restore();
+      }
+
+      // Chờ nổ chậm chữ X sau khi lướt K
+      if (f.odnDelayedSlash) {
+        drawTogenCross(ctx, f.odnDelayedSlash.x, f.odnDelayedSlash.y, 58, 0, 0.55, '#c084fc', '#fef08a');
+      }
+
+      (f.odnFx || []).forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+        if (fx.type === 'arc') {
+          drawArcO(ctx, fx.x, fx.y, fx.dir, fx.flip, 62 + prog * 30, a, fx.c1 || '#a855f7', fx.c2 || '#f3e8ff');
+        } else if (fx.type === 'crossSmall') {
+          drawTogenCross(ctx, fx.x, fx.y, fx.size * (0.65 + prog * 0.55), 0, a, '#a855f7', '#facc15');
+        } else if (fx.type === 'crossBig') {
+          drawTogenCross(ctx, fx.x, fx.y, fx.size * (0.55 + prog * 0.75), 0, a, '#9333ea', '#facc15');
+        } else if (fx.type === 'ring') {
+          drawRingO(ctx, fx.x, fx.y, fx.r * (0.4 + prog * 1.0), a, fx.c1 || '#a855f7', fx.c2 || '#fde047', false);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Enma Trảm (sắc tím-đen)
+      attack1: {
+        dur: 10, active: [2, 6], dmg: 14, reach: 168, lunge: 5.0, kbX: 2.6, kbY: -1.8,
+        mpGain: 10, hitstop: 3, shake: 5, next: 'attack2',
+        onStart(f) {
+          f.odnBonusUsed = 0;
+          pushFx(f, { type: 'arc', x: f.x + f.facing * 26, y: f.y - 48, dir: f.facing, flip: false, c1: '#9333ea', c2: '#f3e8ff', life: 12, maxLife: 12 });
+        }
+      },
+      // J2: Ame no Habakiri (trắng-vàng)
+      attack2: {
+        dur: 12, active: [3, 8], dmg: 17, reach: 178, lunge: 5.4, kbX: 3.0, kbY: -4.8,
+        mpGain: 11, hitstop: 4, shake: 7, next: 'attack3',
+        onStart(f) {
+          f.odnBonusUsed = 0;
+          pushFx(f, { type: 'arc', x: f.x + f.facing * 28, y: f.y - 54, dir: f.facing, flip: true, c1: '#f59e0b', c2: '#fefce8', life: 12, maxLife: 12 });
+        }
+      },
+      // J3: Gunmodoki — Chém kép chữ X gắn Ấn Sẹo!
+      attack3: {
+        dur: 18, active: [4, 11], dmg: 24, reach: 205, lunge: 6.4, kbX: 7.4, kbY: -5.6,
+        mpGain: 15, hitstop: 7, shake: 12, next: null,
+        onStart(f, opp, api) {
+          f.odnBonusUsed = 0;
+          f.odnGuardChipCd = 0;
+          pushFx(f, { type: 'crossSmall', x: f.x + f.facing * 68, y: f.y - 50, size: 78, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 72, f.y - 50, '#a855f7', 14, 7.2);
+          api.spawnParticles(f.x + f.facing * 72, f.y - 50, '#facc15', 12, 6.8);
+          api.addFloatText(f.x, f.y - 122, '⚔️ GUNMODOKI!', '#fde047', 12);
+        }
+      },
+      // K: TOGEN TOTSUKA — Lướt xuyên đối thủ + nổ chậm 0.2s xé toạc Sẹo Chữ X!
+      skill1: {
+        dur: 18, active: [3, 11], dmg: 24, reach: 220, lunge: 0, kbX: 5.5, kbY: -4.2,
+        mpCost: 22, mpGain: 9, hitstop: 6, shake: 13, next: 'attack1',
+        label: '⚔️ TOGEN TOTSUKA!!',
+        onStart(f, opp, api) {
+          const W = (api && api.W) ? api.W : 960;
+          f.odnBonusUsed = 0;
+          f.odnGuardChipCd = 0;
+          const dir = opp.x >= f.x ? 1 : -1;
+          const slashX = opp.x;
+          const slashY = opp.y - 48;
+          const hasMark = !!(f.odnMark && f.odnMark.life > 0);
+          if (hasMark) f.odnMark = null;
+
+          // Lướt thẳng xuyên ra sau lưng đối thủ!
+          const nextX = Math.max(54, Math.min(W - 54, opp.x + dir * 92));
+          pushGhost(f, f.x, f.y, dir, true);
+          pushGhost(f, (f.x + nextX) / 2, f.y, dir, true);
+          f.x = nextX;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          // Gài vết chém nổ chậm kiểu samurai (0.2s = 12 frame)!
+          f.odnDelayedSlash = { x: slashX, y: slashY, delay: 12, detonated: hasMark };
+          pushFx(f, { type: 'crossSmall', x: slashX, y: slashY, size: 68, life: 13, maxLife: 13 });
+          api.spawnParticles(f.x, f.y - 48, '#a855f7', 16, 7.6);
+          api.addFloatText(f.x, f.y - 126, hasMark ? '⚔️ XÉ SẸO TOGEN!!' : '⚔️ ĐÀO NGUYÊN THẬP QUYỀN!', '#fef08a', 13);
+          api.SFX.dash();
+        }
+      },
+      // U: TOGEN SHIRATAKI — Quét thác nước liên hoàn 4 hit + gắn Sẹo Chữ X!
+      skill2: {
+        dur: 22, active: [4, 18], dmg: 7, reach: 240, lunge: 4.2, kbX: 1.8, kbY: -3.2,
+        mpCost: 24, hitstop: 2, shake: 9, multiHit: 4, next: 'attack1',
+        label: '🌊 ĐÀO NGUYÊN BẠCH LANG!!',
+        onStart(f, opp, api) {
+          f.odnBonusUsed = 0;
+          f.odnRyou = Math.min(100, f.odnRyou + 12);
+          api.spawnParticles(f.x + f.facing * 64, f.y - 50, '#facc15', 16, 6.8);
+          api.addFloatText(f.x, f.y - 126, '🌊 BẠCH LANG TRẢM!', '#fef08a', 12);
+          api.SFX.dash();
+        }
+      },
+      // I: Ulti — 88 DMG gốc (+24 DMG -12 MP khi Enma thức tỉnh / có Sẹo Chữ X + 5s Nồi Dầu Sôi!)
+      ult: { dmg: 88, kbX: 34, kbY: -16, mpCost: 70, ultDuration: 136, hitFrames: [56, 70, 84, 98, 120] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(0, 0, 64, 64);
+      const pg = ctx.createRadialGradient(32, 30, 5, 32, 30, 34);
+      pg.addColorStop(0, '#ea580c'); pg.addColorStop(0.55, '#581c87'); pg.addColorStop(1, '#09090b');
+      ctx.fillStyle = pg; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+
+      // Dải tóc quạt ngang trăng khuyết huyền thoại của Oden!
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(6, 17); ctx.quadraticCurveTo(32, 6, 58, 17);
+      ctx.lineTo(54, 24); ctx.quadraticCurveTo(32, 16, 10, 24);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Áo kimono cam đỏ & dây thừng shimenawa tím
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(10, 44, 44, 20);
+      ctx.fillStyle = '#f0c4a0'; ctx.beginPath(); ctx.moveTo(26, 44); ctx.lineTo(38, 44); ctx.lineTo(32, 58); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9333ea'; ctx.fillRect(10, 54, 44, 7);
+
+      // Khuôn mặt cương nghị & nụ cười rộng
+      ctx.fillStyle = '#f0c4a0'; ctx.fillRect(20, 20, 24, 26);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(22, 28, 7, 3.5); ctx.fillRect(35, 28, 7, 3.5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 37, 14, 5);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4; ctx.strokeRect(25, 37, 14, 5);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick, st = f.state || 'idle';
+      const awake = (f.odnRyou || 0) >= 70 || (f.odnPotBuff || 0) > 0;
+      const bob = st === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : 0;
+      const leg = st === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+      const swing = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+
+      // Nơ dây thừng Shimenawa khổng lồ màu tím-trắng sau lưng
+      ctx.fillStyle = '#7e22ce'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(-18, -42 + bob, 11, 14, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath(); ctx.ellipse(-20, -28 + bob, 6, 12, 0.25, 0, Math.PI * 2); ctx.fill();
+
+      // Chân & guốc gỗ Geta
+      ctx.fillStyle = '#f0c4a0';
+      ctx.fillRect(-10 - leg, -26 + bob, 8, 19);
+      ctx.fillRect(2 + leg, -26 + bob, 8, 19);
+      ctx.fillStyle = '#78350f'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.2;
+      ctx.fillRect(-13 - leg, -8 + bob, 14, 8); ctx.strokeRect(-13 - leg, -8 + bob, 14, 8);
+      ctx.fillRect(0 + leg, -8 + bob, 14, 8); ctx.strokeRect(0 + leg, -8 + bob, 14, 8);
+
+      // Thân kimono cam đỏ phanh ngực vạm vỡ
+      ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(-15, -64 + bob, 30, 40, 4); ctx.fill(); ctx.stroke();
+      // Ngực vạm vỡ lộ chữ V
+      ctx.fillStyle = '#f0c4a0';
+      ctx.beginPath(); ctx.moveTo(-7, -64 + bob); ctx.lineTo(7, -64 + bob); ctx.lineTo(0, -44 + bob); ctx.closePath(); ctx.fill();
+      // Thắt lưng tím Shimenawa & viền vàng
+      ctx.fillStyle = '#9333ea'; ctx.fillRect(-16, -34 + bob, 32, 9);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-16, -34 + bob, 32, 2);
+
+      // Đầu & quả tóc quạt trăng khuyết biểu tượng!
+      ctx.fillStyle = '#f0c4a0'; ctx.fillRect(-8, -79 + bob, 16, 16);
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(-22, -83 + bob); ctx.quadraticCurveTo(0, -93 + bob, 22, -83 + bob);
+      ctx.lineTo(18, -77 + bob); ctx.quadraticCurveTo(0, -83 + bob, -18, -77 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-1, -74 + bob, 7, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -68 + bob, 8, 3);
+
+      // Kiếm Enma (tím-đen) tay trước
+      ctx.save();
+      ctx.translate(10, -48 + bob);
+      ctx.rotate(swing ? 0.12 : -0.48);
+      ctx.fillStyle = awake ? '#a855f7' : '#e2e8f0';
+      ctx.strokeStyle = awake ? '#fde047' : '#581c87';
+      ctx.lineWidth = awake ? 2.1 : 1.4;
+      ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(42, -1); ctx.lineTo(49, 0); ctx.lineTo(42, 3); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#581c87'; ctx.fillRect(-10, -3, 11, 6);
+      ctx.restore();
+
+      // Kiếm Ame no Habakiri (trắng-vàng) tay sau
+      ctx.save();
+      ctx.translate(-8, -46 + bob);
+      ctx.rotate(swing ? -0.22 : -2.42);
+      ctx.fillStyle = '#fefce8';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(40, -1); ctx.lineTo(47, 0); ctx.lineTo(40, 3); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-10, -3, 11, 6);
+      ctx.restore();
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: ODEN CƯỜI HIÊN NGANG & HAI THANH KIẾM BÙNG HAKI RYOU
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 520);
+        g.addColorStop(0, '#f59e0b');
+        g.addColorStop(0.45, '#581c87');
+        g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.52)', 48);
+
+        // Hào quang chữ X Enma + Habakiri phía sau
+        drawTogenCross(ctx, W / 2, H / 2, 260 + cp * 80, 0, 0.45, '#a855f7', '#facc15');
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+        // Vai áo kimono cam & dây thừng shimenawa
+        ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-195, 154); ctx.lineTo(-125, 22); ctx.lineTo(125, 22); ctx.lineTo(195, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0c4a0'; ctx.beginPath(); ctx.moveTo(-48, 22); ctx.lineTo(48, 22); ctx.lineTo(0, 120); ctx.closePath(); ctx.fill();
+        // Mặt Oden + quả tóc trăng khuyết khổng lồ!
+        ctx.fillStyle = '#f0c4a0'; ctx.fillRect(-52, -68, 104, 106); ctx.strokeRect(-52, -68, 104, 106);
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(-132, -84); ctx.quadraticCurveTo(0, -142, 132, -84);
+        ctx.lineTo(110, -52); ctx.quadraticCurveTo(0, -88, -110, -52);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Mắt rực cháy & nụ cười sảng khoái
+        ctx.fillStyle = '#09090b'; ctx.fillRect(-38, -28, 28, 11); ctx.fillRect(10, -28, 28, 11);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-30, -25, 12, 5); ctx.fillRect(18, -25, 12, 5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-30, 0, 60, 22); ctx.strokeRect(-30, 0, 60, 22);
+        ctx.restore();
+
+        ANIME_FX.banner(
+          ctx, W, H,
+          'ODEN NITORYU: TOGEN TOTSUKA!!',
+          'ENMA & AME NO HABAKIRI · ĐÀO NGUYÊN THẬP QUYỀN!!',
+          '#fef08a', cp
+        );
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME TÍM-VÀNG
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#a855f7', 'burst'); return; }
+
+      // CẢNH 3: NHÁT CHÉM CHỮ X KHỔNG LỒ XÉ ĐÔI BẦU TRỜI!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+      ctx.fillStyle = 'rgba(24,0,36,0.78)'; ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6; i++) {
+        const ang = i * 1.047;
+        safeBoltO(ctx, tx, 240, tx + Math.cos(ang) * 320, 240 + Math.sin(ang) * 190, i % 2 ? '#facc15' : '#a855f7', 6, 24);
+      }
+      drawTogenCross(ctx, tx, 240, 260 + fp * 220, 0, Math.max(0.25, 1 - fp * 0.65), '#9333ea', '#facc15');
+      drawRingO(ctx, tx, 382, 130 + fp * 490, Math.max(0, 1 - fp), '#f97316', '#fef08a', true);
+      ANIME_FX.debris(ctx, tx, 380, fp, '#facc15', 38);
+      ANIME_FX.banner(ctx, W, H, 'Ý CHÍ ĐUN SÔI KÍCH HOẠT (5 GIÂY)!!', 'KOZUKI ODEN · SAMURAI HUYỀN THOẠI WANO', '#fef08a', 0.5);
+    }
+  });
+})();
+ // -------------------------------------------------------------------------
+// 70–71. KOZUKI ODEN V2 (SONG KIẾM THÁNH THUẬT) & BROOK V3 (CẮM KIẾM VÔ ẢNH)
+// -------------------------------------------------------------------------
+(function registerOdenV2AndBrookV3() {
+  function safeBoltOB(ctx, x1, y1, x2, y2, col, w, jitter) {
+    if (typeof drawBolt === 'function') {
+      drawBolt(ctx, x1, y1, x2, y2, col, w, jitter);
+      return;
+    }
+    const segs = 5;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w || 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      ctx.lineTo(
+        x1 + (x2 - x1) * t + (Math.random() - 0.5) * (jitter || 14),
+        y1 + (y2 - y1) * t + (Math.random() - 0.5) * (jitter || 14)
+      );
+    }
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRingOB(ctx, cx, cy, r, a, c1, c2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 15 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c1;
+    ctx.lineWidth = Math.max(1.4, 7.5 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c2;
+    ctx.lineWidth = Math.max(1, 3 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawArcOB(ctx, x, y, dir, flip, r, a, c1, c2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, flip ? -1 : 1);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 17 * a);
+    ctx.beginPath(); ctx.arc(0, 0, r, -0.95, 0.85); ctx.stroke();
+    ctx.strokeStyle = c1; ctx.lineWidth = Math.max(1.4, 9 * a);
+    ctx.beginPath(); ctx.arc(2, 0, r, -0.88, 0.78); ctx.stroke();
+    ctx.strokeStyle = c2; ctx.lineWidth = Math.max(1, 3.2 * a);
+    ctx.beginPath(); ctx.arc(4, 0, r, -0.75, 0.65); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStarOB(ctx, cx, cy, r, rot, col, core) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot || 0);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r : r * 0.16;
+      if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    if (core) {
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(3, r * 0.2), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawCrossOB(ctx, cx, cy, size, rot, a, cLeft, cRight) {
+    const s = Math.max(14, size);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot || 0);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    [
+      { ang: -Math.PI / 4, col: cLeft || '#a855f7', core: '#f3e8ff' },
+      { ang: Math.PI / 4, col: cRight || '#facc15', core: '#fefce8' }
+    ].forEach(({ ang, col, core }) => {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(3, 21 * a);
+      ctx.beginPath(); ctx.moveTo(-s, 0); ctx.lineTo(s, 0); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, 10.5 * a);
+      ctx.beginPath(); ctx.moveTo(-s * 0.94, 0); ctx.lineTo(s * 0.94, 0); ctx.stroke();
+      ctx.strokeStyle = core; ctx.lineWidth = Math.max(1, 3.8 * a);
+      ctx.beginPath(); ctx.moveTo(-s * 0.85, 0); ctx.lineTo(s * 0.85, 0); ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 70. KOZUKI ODEN V2 — SONG KIẾM THÁNH THUẬT, HAKI CỰC HẠN & TỐC ĐỘ CHỚP
+  // =========================================================================
+  (function registerOdenV2() {
+    function pushFx(f, fx) {
+      if (!f.ov2Fx) f.ov2Fx = [];
+      f.ov2Fx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+    }
+
+    function pushGhost(f, x, y, facing, god) {
+      if (!f.ov2Ghosts) f.ov2Ghosts = [];
+      if (f.ov2Ghosts.length > 8) f.ov2Ghosts.shift();
+      f.ov2Ghosts.push({ x, y, facing, god: !!god, life: 12, maxLife: 12 });
+    }
+
+    function queueEcho(f, delay, x, y, dmg, stacks, isThunder) {
+      if (!f.ov2Echoes) f.ov2Echoes = [];
+      f.ov2Echoes.push({ delay, x, y, dmg, stacks: stacks || 0, isThunder: !!isThunder });
+    }
+
+    registerStrawHat('oden_v2', {
+      name: 'KOZUKI ODEN V2 (THÁNH THUẬT)',
+      shortName: 'ODEN V2',
+      role: 'Kiếm Thánh Wano · Song Kiếm Chớp & Bá Vương',
+      themeColor: '#7e22ce',
+      secondaryColor: '#facc15',
+      speed: 9.8, jumpForce: 16.8, maxHp: 204,
+      skillLabels: { k: '⚡ THÁNH THIỂM', u: '🌪️ PHÁ KHÔNG', i: '👑 CỰC QUANG X' },
+      ultMeta: {
+        title: 'THÁNH THUẬT: CỰC QUANG TOGEN TOTSUKA!!',
+        shortTitle: 'Song Kiếm Phá Thiên',
+        subtitle: 'ODEN V2 · TỐC ĐỘ TIA CHỚP & HAKI BÁ VƯƠNG TỐI THƯỢNG',
+        bg1: '#09090b', bg2: '#7e22ce'
+      },
+
+      onTick(f, opp, api) {
+        const W = (api && api.W) ? api.W : 960;
+        const maxHp = f.maxHp || 204;
+        const st = f.state || 'idle';
+
+        if (f.animTick <= 1 || typeof f.ov2Haki !== 'number') {
+          f.ov2Haki = 50;
+          f.ov2Marks = 0;          // Tối đa 3 Thánh Ấn trên người địch
+          f.ov2MarkLife = 0;
+          f.ov2GodBuff = 0;        // 5s Thánh Kiếm Vô Song sau Ulti
+          f.ov2Echoes = [];        // Nhát chém sét nổ nối tiếp tốc độ ánh chớp
+          f.ov2Fx = [];
+          f.ov2Ghosts = [];
+          f.ov2ParryCd = 0;
+          f.ov2GuardChipCd = 0;
+          f.ov2BonusUsed = 0;
+          f.ov2UltBoomDone = false;
+          f.ov2PrevOppHp = opp.hp || 0;
+          f.ov2PrevSelfHp = f.hp || maxHp;
+          f.ov2OppX = opp.x;
+          f.ov2OppY = opp.y;
+        }
+
+        // Reset khi sang hiệp mới
+        if ((opp.hp || 0) > f.ov2PrevOppHp + 20 || (f.hp || 0) > f.ov2PrevSelfHp + 30) {
+          f.ov2Haki = 50;
+          f.ov2Marks = 0;
+          f.ov2MarkLife = 0;
+          f.ov2GodBuff = 0;
+          f.ov2Echoes = [];
+          f.ov2ParryCd = 0;
+          f.ov2UltBoomDone = false;
+        }
+
+        f.ov2OppX = opp.x;
+        f.ov2OppY = opp.y;
+        if (f.ov2ParryCd > 0) f.ov2ParryCd--;
+        if (f.ov2GuardChipCd > 0) f.ov2GuardChipCd--;
+        if (f.ov2GodBuff > 0) f.ov2GodBuff--;
+        if (f.ov2MarkLife > 0) {
+          f.ov2MarkLife--;
+          if (f.ov2MarkLife === 0) f.ov2Marks = 0;
+        }
+
+        const isGod = f.ov2GodBuff > 0;
+        const awake = f.ov2Haki >= 65 || isGod;
+
+        // Tự nạp Haki Bá Vương thần tốc
+        if (f.hp > 0 && st !== 'ko' && st !== 'dead' && f.animTick % (isGod ? 8 : 13) === 0) {
+          f.ov2Haki = Math.min(100, f.ov2Haki + 1);
+        }
+
+        // TÂM PHÁP TỐC QUANG: Tự phản chớp né 65% DMG & chém trả -4 DMG mỗi 4 giây khi Haki >= 55!
+        if (
+          f.hp > 0 && f.hp < f.ov2PrevSelfHp &&
+          f.ov2ParryCd <= 0 && f.ov2Haki >= 55
+        ) {
+          const loss = f.ov2PrevSelfHp - f.hp;
+          if (loss <= 28 && loss >= 4) {
+            const refund = Math.max(2, Math.round(loss * 0.65));
+            f.hp = Math.min(maxHp, f.hp + refund);
+            f.ov2ParryCd = 240;
+            pushGhost(f, f.x, f.y, f.facing, true);
+            pushFx(f, { type: 'cross', x: f.x, y: f.y - 48, size: 72, rot: 0.25, life: 14, maxLife: 14 });
+            api.spawnParticles(f.x, f.y - 48, '#facc15', 14, 7.2);
+            api.addFloatText(f.x, f.y - 134, `⚡ PHẢN CHỚP! -${refund} DMG`, '#fef08a', 12);
+            if (Math.abs(opp.x - f.x) <= 230 && opp.hp > 1 && opp.state !== 'ult') {
+              opp.hp = Math.max(1, opp.hp - 4);
+              f.ov2PrevOppHp = opp.hp;
+              api.addFloatText(opp.x, opp.y - 110, '⚔️ PHẢN TRẢ -4', '#d8b4fe', 10);
+            }
+          }
+        }
+
+        // Xử lý nhát chém bóng/sét nối tiếp tốc độ chớp
+        for (let i = f.ov2Echoes.length - 1; i >= 0; i--) {
+          const ec = f.ov2Echoes[i];
+          ec.delay--;
+          ec.x = opp.x;
+          ec.y = opp.y - 48;
+          if (ec.delay <= 0) {
+            f.ov2Echoes.splice(i, 1);
+            pushFx(f, {
+              type: ec.isThunder ? 'crossBig' : 'cross',
+              x: ec.x, y: ec.y,
+              size: ec.isThunder ? 128 : 68,
+              rot: (Math.random() - 0.5) * 0.45,
+              life: ec.isThunder ? 20 : 12,
+              maxLife: ec.isThunder ? 20 : 12
+            });
+            if (ec.isThunder) {
+              pushFx(f, { type: 'bolt', x: ec.x, life: 15, maxLife: 15 });
+              pushFx(f, { type: 'ring', x: ec.x, y: ec.y, r: 108, c1: '#dc2626', c2: '#fef08a', life: 16, maxLife: 16 });
+            }
+            if (opp.hp > 1 && opp.state !== 'ult') {
+              const actual = opp.state === 'guard' ? Math.max(2, Math.round(ec.dmg * 0.45)) : ec.dmg;
+              opp.hp = Math.max(1, opp.hp - actual);
+              if (ec.stacks > 0 && typeof opp.mp === 'number') {
+                opp.mp = Math.max(0, opp.mp - Math.min(10, ec.stacks * 3));
+              }
+              f.ov2PrevOppHp = opp.hp;
+              api.spawnParticles(ec.x, ec.y, '#a855f7', ec.isThunder ? 24 : 10, 8.2);
+              api.spawnParticles(ec.x, ec.y, '#facc15', ec.isThunder ? 18 : 8, 7.6);
+              if (ec.stacks > 0) {
+                api.addFloatText(ec.x, ec.y - 138, `⚡ XÉ ${ec.stacks} THÁNH ẤN! +${actual} DMG`, '#fef08a', 15);
+              } else {
+                api.addFloatText(ec.x, ec.y - 118, `⚡ DƯ CHẤN +${actual}`, '#e9d5ff', 11);
+              }
+            }
+          }
+        }
+
+        // Hút nhẹ mục tiêu trong cơn bão kiếm U (Thần Kiếm Phá Không)
+        if (st === 'skill2' && f.stateTick >= 3 && f.stateTick <= 16) {
+          const dx = opp.x - (f.x + f.facing * 52);
+          if (Math.abs(opp.x - f.x) < 280 && opp.state !== 'guard' && opp.state !== 'ult') {
+            opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.2);
+            opp.x = Math.max(48, Math.min(W - 48, opp.x));
+          }
+          if (f.stateTick % 3 === 0) {
+            pushFx(f, {
+              type: 'arc',
+              x: f.x + f.facing * 32,
+              y: f.y - 36 - Math.random() * 34,
+              dir: f.facing,
+              flip: f.stateTick % 6 === 0,
+              c1: f.stateTick % 6 === 0 ? '#a855f7' : '#facc15',
+              c2: f.stateTick % 6 === 0 ? '#dc2626' : '#fefce8',
+              life: 11, maxLife: 11
+            });
+          }
+        }
+
+        // Để lại tàn ảnh điện chớp khi lướt nhanh
+        if ((st === 'dash' || st === 'run' || st === 'skill1') && f.animTick % 2 === 0) {
+          pushGhost(f, f.x, f.y, f.facing, isGod || awake);
+        }
+
+        // Bào MP cực gắt khi địch cố thủ trước Song Kiếm Bá Vương
+        if (
+          opp.state === 'guard' && f.ov2GuardChipCd <= 0 &&
+          (st === 'attack3' || st === 'skill1' || st === 'skill2') &&
+          Math.abs(opp.x - f.x) < 235
+        ) {
+          f.ov2GuardChipCd = 15;
+          const drain = awake ? 5 : 3;
+          if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - drain);
+          api.addFloatText(opp.x, opp.y - 118, `⚡ PHÁ THẾ BÁ VƯƠNG -${drain} MP`, '#fca5a5', 11);
+        }
+
+        // Chiêu cuối (I): Cực Quang Togen Totsuka -> +26 DMG -14 MP + Thánh Kiếm Vô Song 5s!
+        if (st === 'ult') {
+          if (f.stateTick === 1) {
+            f.ov2UltBoomDone = false;
+            api.addFloatText(f.x, f.y - 140, '👑 THÁNH THUẬT SONG KIẾM!!', '#fef08a', 15);
+          }
+          if (f.stateTick >= 130 && !f.ov2UltBoomDone) {
+            f.ov2UltBoomDone = true;
+            f.ov2GodBuff = 300;
+            f.ov2Haki = 100;
+            f.ov2Marks = 3;
+            f.ov2MarkLife = 360;
+            if (opp.hp > 1) {
+              const ex = 26;
+              opp.hp = Math.max(1, opp.hp - ex);
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 14);
+              f.ov2PrevOppHp = opp.hp;
+              api.spawnParticles(opp.x, opp.y - 50, '#dc2626', 26, 9.2);
+              api.spawnParticles(opp.x, opp.y - 50, '#facc15', 22, 8.6);
+              api.addFloatText(opp.x, opp.y - 142, '⚡ CỰC QUANG BÁ VƯƠNG! +26 DMG -14 MP', '#fef08a', 15);
+            }
+            api.addFloatText(f.x, f.y - 126, '👑 THÁNH KIẾM VÔ SONG (5s)!', '#d8b4fe', 13);
+          }
+        }
+
+        // Xác nhận trúng đòn thật -> cộng Haki, gắn Thánh Ấn & kích hoạt sét Bá Vương!
+        if (
+          (opp.hp || 0) < f.ov2PrevOppHp &&
+          f.ov2PrevOppHp - (opp.hp || 0) < 58 &&
+          (st.startsWith('attack') || st === 'skill1' || st === 'skill2')
+        ) {
+          const maxB = st === 'skill2' ? 2 : 1;
+          if (f.ov2BonusUsed < maxB) {
+            f.ov2BonusUsed++;
+            f.ov2Haki = Math.min(100, f.ov2Haki + (st === 'attack3' ? 14 : 9));
+            if (st === 'attack3' || st === 'skill2') {
+              f.ov2Marks = Math.min(3, (f.ov2Marks || 0) + 1);
+              f.ov2MarkLife = 360;
+              api.addFloatText(opp.x, opp.y - 108, `✦ THÁNH ẤN ${f.ov2Marks}/3`, '#facc15', 11);
+            }
+            if (awake && opp.hp > 1 && st !== 'skill1') {
+              const ex = isGod ? 9 : (st === 'attack3' ? 8 : 5);
+              opp.hp = Math.max(1, opp.hp - ex);
+              pushFx(f, { type: 'cross', x: opp.x, y: opp.y - 48, size: 52, rot: Math.random() * 0.5, life: 12, maxLife: 12 });
+              api.addFloatText(opp.x, opp.y - 124, `⚡ BÁ VƯƠNG +${ex}`, '#fef08a', 12);
+            }
+          }
+        }
+
+        if (f.animTick % (isGod ? 3 : 6) === 0) {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 62,
+            f.y - 20 - Math.random() * 72,
+            Math.random() < 0.45 ? '#dc2626' : (Math.random() < 0.75 ? '#a855f7' : '#facc15'),
+            isGod ? 2 : 1,
+            isGod ? 4.8 : 3.2
+          );
+        }
+
+        f.ov2PrevOppHp = opp.hp || 0;
+        f.ov2PrevSelfHp = f.hp || 0;
+
+        for (let i = f.ov2Ghosts.length - 1; i >= 0; i--) {
+          f.ov2Ghosts[i].life--;
+          if (f.ov2Ghosts[i].life <= 0) f.ov2Ghosts.splice(i, 1);
+        }
+        for (let i = f.ov2Fx.length - 1; i >= 0; i--) {
+          f.ov2Fx[i].life--;
+          if (f.ov2Fx[i].life <= 0) f.ov2Fx.splice(i, 1);
+        }
+      },
+
+      drawField(ctx, f, W, H, GROUND_Y) {
+        const haki = f.ov2Haki || 0;
+        const isGod = (f.ov2GodBuff || 0) > 0;
+        const awake = haki >= 65 || isGod;
+
+        // Vòng sấm Bá Vương dưới chân
+        drawRingOB(
+          ctx, f.x, GROUND_Y - 2,
+          isGod ? 64 : (awake ? 54 : 42),
+          awake ? 0.85 : 0.48,
+          isGod ? '#facc15' : '#dc2626',
+          '#a855f7',
+          true
+        );
+        if (awake) {
+          for (let i = 0; i < (isGod ? 4 : 2); i++) {
+            const ang = f.animTick * 0.22 + i * 1.57;
+            safeBoltOB(ctx, f.x, f.y - 46, f.x + Math.cos(ang) * 56, f.y - 46 + Math.sin(ang) * 32, '#09090b', 4.6, 14);
+            safeBoltOB(ctx, f.x, f.y - 46, f.x + Math.cos(ang) * 56, f.y - 46 + Math.sin(ang) * 32, i % 2 ? '#facc15' : '#dc2626', 2.2, 12);
+          }
+        }
+
+        // Thanh HAKI + phản chớp + buff Vô Song
+        ctx.save();
+        const bx = f.x - 36, by = f.y - 126;
+        ctx.fillStyle = 'rgba(18,0,28,0.92)';
+        ctx.strokeStyle = isGod ? '#facc15' : (awake ? '#dc2626' : '#a855f7');
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(bx, by, 72, 8);
+        ctx.fillStyle = isGod ? '#facc15' : (awake ? '#dc2626' : '#7e22ce');
+        ctx.fillRect(bx + 1, by + 1, Math.round(70 * (haki / 100)), 6);
+        ctx.strokeRect(bx, by, 72, 8);
+        ctx.font = '900 8.5px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(
+          isGod ? `VÔ SONG ${Math.ceil(f.ov2GodBuff / 60)}s` : (awake ? 'BÁ VƯƠNG SONG KIẾM' : `HAKI ${haki}%`),
+          f.x, by - 4
+        );
+        ctx.restore();
+
+        // Tàn ảnh tia chớp song kiếm
+        (f.ov2Ghosts || []).forEach(gh => {
+          ctx.save();
+          ctx.globalAlpha = (gh.life / gh.maxLife) * 0.48;
+          ctx.fillStyle = gh.god ? '#facc15' : '#a855f7';
+          ctx.beginPath(); ctx.ellipse(gh.x, gh.y - 46, 20, 38, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        // Vòng Thánh Ấn xoay trên đầu đối thủ (1 -> 3)
+        if ((f.ov2Marks || 0) > 0 && typeof f.ov2OppX === 'number') {
+          const ox = f.ov2OppX, oy = (f.ov2OppY || GROUND_Y) - 52;
+          for (let i = 0; i < f.ov2Marks; i++) {
+            const ang = f.animTick * 0.14 + i * ((Math.PI * 2) / 3);
+            drawStarOB(ctx, ox + Math.cos(ang) * 36, oy + Math.sin(ang) * 26, 12, ang, i % 2 ? '#a855f7' : '#facc15', '#ffffff');
+          }
+          ctx.save();
+          ctx.font = '900 8.5px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(`ẤN ${f.ov2Marks}/3 · [K] XÉ`, ox, oy - 48);
+          ctx.restore();
+        }
+
+        (f.ov2Fx || []).forEach(fx => {
+          const a = fx.life / fx.maxLife;
+          const prog = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+          if (fx.type === 'arc') {
+            drawArcOB(ctx, fx.x, fx.y, fx.dir, fx.flip, 64 + prog * 34, a, fx.c1 || '#a855f7', fx.c2 || '#facc15');
+          } else if (fx.type === 'cross' || fx.type === 'crossBig') {
+            drawCrossOB(ctx, fx.x, fx.y, fx.size * (0.6 + prog * 0.65), fx.rot || 0, a, fx.type === 'crossBig' ? '#dc2626' : '#a855f7', '#facc15');
+          } else if (fx.type === 'bolt') {
+            safeBoltOB(ctx, fx.x, 0, fx.x + (Math.random() - 0.5) * 20, GROUND_Y, '#09090b', 18 * a + 4, 24);
+            safeBoltOB(ctx, fx.x, 0, fx.x + (Math.random() - 0.5) * 14, GROUND_Y, '#dc2626', 9 * a + 2, 18);
+            safeBoltOB(ctx, fx.x, 0, fx.x + (Math.random() - 0.5) * 8, GROUND_Y, '#fef08a', 4 * a + 1, 12);
+          } else if (fx.type === 'ring') {
+            drawRingOB(ctx, fx.x, fx.y, fx.r * (0.4 + prog), a, fx.c1 || '#dc2626', fx.c2 || '#fef08a', false);
+          } else if (fx.type === 'blinkLine') {
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14 * a;
+            ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+            ctx.strokeStyle = fx.col || '#facc15'; ctx.lineWidth = 6 * a; ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2 * a; ctx.stroke();
+          }
+          ctx.restore();
+        });
+      },
+
+      moves: {
+        // J1: Lôi Ảnh Trảm (tốc độ siêu thanh!)
+        attack1: {
+          dur: 8, active: [2, 5], dmg: 14, reach: 178, lunge: 7.2, kbX: 2.6, kbY: -1.8,
+          mpGain: 10, hitstop: 2, shake: 5, next: 'attack2',
+          onStart(f) {
+            f.ov2BonusUsed = 0;
+            pushGhost(f, f.x, f.y, f.facing, f.ov2GodBuff > 0);
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 26, y: f.y - 48, dir: f.facing, flip: false, c1: '#a855f7', c2: '#fef08a', life: 10, maxLife: 10 });
+          }
+        },
+        // J2: Bạch Thánh Trảm
+        attack2: {
+          dur: 10, active: [2, 6], dmg: 17, reach: 188, lunge: 7.6, kbX: 3.0, kbY: -5.0,
+          mpGain: 11, hitstop: 3, shake: 7, next: 'attack3',
+          onStart(f) {
+            f.ov2BonusUsed = 0;
+            pushGhost(f, f.x, f.y, f.facing, true);
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 28, y: f.y - 54, dir: f.facing, flip: true, c1: '#facc15', c2: '#dc2626', life: 11, maxLife: 11 });
+          }
+        },
+        // J3: Song Thánh Loạn Vũ — gọi dư chấn chém kép sau 8 frame!
+        attack3: {
+          dur: 14, active: [3, 10], dmg: 26, reach: 215, lunge: 8.6, kbX: 7.6, kbY: -5.8,
+          mpGain: 16, hitstop: 6, shake: 12, next: null,
+          onStart(f, opp, api) {
+            f.ov2BonusUsed = 0;
+            pushFx(f, { type: 'cross', x: f.x + f.facing * 72, y: f.y - 50, size: 84, rot: 0, life: 14, maxLife: 14 });
+            queueEcho(f, 8, opp.x, opp.y - 48, 8, 0, false);
+            api.spawnParticles(f.x + f.facing * 76, f.y - 50, '#dc2626', 14, 7.6);
+            api.spawnParticles(f.x + f.facing * 76, f.y - 50, '#facc15', 14, 7.2);
+          }
+        },
+        // K: ĐÀO NGUYÊN THÁNH THIỂM — Chớp 2 lần zigzag xuyên người, xé toàn bộ Thánh Ấn!
+        skill1: {
+          dur: 14, active: [2, 8], dmg: 22, reach: 235, lunge: 0, kbX: 5.4, kbY: -4.2,
+          mpCost: 22, mpGain: 10, hitstop: 5, shake: 14, next: 'attack1',
+          label: '⚡ THÁNH THIỂM!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            f.ov2BonusUsed = 0;
+            const startX = f.x;
+            const dir = opp.x >= f.x ? 1 : -1;
+            const crossX = Math.max(54, Math.min(W - 54, opp.x + dir * 108));
+            const stacks = f.ov2Marks || 0;
+            f.ov2Marks = 0;
+            f.ov2MarkLife = 0;
+
+            pushGhost(f, startX, f.y, dir, true);
+            pushGhost(f, opp.x, f.y - 18, dir, true);
+            pushFx(f, { type: 'blinkLine', x1: startX, y1: f.y - 52, x2: crossX, y2: f.y - 48, col: '#a855f7', life: 13, maxLife: 13 });
+            pushFx(f, { type: 'blinkLine', x1: startX, y1: f.y - 32, x2: crossX, y2: f.y - 68, col: '#facc15', life: 13, maxLife: 13 });
+
+            f.x = crossX;
+            f.facing = opp.x >= f.x ? 1 : -1;
+            f.ov2Haki = Math.min(100, f.ov2Haki + 15);
+
+            // Xé ấn nổ sấm Bá Vương nối tiếp sau 10 frame!
+            const echoDmg = stacks > 0 ? (9 * stacks) : 8;
+            queueEcho(f, 10, opp.x, opp.y - 48, echoDmg, stacks, stacks > 0);
+            api.spawnParticles(f.x, f.y - 48, '#facc15', 16, 8.2);
+            api.addFloatText(f.x, f.y - 126, stacks > 0 ? `⚡ CHỚP XÉ ${stacks} ẤN!!` : '⚡ THÁNH THIỂM!', '#fef08a', 13);
+            api.SFX.dash();
+          }
+        },
+        // U: THẦN KIẾM PHÁ KHÔNG — 5 hit bão kiếm tốc độ chớp!
+        skill2: {
+          dur: 20, active: [3, 17], dmg: 7, reach: 260, lunge: 4.8, kbX: 1.5, kbY: -3.2,
+          mpCost: 24, hitstop: 2, shake: 10, multiHit: 5, next: 'attack1',
+          label: '🌪️ THẦN KIẾM PHÁ KHÔNG!!',
+          onStart(f, opp, api) {
+            f.ov2BonusUsed = 0;
+            f.ov2Haki = Math.min(100, f.ov2Haki + 18);
+            api.spawnParticles(f.x + f.facing * 72, f.y - 50, '#a855f7', 16, 7.6);
+            api.addFloatText(f.x, f.y - 128, '🌪️ SONG KIẾM BÃO SẤM!', '#e9d5ff', 13);
+            api.SFX.dash();
+          }
+        },
+        // I: Ulti — 96 DMG gốc + 26 DMG -14 MP + Thánh Kiếm Vô Song 5s!
+        ult: { dmg: 96, kbX: 36, kbY: -17, mpCost: 70, ultDuration: 150, hitFrames: [68, 82, 96, 112, 134] }
+      },
+
+      drawPortrait(ctx) {
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, 64, 64);
+        const pg = ctx.createRadialGradient(32, 30, 5, 32, 30, 34);
+        pg.addColorStop(0, '#facc15'); pg.addColorStop(0.5, '#7e22ce'); pg.addColorStop(1, '#09090b');
+        ctx.fillStyle = pg; ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+        safeBoltOB(ctx, 4, 14, 24, 30, '#facc15', 2, 8);
+        safeBoltOB(ctx, 60, 14, 40, 30, '#dc2626', 2, 8);
+        // Áo choàng Shogun trắng-vàng
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+        ctx.fillStyle = '#7e22ce'; ctx.fillRect(19, 46, 26, 18);
+        // Mặt & tóc trăng khuyết viền hào quang vàng
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(4, 16); ctx.quadraticCurveTo(32, 3, 60, 16);
+        ctx.lineTo(56, 24); ctx.quadraticCurveTo(32, 14, 8, 24);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0c4a0'; ctx.fillRect(20, 20, 24, 26);
+        ctx.fillStyle = '#09090b'; ctx.fillRect(22, 28, 8, 4); ctx.fillRect(34, 28, 8, 4);
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(24, 29, 4, 2); ctx.fillRect(36, 29, 4, 2);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 38, 14, 4);
+      },
+
+      drawSprite(ctx, f) {
+        const t = f.animTick, st = f.state || 'idle';
+        const isGod = (f.ov2GodBuff || 0) > 0;
+        const awake = (f.ov2Haki || 0) >= 65 || isGod;
+        const bob = st === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : 0;
+        const leg = st === 'run' ? Math.round(Math.sin(t * 0.56) * 14) : 0;
+        const wave = Math.round(Math.sin(t * 0.32) * 8);
+        const swing = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+
+        // Áo choàng Thánh Tướng trắng viền vàng-tím bay phần phật!
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = isGod ? '#facc15' : '#9333ea'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-14, -64 + bob); ctx.lineTo(-48 - wave, -10 + bob); ctx.lineTo(-8, -16 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-16, -66 + bob, 14, 5);
+
+        // Chân & guốc vàng-đen
+        ctx.fillStyle = '#f0c4a0';
+        ctx.fillRect(-10 - leg, -26 + bob, 8, 19);
+        ctx.fillRect(2 + leg, -26 + bob, 8, 19);
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(-13 - leg, -8 + bob, 14, 8);
+        ctx.fillRect(0 + leg, -8 + bob, 14, 8);
+
+        // Kimono Tím Hoàng Gia + dây Shimenawa Vàng
+        ctx.fillStyle = '#581c87'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(-15, -64 + bob, 30, 40, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0c4a0';
+        ctx.beginPath(); ctx.moveTo(-7, -64 + bob); ctx.lineTo(7, -64 + bob); ctx.lineTo(0, -44 + bob); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-16, -34 + bob, 32, 9);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-16, -34 + bob, 32, 2.4);
+
+        // Đầu & tóc trăng khuyết rực tia Haki
+        ctx.fillStyle = '#f0c4a0'; ctx.fillRect(-8, -79 + bob, 16, 16);
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = awake ? '#facc15' : '#09090b'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-24, -83 + bob); ctx.quadraticCurveTo(0, -95 + bob, 24, -83 + bob);
+        ctx.lineTo(20, -77 + bob); ctx.quadraticCurveTo(0, -84 + bob, -20, -77 + bob);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(0, -74 + bob, 6, 3);
+
+        // ENMA (sấm tím-đen!)
+        ctx.save();
+        ctx.translate(10, -48 + bob);
+        ctx.rotate(swing ? 0.08 : -0.45);
+        ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -3.2); ctx.lineTo(46, -1); ctx.lineTo(54, 0); ctx.lineTo(46, 3); ctx.lineTo(0, 3.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.restore();
+
+        // AME NO HABAKIRI (nắng vàng!)
+        ctx.save();
+        ctx.translate(-8, -46 + bob);
+        ctx.rotate(swing ? -0.25 : -2.35);
+        ctx.fillStyle = '#fefce8'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, -3.2); ctx.lineTo(44, -1); ctx.lineTo(52, 0); ctx.lineTo(44, 3); ctx.lineTo(0, 3.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      },
+
+      drawUltScene(ctx, caster, target, p, tick, W, H) {
+        const tx = (target && typeof target.x === 'number') ? target.x : W * 0.5;
+        const gY = (target && typeof target.y === 'number') ? target.y : 382;
+
+        if (p < 0.44) {
+          const cp = p / 0.44;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 540);
+          g.addColorStop(0, '#facc15'); g.addColorStop(0.45, '#581c87'); g.addColorStop(1, '#09090b');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.58)', 54);
+          for (let i = 0; i < 8; i++) {
+            safeBoltOB(ctx, W / 2, H / 2, i % 2 ? 0 : W, 40 + i * 50, '#09090b', 9, 24);
+            safeBoltOB(ctx, W / 2, H / 2, i % 2 ? 0 : W, 40 + i * 50, i % 2 ? '#dc2626' : '#facc15', 4, 20);
+          }
+          drawCrossOB(ctx, W / 2, H / 2, 290 + cp * 90, 0, 0.55, '#dc2626', '#facc15');
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.06 + cp * 0.14, 1.06 + cp * 0.14);
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-200, 154); ctx.lineTo(-130, 22); ctx.lineTo(130, 22); ctx.lineTo(200, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f0c4a0'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+          ctx.fillRect(-52, -68, 104, 106); ctx.strokeRect(-52, -68, 104, 106);
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath();
+          ctx.moveTo(-138, -84); ctx.quadraticCurveTo(0, -148, 138, -84);
+          ctx.lineTo(116, -50); ctx.quadraticCurveTo(0, -90, -116, -50);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(-38, -28, 28, 10); ctx.fillRect(10, -28, 28, 10);
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(-30, -25, 12, 4); ctx.fillRect(18, -25, 12, 4);
+          ctx.restore();
+          ANIME_FX.banner(ctx, W, H, 'THÁNH THUẬT: CỰC QUANG TOGEN TOTSUKA!!', 'SONG KIẾM TỐC ĐỘ ÁNH CHỚP & BÁ VƯƠNG CỰC HẠN!!', '#fef08a', cp);
+          return;
+        }
+        if (p < 0.52) { ANIME_FX.impactFrame(ctx, W, H, tick, '#facc15', 'burst'); return; }
+        const fp = (p - 0.52) / 0.48;
+        ctx.fillStyle = 'rgba(24,0,36,0.82)'; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 8; i++) {
+          const ang = i * 0.785;
+          safeBoltOB(ctx, tx, 230, tx + Math.cos(ang) * 360, 230 + Math.sin(ang) * 200, i % 2 ? '#dc2626' : '#facc15', 7, 26);
+        }
+        drawCrossOB(ctx, tx, 230, 310 + fp * 210, 0, Math.max(0.28, 1 - fp * 0.62), '#dc2626', '#facc15');
+        drawRingOB(ctx, tx, gY, 145 + fp * 510, Math.max(0, 1 - fp), '#a855f7', '#fef08a', true);
+        ANIME_FX.debris(ctx, tx, gY, fp, '#facc15', 42);
+        ANIME_FX.banner(ctx, W, H, 'THÁNH KIẾM VÔ SONG (5 GIÂY)!!', 'KOZUKI ODEN V2 · CHẤN ĐỘNG WANO', '#fef08a', 0.5);
+      }
+    });
+  })();
+
+  // =========================================================================
+  // 71. BROOK V3 — SOUL KING · RÚT KIẾM VÔ ẢNH (CẮM KIẾM VÀO VỎ MỚI NỔ!)
+  // =========================================================================
+  (function registerBrookV3() {
+    function pushFx(f, fx) {
+      if (!f.brkFx) f.brkFx = [];
+      f.brkFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+    }
+
+    function pushGhost(f, x, y, facing) {
+      if (!f.brkGhosts) f.brkGhosts = [];
+      if (f.brkGhosts.length > 9) f.brkGhosts.shift();
+      f.brkGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+    }
+
+    // Vẽ cánh hoa anh đào băng & nốt nhạc bay quanh Brook
+    function drawPetal(ctx, x, y, sz, rot, col, a) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(0, -sz);
+      ctx.quadraticCurveTo(sz * 0.9, -sz * 0.2, 0, sz);
+      ctx.quadraticCurveTo(-sz * 0.9, -sz * 0.2, 0, -sz);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMusicNote(ctx, x, y, sz, col, a, doubleNote) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(1.5, sz * 0.22);
+      ctx.beginPath(); ctx.ellipse(-sz * 0.25, sz * 0.4, sz * 0.36, sz * 0.24, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sz * 0.04, sz * 0.34); ctx.lineTo(sz * 0.04, -sz * 0.65); ctx.stroke();
+      if (doubleNote) {
+        ctx.beginPath(); ctx.ellipse(sz * 0.55, sz * 0.25, sz * 0.36, sz * 0.24, -0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sz * 0.84, sz * 0.19); ctx.lineTo(sz * 0.84, -sz * 0.80); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(sz * 0.04, -sz * 0.65); ctx.lineTo(sz * 0.84, -sz * 0.80); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(sz * 0.04, -sz * 0.65); ctx.quadraticCurveTo(sz * 0.65, -sz * 0.45, sz * 0.5, -sz * 0.1); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Đầu lâu Soul King siêu ngầu (dùng cho Ulti)
+    function drawBrookSkull(ctx, x, y, sc, eyesGlow, tick) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(sc, sc);
+
+      // Mái tóc Afro bồng bềnh khổng lồ!
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -14, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath(); ctx.arc(-10, -24, 16, 0, Math.PI * 2); ctx.fill();
+
+      // Vương miện / mũ chóp Soul King nghiêng phong trần
+      ctx.save();
+      ctx.translate(10, -40); ctx.rotate(0.22);
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, 6); ctx.lineTo(-19, -12); ctx.lineTo(-7, -4);
+      ctx.lineTo(0, -18); ctx.lineTo(7, -4); ctx.lineTo(19, -12); ctx.lineTo(16, 6);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#06b6d4';
+      ctx.beginPath(); ctx.arc(0, -2, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Mặt hộp sọ trắng sứ + nụ cười quý tộc "Yohohoho"
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(0, 6, 17, 21, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-10, 16, 20, 14); ctx.strokeRect(-10, 16, 20, 14);
+
+      // Răng cười dài trắng sáng
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-10, 23); ctx.lineTo(10, 23); ctx.stroke();
+      for (let i = -6; i <= 6; i += 4) {
+        ctx.beginPath(); ctx.moveTo(i, 16); ctx.lineTo(i, 30); ctx.stroke();
+      }
+
+      // Hốc mắt sâu & ánh lửa linh hồn xanh ngọc!
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath(); ctx.arc(-6, 3, 5.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, 3, 5.2, 0, Math.PI * 2); ctx.fill();
+      // Mũi tim ngược
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(-2.5, 13); ctx.lineTo(2.5, 13); ctx.closePath(); ctx.fill();
+
+      if (eyesGlow) {
+        const pulse = 3 + Math.sin(tick * 0.35) * 1.2;
+        ctx.fillStyle = '#67e8f9';
+        ctx.beginPath(); ctx.arc(-6, 3, pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(6, 3, pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-6, 3, 1.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(6, 3, 1.4, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Kính râm ngôi sao hồng/vàng trên trán / quanh mắt (trắng nhẹ mờ trong lúc glow)
+      ctx.restore();
+    }
+
+    function detonateDelayedCut(f, opp, api) {
+      const dc = f.brkDelayedCut;
+      if (!dc) return;
+      f.brkDelayedCut = null;
+      const ox = opp.x;
+      const oy = opp.y - 48;
+
+      // Ngôi sao lóe sáng ở VỎ KIẾM BROOK khi "CẠCH!!"
+      pushFx(f, { type: 'hiltClick', x: f.x + f.facing * 8, y: f.y - 44, life: 18, maxLife: 18 });
+      // Bùng nổ hàng loạt đường chém băng trên người địch!
+      for (let i = 0; i < (dc.stacks >= 3 ? 6 : 4); i++) {
+        pushFx(f, {
+          type: 'delayedBurst',
+          x: ox + (Math.random() - 0.5) * 38,
+          y: oy + (Math.random() - 0.5) * 44,
+          ang: (Math.random() - 0.5) * 1.8,
+          len: 105 + Math.random() * 55,
+          col: i % 2 === 0 ? '#38bdf8' : '#f472b6',
+          life: 22, maxLife: 22
+        });
+      }
+      pushFx(f, { type: 'ring', x: ox, y: oy, r: 120, c1: '#38bdf8', c2: '#ffffff', life: 18, maxLife: 18 });
+      api.spawnParticles(ox, oy, '#67e8f9', 26, 9.0);
+      api.spawnParticles(ox, oy, '#f472b6', 16, 7.6);
+      api.spawnParticles(ox, oy, '#ffffff', 16, 8.2);
+
+      if (opp.hp > 1 && opp.state !== 'ult') {
+        const raw = dc.dmg;
+        const actual = opp.state === 'guard' ? Math.max(4, Math.round(raw * 0.48)) : raw;
+        opp.hp = Math.max(1, opp.hp - actual);
+        if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - (4 + Math.min(6, dc.stacks)));
+        if (opp.state !== 'guard') {
+          opp.vx = dc.dir * 8.5;
+          opp.vy = -6.2;
+        }
+        f.brkChillTimer = 100;
+        f.brkPrevOppHp = opp.hp;
+        api.addFloatText(
+          ox, oy - 90,
+          dc.stacks > 0
+            ? `🎵 CẠCH!! (${dc.stacks} TẦNG) +${actual} DMG!`
+            : `🎵 CẠCH!! ĐÃ TRÚNG ĐÒN! +${actual} DMG`,
+          '#67e8f9', 15
+        );
+      }
+      api.SFX.dash();
+    }
+
+    registerStrawHat('brook_v3', {
+      name: 'BROOK V3 (KIẾM VÔ ẢNH)',
+      shortName: 'BROOK V3',
+      role: 'Soul King · Đâm Siêu Tốc & Cắm Kiếm Mới Nổ',
+      themeColor: '#06b6d4',
+      secondaryColor: '#ec4899',
+      speed: 9.6, jumpForce: 17.0, maxHp: 176,
+      skillLabels: { k: '🗡️ CẮM KIẾM NỔ', u: '🎵 ÂM KHÚC BĂNG', i: '❄️ DẠ KHÚC 4.5s' },
+      ultMeta: {
+        title: 'HANAUTA SANCHO: YAHATSU GIRI!!',
+        shortTitle: 'Cắm Kiếm Vào Vỏ',
+        subtitle: 'BROOK V3 · CHÉM XUYÊN TÂM — CẠCH MỚI PHÁT NỔ!!',
+        bg1: '#020617', bg2: '#0891b2'
+      },
+
+      onTick(f, opp, api) {
+        const W = (api && api.W) ? api.W : 960;
+        const st = f.state || 'idle';
+
+        if (f.animTick <= 1 || !Array.isArray(f.brkFx)) {
+          f.brkPendingStacks = 0;  // Nợ Trảm tích qua J/U (0 -> 5 tầng)
+          f.brkPendingLife = 0;
+          f.brkDelayedCut = null;  // Chờ Brook đút kiếm vào vỏ mới phát nổ!
+          f.brkSheathePose = 0;    // Thời gian giữ dáng cắm kiếm ngầu lòi
+          f.brkSlashRibbon = null; // Đường chém lụa băng xuyên qua vị trí địch vừa nãy
+          f.brkChillTimer = 0;     // Làm chậm đóng băng nhẹ sau khi nổ
+          f.brkSoulBuff = 0;       // 5s Soul King Âm Tốc sau Ulti
+          f.brkUltClickDone = false;
+          f.brkUltBoomDone = false;
+          f.brkPetals = [];
+          f.brkFx = [];
+          f.brkGhosts = [];
+          f.brkBonusUsed = 0;
+          f.brkPrevOppHp = opp.hp || 0;
+          f.brkPrevSelfHp = f.hp || 176;
+          f.brkOppX = opp.x;
+          f.brkOppY = opp.y;
+        }
+
+        if ((opp.hp || 0) > f.brkPrevOppHp + 20 || (f.hp || 0) > f.brkPrevSelfHp + 30) {
+          f.brkPendingStacks = 0;
+          f.brkPendingLife = 0;
+          f.brkDelayedCut = null;
+          f.brkSheathePose = 0;
+          f.brkSlashRibbon = null;
+          f.brkChillTimer = 0;
+          f.brkSoulBuff = 0;
+          f.brkUltClickDone = false;
+          f.brkUltBoomDone = false;
+        }
+
+        f.brkOppX = opp.x;
+        f.brkOppY = opp.y;
+        if (f.brkSheathePose > 0) f.brkSheathePose--;
+        if (f.brkSoulBuff > 0) f.brkSoulBuff--;
+        if (f.brkPendingLife > 0) {
+          f.brkPendingLife--;
+          if (f.brkPendingLife === 0) f.brkPendingStacks = 0;
+        }
+        if (f.brkSlashRibbon) {
+          f.brkSlashRibbon.life--;
+          if (f.brkSlashRibbon.life <= 0) f.brkSlashRibbon = null;
+        }
+
+        // Kẻ địch bị nhiễm khí lạnh âm phủ sau khi nổ kiếm -> chậm rõ rệt!
+        if (f.brkChillTimer > 0) {
+          f.brkChillTimer--;
+          if (opp.state !== 'guard' && opp.state !== 'ult') opp.vx *= 0.62;
+          if (f.brkChillTimer % 8 === 0) {
+            api.spawnParticles(opp.x + (Math.random() - 0.5) * 30, opp.y - 42, '#bae6fd', 2, 2.8);
+          }
+        }
+
+        // =================================================================
+        // ĐẾM NGƯỢC ĐÚT KIẾM VÀO VỎ (K -> IM LẶNG -> "CẠCH!!" PHÁT NỔ!)
+        // =================================================================
+        if (f.brkDelayedCut) {
+          f.brkDelayedCut.delay--;
+          if (f.brkDelayedCut.delay === 18) {
+            api.addFloatText(opp.x, opp.y - 114, '...', '#e2e8f0', 13);
+          }
+          if (f.brkDelayedCut.delay <= 0) {
+            detonateDelayedCut(f, opp, api);
+          }
+        }
+
+        // Tàn ảnh tốc độ chớp
+        if ((st === 'dash' || st === 'skill1' || st === 'run') && f.animTick % 2 === 0) {
+          pushGhost(f, f.x, f.y, f.facing);
+        }
+
+        // Cánh hoa băng & nốt nhạc bay quanh Brook
+        if (f.animTick % (f.brkSoulBuff > 0 ? 4 : 9) === 0) {
+          f.brkPetals.push({
+            x: f.x + (Math.random() - 0.5) * 80,
+            y: f.y - 76 - Math.random() * 20,
+            vx: -0.9 - Math.random() * 1.4,
+            vy: 0.7 + Math.random() * 1.0,
+            rot: Math.random() * 6,
+            isNote: Math.random() < 0.35,
+            col: Math.random() < 0.65 ? '#67e8f9' : '#f472b6',
+            life: 44, maxLife: 44
+          });
+        }
+        for (let i = f.brkPetals.length - 1; i >= 0; i--) {
+          const pt = f.brkPetals[i];
+          pt.x += pt.vx; pt.y += pt.vy; pt.rot += 0.09; pt.life--;
+          if (pt.life <= 0) f.brkPetals.splice(i, 1);
+        }
+
+        // =================================================================
+        // XỬ LÝ ULTI (I): 4.5 GIÂY (270f) — CẮM KIẾM Ở f=198 -> NỔ Ở f=228!
+        // =================================================================
+        if (st === 'ult') {
+          if (f.stateTick <= 2) {
+            f.brkUltClickDone = false;
+            f.brkUltBoomDone = false;
+            api.addFloatText(f.x, f.y - 134, '❄️ HANAUTA SANCHO — KHÚC TẤU ÂM PHỦ!!', '#67e8f9', 14);
+          }
+          if (f.stateTick >= 198 && !f.brkUltClickDone) {
+            f.brkUltClickDone = true;
+            api.spawnParticles(f.x + f.facing * 12, f.y - 44, '#ffffff', 22, 8.8);
+            api.addFloatText(f.x, f.y - 134, '🎵 CẠCH!! (CẮM KIẾM VÀO VỎ!!)', '#fef08a', 16);
+          }
+          if (f.stateTick >= 228 && !f.brkUltBoomDone) {
+            f.brkUltBoomDone = true;
+            f.brkSoulBuff = 300;
+            f.brkChillTimer = 150;
+            const bonus = 34 + Math.min(20, f.brkPendingStacks * 4);
+            f.brkPendingStacks = 0;
+            if (opp.hp > 1) {
+              opp.hp = Math.max(1, opp.hp - bonus);
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 16);
+              f.brkPrevOppHp = opp.hp;
+              api.spawnParticles(opp.x, opp.y - 50, '#67e8f9', 34, 9.6);
+              api.spawnParticles(opp.x, opp.y - 50, '#f472b6', 24, 9.0);
+              api.addFloatText(opp.x, opp.y - 142, `❄️ ĐÃ TRÚNG TỪ 3 GIÂY TRƯỚC!! +${bonus} DMG -16 MP`, '#67e8f9', 15);
+            }
+          }
+        }
+
+        // Trúng J / U -> tích thêm TẦNG NỢ TRẢM (chờ K đút kiếm nổ 1 phát siêu to!)
+        if (
+          (opp.hp || 0) < f.brkPrevOppHp &&
+          f.brkPrevOppHp - (opp.hp || 0) < 52 &&
+          (st.startsWith('attack') || st === 'skill2')
+        ) {
+          const maxB = st === 'skill2' ? 2 : 1;
+          if (f.brkBonusUsed < maxB) {
+            f.brkBonusUsed++;
+            f.brkPendingStacks = Math.min(5, (f.brkPendingStacks || 0) + 1);
+            f.brkPendingLife = 360;
+            if (f.brkSoulBuff > 0 && opp.hp > 1) {
+              opp.hp = Math.max(1, opp.hp - 5);
+              f.brkPrevOppHp = opp.hp;
+              api.addFloatText(opp.x, opp.y - 122, '❄️ ÂM TỐC +5', '#bae6fd', 10);
+            }
+            api.addFloatText(opp.x, opp.y - 106, `♪ NỢ TRẢM ${f.brkPendingStacks}/5`, '#f9a8d4', 10);
+          }
+        }
+
+        // Chiêu U (Âm Khúc Băng): kéo nhẹ nhịp cho combo dính chặt
+        if (st === 'skill2' && f.stateTick >= 3 && f.stateTick <= 16 && f.stateTick % 4 === 0) {
+          const dx = opp.x - (f.x + f.facing * 60);
+          if (Math.abs(opp.x - f.x) < 235 && opp.state !== 'guard' && opp.state !== 'ult') {
+            opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.22, 5.2);
+            opp.x = Math.max(48, Math.min(W - 48, opp.x));
+          }
+          pushFx(f, { type: 'arc', x: f.x + f.facing * 26, y: f.y - 46 - (f.stateTick % 8), dir: f.facing, flip: f.stateTick % 8 === 0, c1: '#06b6d4', c2: '#f472b6', life: 11, maxLife: 11 });
+        }
+
+        f.brkPrevOppHp = opp.hp || 0;
+        f.brkPrevSelfHp = f.hp || 0;
+
+        for (let i = f.brkGhosts.length - 1; i >= 0; i--) {
+          f.brkGhosts[i].life--;
+          if (f.brkGhosts[i].life <= 0) f.brkGhosts.splice(i, 1);
+        }
+        for (let i = f.brkFx.length - 1; i >= 0; i--) {
+          f.brkFx[i].life--;
+          if (f.brkFx[i].life <= 0) f.brkFx.splice(i, 1);
+        }
+      },
+
+      drawField(ctx, f, W, H, GROUND_Y) {
+        // Sương băng linh hồn dưới chân Brook
+        if ((f.brkSoulBuff || 0) > 0 || (f.brkSheathePose || 0) > 0) {
+          drawRingOB(ctx, f.x, GROUND_Y - 2, f.brkSoulBuff > 0 ? 58 : 44, 0.72, '#06b6d4', '#f472b6', true);
+        }
+
+        // Đường chém lụa băng lửng lơ sau khi lướt K qua đối thủ
+        if (f.brkSlashRibbon) {
+          const sr = f.brkSlashRibbon;
+          const a = Math.min(1, sr.life / 12) * 0.9;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(sr.x1, sr.y); ctx.lineTo(sr.x2, sr.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2; ctx.stroke();
+          ctx.restore();
+        }
+
+        // Tàn ảnh lướt kiếm
+        (f.brkGhosts || []).forEach(gh => {
+          ctx.save();
+          ctx.globalAlpha = (gh.life / gh.maxLife) * 0.44;
+          ctx.fillStyle = '#06b6d4';
+          ctx.beginPath(); ctx.ellipse(gh.x, gh.y - 46, 15, 42, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        // Cánh hoa băng & nốt nhạc bay quanh sân
+        (f.brkPetals || []).forEach(pt => {
+          const a = (pt.life / pt.maxLife) * 0.85;
+          if (pt.isNote) drawMusicNote(ctx, pt.x, pt.y, 7, pt.col, a, false);
+          else drawPetal(ctx, pt.x, pt.y, 5, pt.rot, pt.col, a);
+        });
+
+        // Huy hiệu NỢ TRẢM đang chờ kích nổ trên đầu đối thủ!
+        if (((f.brkPendingStacks || 0) > 0 || f.brkDelayedCut) && typeof f.brkOppX === 'number') {
+          const ox = f.brkOppX;
+          const oy = (f.brkOppY || GROUND_Y) - 108;
+          ctx.save();
+          ctx.fillStyle = 'rgba(2,6,23,0.9)';
+          ctx.strokeStyle = f.brkDelayedCut ? '#fef08a' : '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(ox - 40, oy, 80, 14);
+          ctx.strokeRect(ox - 40, oy, 80, 14);
+          ctx.font = '900 8.5px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = f.brkDelayedCut ? '#fef08a' : '#67e8f9';
+          ctx.fillText(
+            f.brkDelayedCut
+              ? `CHỜ CẠCH! +${f.brkDelayedCut.dmg}`
+              : `NỢ TRẢM: ${f.brkPendingStacks}/5 [K]`,
+            ox, oy + 10
+          );
+          ctx.restore();
+        }
+
+        // Nhãn Buff Soul King Âm Tốc
+        if ((f.brkSoulBuff || 0) > 0) {
+          ctx.save();
+          ctx.font = '900 9px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#f9a8d4';
+          ctx.fillText(`SOUL KING ${Math.ceil(f.brkSoulBuff / 60)}s`, f.x, f.y - 116);
+          ctx.restore();
+        }
+
+        // Hiệu ứng đòn đánh & khoảnh khắc CẠCH!!
+        (f.brkFx || []).forEach(fx => {
+          const a = fx.life / fx.maxLife;
+          const prog = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+          if (fx.type === 'arc') {
+            drawArcOB(ctx, fx.x, fx.y, fx.dir, fx.flip, 62 + prog * 30, a, fx.c1 || '#06b6d4', fx.c2 || '#ffffff');
+          } else if (fx.type === 'hiltClick') {
+            drawStarOB(ctx, fx.x, fx.y, 44 * (0.4 + prog * 0.9), prog * 1.2, '#67e8f9', '#ffffff');
+            drawRingOB(ctx, fx.x, fx.y, 24 + prog * 70, a, '#facc15', '#ffffff', false);
+          } else if (fx.type === 'delayedBurst') {
+            ctx.translate(fx.x, fx.y); ctx.rotate(fx.ang);
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14 * a;
+            ctx.beginPath(); ctx.moveTo(-fx.len * 0.5, 0); ctx.lineTo(fx.len * 0.5, 0); ctx.stroke();
+            ctx.strokeStyle = fx.col; ctx.lineWidth = 7 * a; ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6 * a; ctx.stroke();
+          } else if (fx.type === 'ring') {
+            drawRingOB(ctx, fx.x, fx.y, fx.r * (0.35 + prog), a, fx.c1, fx.c2, false);
+          }
+          ctx.restore();
+        });
+      },
+
+      moves: {
+        // J1: Đâm Rapier siêu thanh
+        attack1: {
+          dur: 8, active: [2, 5], dmg: 12, reach: 176, lunge: 7.0, kbX: 2.2, kbY: -1.4,
+          mpGain: 10, hitstop: 2, shake: 4, next: 'attack2',
+          onStart(f) {
+            f.brkBonusUsed = 0;
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 46, dir: f.facing, flip: false, c1: '#06b6d4', c2: '#e0f2fe', life: 9, maxLife: 9 });
+          }
+        },
+        // J2: Vũ Khúc Chéo Âm Phủ
+        attack2: {
+          dur: 9, active: [2, 6], dmg: 15, reach: 186, lunge: 7.6, kbX: 2.6, kbY: -4.4,
+          mpGain: 11, hitstop: 2, shake: 5, next: 'attack3',
+          onStart(f) {
+            f.brkBonusUsed = 0;
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 26, y: f.y - 54, dir: f.facing, flip: true, c1: '#ec4899', c2: '#ffffff', life: 10, maxLife: 10 });
+          }
+        },
+        // J3: Liên Đâm Băng Tốc (gắn nhanh tầng Nợ Trảm)
+        attack3: {
+          dur: 13, active: [3, 9], dmg: 22, reach: 210, lunge: 8.4, kbX: 5.4, kbY: -4.6,
+          mpGain: 15, hitstop: 5, shake: 9, next: null,
+          onStart(f, opp, api) {
+            f.brkBonusUsed = 0;
+            pushGhost(f, f.x, f.y, f.facing);
+            pushFx(f, { type: 'delayedBurst', x: f.x + f.facing * 72, y: f.y - 48, ang: -0.15, len: 130, col: '#38bdf8', life: 12, maxLife: 12 });
+            api.spawnParticles(f.x + f.facing * 78, f.y - 48, '#67e8f9', 14, 7.6);
+          }
+        },
+        // K: YAHATSU GIRI — Lướt xuyên qua đối thủ, ĐỊCH CHƯA BIẾT BỊ CHÉM -> ĐÚT KIẾM "CẠCH!!" MỚI NỔ TO!
+        skill1: {
+          dur: 16, active: [2, 6], dmg: 2, reach: 220, lunge: 0, kbX: 0, kbY: 0,
+          mpCost: 22, mpGain: 9, hitstop: 1, shake: 3, next: 'attack1',
+          label: '🗡️ ĐÃ CHÉM QUA...',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            if (f.brkDelayedCut) detonateDelayedCut(f, opp, api);
+
+            const oldX = f.x;
+            const dir = opp.x >= f.x ? 1 : -1;
+            const destX = Math.max(54, Math.min(W - 54, opp.x + dir * 124));
+            const stacks = f.brkPendingStacks || 0;
+            f.brkPendingStacks = 0;
+            f.brkPendingLife = 0;
+
+            pushGhost(f, oldX, f.y, dir);
+            pushGhost(f, (oldX + destX) / 2, f.y, dir);
+            pushGhost(f, opp.x, f.y, dir);
+            f.x = destX;
+            f.facing = dir; // Giữ nguyên lưng quay về phía đối thủ cực ngầu!
+            f.brkSheathePose = 36;
+            f.brkSlashRibbon = { x1: oldX, x2: destX, y: f.y - 48, life: 28 };
+
+            // Xếp hàng cú nổ trễ sau 28 frame (~0.47s) đúng lúc cắm kiếm xong!
+            f.brkDelayedCut = {
+              delay: 28,
+              dir,
+              stacks,
+              dmg: 24 + stacks * 6
+            };
+            api.addFloatText(f.x, f.y - 122, '🗡️ ...Yohohoho', '#e0f2fe', 12);
+            api.SFX.dash();
+          }
+        },
+        // U: ÂM KHÚC BĂNG — 5 hit cực nhanh nạp Nợ Trảm!
+        skill2: {
+          dur: 19, active: [3, 16], dmg: 6, reach: 235, lunge: 4.4, kbX: 1.4, kbY: -2.6,
+          mpCost: 24, hitstop: 2, shake: 7, multiHit: 5, next: 'attack1',
+          label: '🎵 ÂM KHÚC ĐÓNG BĂNG!!',
+          onStart(f, opp, api) {
+            f.brkBonusUsed = 0;
+            api.spawnParticles(f.x + f.facing * 58, f.y - 48, '#f472b6', 14, 6.8);
+            api.addFloatText(f.x, f.y - 122, '🎵 KHÚC CA LINH HỒN!', '#f9a8d4', 12);
+            api.SFX.dash();
+          }
+        },
+        // I: ULTI DÀI 4.5 GIÂY (270 FRAME!) — 5 HIT CHỈ NỔ SAU KHI ĐÚT KIẾM VÀO VỎ (f >= 200)!
+        ult: { dmg: 94, kbX: 36, kbY: -16, mpCost: 70, ultDuration: 270, hitFrames: [204, 212, 220, 228, 238] }
+      },
+
+      drawPortrait(ctx) {
+        ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 64, 64);
+        const pg = ctx.createRadialGradient(32, 32, 4, 32, 32, 34);
+        pg.addColorStop(0, '#0891b2'); pg.addColorStop(0.55, '#1e1b4b'); pg.addColorStop(1, '#020617');
+        ctx.fillStyle = pg; ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+        // Khăn choàng Soul King hồng-tím
+        ctx.fillStyle = '#ec4899'; ctx.fillRect(8, 48, 48, 16);
+        drawBrookSkull(ctx, 32, 34, 0.62, true, 0);
+        drawMusicNote(ctx, 10, 16, 6, '#facc15', 0.9, false);
+        drawMusicNote(ctx, 50, 22, 6, '#67e8f9', 0.9, true);
+      },
+
+      drawSprite(ctx, f) {
+        const t = f.animTick, st = f.state || 'idle';
+        const bob = st === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : 0;
+        const leg = st === 'run' ? Math.round(Math.sin(t * 0.56) * 14) : 0;
+        const wave = Math.round(Math.sin(t * 0.3) * 8);
+        const sheathe = (f.brkSheathePose || 0) > 0;
+        const atk = st.startsWith('attack') || st === 'skill2';
+
+        // Khăn choàng lông vũ Soul King màu hồng neon bay phấp phới
+        ctx.fillStyle = '#ec4899'; ctx.strokeStyle = '#fce7f3'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-6, -64 + bob); ctx.lineTo(-42 - wave, -44 + bob); ctx.lineTo(-34 - wave, -32 + bob); ctx.lineTo(-4, -54 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đôi chân xương dài lịch lãm + quần âu xanh thẫm
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(-7 - leg, -38 + bob, 6, 30);
+        ctx.fillRect(2 + leg, -38 + bob, 6, 30);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(-8 - leg, -9 + bob, 10, 9);
+        ctx.fillRect(2 + leg, -9 + bob, 11, 9);
+
+        // Áo vest đuôi tôm Soul King xanh biển sâu & viền vàng
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(-10, -68 + bob, 20, 32, 3); ctx.fill(); ctx.stroke();
+        // Đuôi áo tuxedo
+        ctx.beginPath(); ctx.moveTo(-10, -38 + bob); ctx.lineTo(-22 - wave * 0.4, -18 + bob); ctx.lineTo(-4, -36 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-2, -66 + bob, 4, 24);
+
+        // Cổ xương & đầu Afro khổng lồ!
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-2, -74 + bob, 4, 7);
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(0, -90 + bob, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Vương miện nhỏ nghiêng trên đầu Afro
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.moveTo(-4, -104 + bob); ctx.lineTo(-7, -112 + bob); ctx.lineTo(0, -107 + bob); ctx.lineTo(6, -114 + bob); ctx.lineTo(6, -103 + bob); ctx.closePath(); ctx.fill();
+        // Mặt sọ trắng & mắt phát sáng xanh ngọc
+        ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(2, -80 + bob, 7.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#06b6d4'; ctx.fillRect(2, -83 + bob, 3, 3); ctx.fillRect(6, -83 + bob, 3, 3);
+
+        // VỎ KIẾM & LƯỠI KIẾM SOUL SOLID (đặc biệt: diễn cảnh trượt kiếm vào vỏ khi sheathe!)
+        ctx.save();
+        ctx.translate(2, -46 + bob);
+        if (sheathe) {
+          const slide = Math.max(0, Math.min(1, (f.brkSheathePose - 8) / 28));
+          // Vỏ gậy tím-vàng cầm ngang hông
+          ctx.fillStyle = '#581c87'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4;
+          ctx.fillRect(-22, -2, 34, 5); ctx.strokeRect(-22, -2, 34, 5);
+          // Lưỡi kiếm băng trượt từng chút một vào miệng vỏ!
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(10, -1.5, slide * 28, 3);
+          if (slide <= 0.15) {
+            drawStarOB(ctx, 10, 0, 14, t * 0.4, '#67e8f9', '#ffffff');
+          }
+        } else {
+          ctx.rotate(atk ? 0.04 : -0.35);
+          ctx.fillStyle = '#581c87'; ctx.fillRect(-10, -2.5, 11, 5);
+          ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(1, -2.2); ctx.lineTo(48, -0.8); ctx.lineTo(54, 0); ctx.lineTo(48, 1.2); ctx.lineTo(1, 2.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      },
+
+      // =====================================================================
+      // ULTI BROOK V3 — 7 PHÂN CẢNH ANIME DÀI 4.5 GIÂY (270 FRAME) CỰC PHẨM!
+      // =====================================================================
+      drawUltScene(ctx, caster, target, p, tick, W, H) {
+        const gY = Math.min(H - 60, Math.round(H * 0.80));
+
+        // 1. [0.00 -> 0.16] KHÚC MỞ ĐẦU LINH HỒN: Sân khấu trăng xanh & khuôn nhạc xoắn
+        if (p < 0.16) {
+          const cp = p / 0.16;
+          const bg = ctx.createRadialGradient(W / 2, H * 0.46, 20, W / 2, H * 0.46, W * 0.72);
+          bg.addColorStop(0, '#0891b2'); bg.addColorStop(0.45, '#0f172a'); bg.addColorStop(1, '#020617');
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H * 0.46, tick, 'rgba(103,232,249,0.34)', 36);
+
+          // 5 dòng khuông nhạc uốn lượn ngang màn hình
+          ctx.save();
+          ctx.strokeStyle = 'rgba(186,230,253,0.42)';
+          ctx.lineWidth = 1.6;
+          for (let ln = 0; ln < 5; ln++) {
+            ctx.beginPath();
+            for (let x = 0; x <= W; x += 28) {
+              const yy = H * 0.62 + ln * 12 + Math.sin(x * 0.012 + tick * 0.08 + ln * 0.2) * 18;
+              if (x === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          for (let i = 0; i < 14; i++) {
+            const px = ((i * 89 + tick * 2.5) % (W + 40)) - 20;
+            const py = ((i * 53 + tick * 1.3) % H);
+            if (i % 3 === 0) drawMusicNote(ctx, px, py, 10, '#facc15', 0.85, i % 2 === 0);
+            else drawPetal(ctx, px, py, 7, tick * 0.05 + i, '#67e8f9', 0.8);
+          }
+
+          drawBrookSkull(ctx, W / 2, H * 0.48, 2.35 + cp * 0.35, true, tick);
+          ANIME_FX.banner(ctx, W, H, 'SOUL KING: KHÚC TẤU ÂM PHỦ!!', 'YOHAHOHO... HÃY LẮNG NGHE TIẾNG KIẾM!!', '#67e8f9', cp);
+          return;
+        }
+
+        // 2. [0.16 -> 0.30] RÚT KIẾM VÔ ẢNH: Màn đêm tĩnh lặng & một vệt chém trắng duy nhất!
+        if (p < 0.30) {
+          const sp = (p - 0.16) / 0.14;
+          ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+          // Tia mắt ngọc lam lóe lên giữa bóng tối
+          const eyeA = Math.max(0, 1 - sp * 1.2);
+          if (eyeA > 0) {
+            ctx.save();
+            ctx.globalAlpha = eyeA;
+            ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(W * 0.25, H * 0.42); ctx.lineTo(W * 0.75, H * 0.42); ctx.stroke();
+            drawStarOB(ctx, W * 0.48, H * 0.42, 42 * eyeA, 0, '#67e8f9', '#ffffff');
+            ctx.restore();
+          }
+          // Một vệt kiếm bạc trắng chém xẹt xuyên màn hình!
+          if (sp > 0.32) {
+            const fp = Math.min(1, (sp - 0.32) / 0.45);
+            const sx = -40, sy = H * 0.66;
+            const ex = sx + (W + 80) * fp;
+            const ey = sy - (H * 0.36) * fp;
+            ctx.save();
+            ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 26 * (1 - fp * 0.4);
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8; ctx.stroke();
+            drawStarOB(ctx, ex, ey, 36, tick * 0.25, '#e0f2fe', '#ffffff');
+            ctx.restore();
+          }
+          return;
+        }
+
+        // 3. [0.30 -> 0.46] LƯỚT QUA KHÔNG TIẾNG ĐỘNG: Đối thủ đứng yên ngơ ngác dưới trăng rằm!
+        if (p < 0.46) {
+          const pp = (p - 0.30) / 0.16;
+          // Bầu trời đêm xanh băng & TRĂNG TRÒN KHỔNG LỒ
+          const sky = ctx.createLinearGradient(0, 0, 0, H);
+          sky.addColorStop(0, '#020617'); sky.addColorStop(0.55, '#0c4a6e'); sky.addColorStop(1, '#082f49');
+          ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+          const moonG = ctx.createRadialGradient(W * 0.5, H * 0.38, 12, W * 0.5, H * 0.38, 195);
+          moonG.addColorStop(0, '#ffffff'); moonG.addColorStop(0.65, '#bae6fd'); moonG.addColorStop(1, 'rgba(186,230,253,0)');
+          ctx.fillStyle = moonG; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.38, 195, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(W * 0.5, H * 0.38, 118, 0, Math.PI * 2); ctx.fill();
+
+          // Mặt đất phủ băng mờ
+          ctx.fillStyle = 'rgba(12,74,110,0.85)'; ctx.fillRect(0, gY, W, H - gY);
+
+          // Bóng đen đối thủ đứng đơ bên trái — chưa hề biết đã dính đòn!
+          const oppX = W * 0.28;
+          ctx.save();
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.roundRect(oppX - 20, gY - 102, 40, 102, 10); ctx.fill();
+          ctx.beginPath(); ctx.arc(oppX, gY - 118, 22, 0, Math.PI * 2); ctx.fill();
+          // Vết cắt băng mảnh như sợi tóc lướt ngang ngực đối thủ!
+          ctx.strokeStyle = 'rgba(224,242,254,0.85)'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.moveTo(oppX - 90, gY - 64); ctx.lineTo(oppX + 90, gY - 76); ctx.stroke();
+          // Chấm hỏi ngơ ngác...
+          ctx.font = '900 22px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText('?  ...', oppX, gY - 154);
+          ctx.restore();
+
+          // Brook từ từ dừng bước quay lưng bên phải!
+          const brkX = W * 0.62 + pp * 92;
+          ctx.save();
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.moveTo(brkX - 18, gY); ctx.lineTo(brkX - 12, gY - 102); ctx.lineTo(brkX + 18, gY - 102); ctx.lineTo(brkX + 36, gY); ctx.closePath(); ctx.fill();
+          // Khăn lông hồng phất nhẹ
+          ctx.fillStyle = '#ec4899';
+          ctx.beginPath(); ctx.moveTo(brkX + 8, gY - 94); ctx.quadraticCurveTo(brkX - 38, gY - 92, brkX - 66, gY - 74); ctx.lineTo(brkX - 58, gY - 62); ctx.closePath(); ctx.fill();
+          // Mái Afro & mũ vương miện
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(brkX + 4, gY - 122, 24, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15'; ctx.fillRect(brkX - 6, gY - 150, 20, 12);
+          // Thanh Soul Solid sáng rực vắt ngang tay Brook
+          ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(brkX + 8, gY - 76); ctx.lineTo(brkX + 94, gY - 82); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.restore();
+
+          for (let i = 0; i < 20; i++) {
+            drawPetal(ctx, (i * 58 + tick * 2) % W, (i * 39 + tick * 1.1) % H, 6, tick * 0.04 + i, i % 3 ? '#bae6fd' : '#f9a8d4', 0.85);
+          }
+          ANIME_FX.banner(ctx, W, H, '...', 'ĐỐI THỦ VẪN CHƯA HỀ HAY BIẾT...', '#bae6fd', 0.45);
+          return;
+        }
+
+        // 4. [0.46 -> 0.64] TĨNH LẶNG & LỜI THOẠI: Brook đứng dưới trăng từ từ đưa kiếm về vỏ
+        if (p < 0.64) {
+          const mp = (p - 0.46) / 0.18;
+          const bg = ctx.createRadialGradient(W * 0.5, H * 0.46, 30, W * 0.5, H * 0.46, W * 0.65);
+          bg.addColorStop(0, '#0e7490'); bg.addColorStop(0.55, '#0f172a'); bg.addColorStop(1, '#020617');
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+          // Mặt trăng lớn sau lưng
+          ctx.fillStyle = 'rgba(224,242,254,0.92)';
+          ctx.beginPath(); ctx.arc(W * 0.5, H * 0.44, 152, 0, Math.PI * 2); ctx.fill();
+          // Hào quang hồn ma xanh quanh vai
+          drawBrookSkull(ctx, W * 0.5, H * 0.44, 1.9, true, tick);
+          // Bàn tay cầm gậy vỏ tím-vàng nghiêng chéo bên dưới
+          const swordShift = (1 - mp) * 140;
+          ctx.save();
+          ctx.translate(W * 0.5, H * 0.72); ctx.rotate(-0.08);
+          ctx.fillStyle = '#581c87'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4;
+          ctx.fillRect(-260, -10, 260, 20); ctx.strokeRect(-260, -10, 260, 20);
+          ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 3;
+          ctx.fillRect(0, -6, 110 + swordShift, 12); ctx.strokeRect(0, -6, 110 + swordShift, 12);
+          ctx.restore();
+
+          for (let i = 0; i < 24; i++) {
+            const x = ((i * 51 + tick * 1.4) % W);
+            const y = ((i * 33 + tick * 1.2) % H);
+            if (i % 4 === 0) drawMusicNote(ctx, x, y, 9, '#facc15', 0.85, true);
+            else drawPetal(ctx, x, y, 6.5, tick * 0.05 + i, i % 2 ? '#e0f2fe' : '#f472b6', 0.85);
+          }
+          ANIME_FX.banner(ctx, W, H, '"YOHOHOHO..."', 'TA ĐÃ CHÉM NGƯƠI XONG RỒI ĐẤY.', '#fef08a', mp);
+          return;
+        }
+
+        // 5. [0.64 -> 0.76] CẬN CẢNH CẮM KIẾM VÀO VỎ -> "CẠCH!!" (TẠI p = 0.74 -> FRAME ~200!)
+        if (p < 0.76) {
+          const sp = (p - 0.64) / 0.12;
+          if (p >= 0.735) {
+            ANIME_FX.impactFrame(ctx, W, H, tick, '#67e8f9', 'burst');
+            drawStarOB(ctx, W * 0.5, H * 0.5, 220, tick * 0.15, '#38bdf8', '#ffffff');
+            ANIME_FX.banner(ctx, W, H, 'CẠCH!!', 'ĐÚT KIẾM VÀO VỎ — KÍCH HOẠT!!', '#ffffff', 1);
+            return;
+          }
+          ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W * 0.5, H * 0.5, tick, 'rgba(103,232,249,0.42)', 38);
+          const slide = Math.max(0, (1 - sp / 0.8) * 320);
+          ctx.save();
+          ctx.translate(W * 0.5, H * 0.5);
+          // Vỏ gậy Soul Solid phóng to cực nét!
+          ctx.fillStyle = '#4c1d95'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6;
+          ctx.fillRect(-380, -24, 380, 48); ctx.strokeRect(-380, -24, 380, 48);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(-20, -32, 22, 64);
+          // Lưỡi kiếm băng trượt thẳng vào miệng vỏ
+          ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+          ctx.fillRect(slide, -14, 300, 28); ctx.strokeRect(slide, -14, 300, 28);
+          // Đốc kiếm tay xương trắng
+          ctx.fillStyle = '#facc15'; ctx.fillRect(slide + 276, -34, 24, 68);
+          ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(slide + 320, 0, 28, 0, Math.PI * 2); ctx.fill();
+          // Tia lóe xanh ngọc ở miệng vỏ khi sắp chạm!
+          if (slide < 60) {
+            drawStarOB(ctx, 2, 0, 68 + (60 - slide) * 1.4, tick * 0.25, '#67e8f9', '#ffffff');
+          }
+          ctx.restore();
+          ANIME_FX.banner(ctx, W, H, 'HANAUTA SANCHO...', 'CHUẨN BỊ ĐÚT KIẾM VÀO VỎ...', '#67e8f9', sp);
+          return;
+        }
+
+        // 6. [0.76 -> 0.90] BỘC PHÁT TRĂM NHÁT CHÉM (ĐÚNG LÚC HITFRAMES NỔ DỒN DẬP!)
+        if (p < 0.90) {
+          const ep = (p - 0.76) / 0.14;
+          const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.45, W * 0.75);
+          bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.28, '#38bdf8'); bg.addColorStop(0.65, '#831843'); bg.addColorStop(1, '#020617');
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W * 0.5, H * 0.45, tick, 'rgba(255,255,255,0.6)', 56);
+
+          // 18 đường chém băng/hồng xé toạc toàn khung hình!
+          for (let i = 0; i < 18; i++) {
+            const ang = (i * 0.349) + ep * 0.2;
+            const len = 380 + (i % 3) * 140;
+            const ox = W * 0.5 + Math.cos(ang + 1.2) * (i % 4) * 26;
+            const oy = H * 0.45 + Math.sin(ang + 0.8) * (i % 3) * 24;
+            ctx.save();
+            ctx.translate(ox, oy); ctx.rotate(ang);
+            ctx.strokeStyle = i % 2 === 0 ? '#06b6d4' : '#ec4899';
+            ctx.lineWidth = 14 * (1 - ep * 0.3);
+            ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, 0); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+            ctx.restore();
+          }
+
+          drawBrookSkull(ctx, W * 0.5, H * 0.38, 1.45, true, tick);
+          drawRingOB(ctx, W * 0.5, gY, 160 + ep * 540, Math.max(0.2, 1 - ep * 0.7), '#67e8f9', '#f472b6', true);
+          ANIME_FX.debris(ctx, W * 0.5, gY, ep, '#bae6fd', 44);
+          ANIME_FX.banner(ctx, W, H, 'YAHATSU GIRI!!', 'NGƯƠI ĐÃ BỊ CHÉM TỪ 3 GIÂY TRƯỚC!!', '#ffffff', ep);
+          return;
+        }
+
+        // 7. [0.90 -> 1.00] HẠ MÀN ĐÓNG BĂNG HOA ANH ĐÀO & NỐT NHẠC RƠI ÊM ÁI
+        const fp = (p - 0.90) / 0.10;
+        const fin = ctx.createLinearGradient(0, 0, 0, H);
+        fin.addColorStop(0, '#082f49'); fin.addColorStop(1, '#020617');
+        ctx.fillStyle = fin; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(186,230,253,0.9)';
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, 128, 0, Math.PI * 2); ctx.fill();
+        drawBrookSkull(ctx, W * 0.5, H * 0.44, 1.75, true, tick);
+        for (let i = 0; i < 30; i++) {
+          const x = (i * 41 + tick * 2.1) % W;
+          const y = (i * 29 + tick * 1.6) % H;
+          if (i % 4 === 0) drawMusicNote(ctx, x, y, 11, '#facc15', Math.max(0.25, 1 - fp * 0.4), i % 2 === 0);
+          else drawPetal(ctx, x, y, 8, tick * 0.06 + i, i % 2 ? '#67e8f9' : '#f472b6', Math.max(0.3, 1 - fp * 0.35));
+        }
+        drawRingOB(ctx, W * 0.5, gY, 220 + fp * 440, Math.max(0, 1 - fp), '#38bdf8', '#ffffff', true);
+        ANIME_FX.banner(ctx, W, H, 'HANAUTA SANCHO — HOÀN MỸ!!', 'SOUL KING BROOK V3 · YOHOHOHO!!', '#67e8f9', 0.5);
+      }
+    });
+  })();
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
