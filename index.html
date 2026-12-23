@@ -2091,7 +2091,7 @@
 // ==================== KHỞI TẠO DANH SÁCH 10 THÀNH VIÊN ====================
 const STRAW_HATS = {};
 const STRAW_HAT_ORDER = [];
-function registerStrawHat(id, def) {
+function registerStrawHat(id, def) {window.__ROSTER_MAP__ = window.__ROSTER_MAP__ || {}; window.__ROSTER_MAP__[id] = def;
   STRAW_HATS[id] = Object.assign({ id }, def);
   if (!STRAW_HAT_ORDER.includes(id)) STRAW_HAT_ORDER.push(id);
 }
