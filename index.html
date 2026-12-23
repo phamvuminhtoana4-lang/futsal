@@ -12608,6 +12608,591 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 42. RÂU ĐEN V2 (TỨ HOÀNG SONG TRÁI) — YAMI YAMI NO MI & GURA GURA NO MI
+// -------------------------------------------------------------------------
+(function registerBlackbeardV2() {
+  function pushDarkFx(f, fx) {
+    if (!f.bbV2Fx) f.bbV2Fx = [];
+    f.bbV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushDarkGhost(f, x, y, facing) {
+    if (!f.bbGhosts) f.bbGhosts = [];
+    f.bbGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ vòng xoáy Hố Đen Bóng Tối (Yami Yami no Mi) bốc khói tím-đen
+  function drawDarkVortex(ctx, cx, cy, rx, ry, tick, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = a;
+
+    const dg = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx * 1.18);
+    dg.addColorStop(0, '#020617');
+    dg.addColorStop(0.55, 'rgba(30, 10, 48, 0.92)');
+    dg.addColorStop(0.82, 'rgba(126, 34, 206, 0.62)');
+    dg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Các dải khói hắc ám cuộn xoáy vào tâm
+    for (let i = 0; i < 3; i++) {
+      const ang = tick * 0.18 + (i * Math.PI * 2) / 3;
+      ctx.strokeStyle = i % 2 === 0 ? '#a855f7' : '#09090b';
+      ctx.lineWidth = 4.5 * a + 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx * (0.48 + i * 0.2), ry * (0.48 + i * 0.2), 0, ang, ang + 2.1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ mạng nhện nứt không gian kính vỡ (Gura Gura no Mi)
+  function drawQuakeWeb(ctx, cx, cy, r, spokes, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = a;
+
+    const qg = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.08);
+    qg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    qg.addColorStop(0.45, 'rgba(186, 230, 253, 0.34)');
+    qg.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = qg;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.08, 0, Math.PI * 2); ctx.fill();
+
+    for (let i = 0; i < spokes; i++) {
+      const ang = (i * Math.PI * 2) / spokes + (i % 2 ? -0.11 : 0.11);
+      const len = r * (0.7 + ((i * 29) % 10) * 0.032);
+      const midR = len * 0.46;
+      const kink = i % 2 ? -0.2 : 0.22;
+      const x1 = Math.cos(ang + kink) * midR;
+      const y1 = Math.sin(ang + kink) * midR;
+      const x2 = Math.cos(ang) * len;
+      const y2 = Math.sin(ang) * len;
+
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.8)';
+      ctx.lineWidth = 4.2 * a + 1.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2 * a + 0.7;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      const branchAng = ang + (i % 2 ? 0.44 : -0.44);
+      ctx.lineWidth = 1.3 * a + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + Math.cos(branchAng) * r * 0.3, y1 + Math.sin(branchAng) * r * 0.3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ Quả Cầu Địa Chấn trắng-xanh trên tay Râu Đen
+  function drawQuakeSphere(ctx, x, y, r, tick) {
+    ctx.save();
+    ctx.translate(x, y);
+    const og = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.26);
+    og.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+    og.addColorStop(0.55, 'rgba(186, 230, 253, 0.65)');
+    og.addColorStop(0.85, 'rgba(56, 189, 248, 0.3)');
+    og.addColorStop(1, 'rgba(2, 132, 199, 0)');
+    ctx.fillStyle = og;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.26, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, r * (0.94 + Math.sin(tick * 0.8) * 0.05), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ Quả Cầu Bóng Tối Yami tím-đen cuộn khói
+  function drawDarkSphere(ctx, x, y, r, tick) {
+    ctx.save();
+    ctx.translate(x, y);
+    const dg = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.38);
+    dg.addColorStop(0, '#020617');
+    dg.addColorStop(0.58, '#1e0a3c');
+    dg.addColorStop(0.82, 'rgba(168, 85, 247, 0.72)');
+    dg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = dg;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#c084fc';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (0.96 + Math.cos(tick * 0.75) * 0.06), tick * 0.18, tick * 0.18 + Math.PI * 1.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  registerStrawHat('blackbeard_v2', {
+    name: 'RÂU ĐEN V2 (SONG TRÁI)',
+    shortName: 'BB V2',
+    role: 'Tứ Hoàng · Bóng Tối & Địa Chấn',
+    themeColor: '#7e22ce',
+    secondaryColor: '#e0f2fe',
+    speed: 5.5, jumpForce: 13.7, maxHp: 144,
+    skillLabels: { k: '🌀 KUROUZU', u: '💥 SONG TRÁI', i: '🌑 NGUYỆT THỰC' },
+    ultMeta: {
+      title: 'BLACK HOLE: SHIMA YURASHI!!',
+      shortTitle: 'Hắc Ám Địa Chấn',
+      subtitle: 'ZEHAHAHA · TỨ HOÀNG RÂU ĐEN V2 & UY LỰC SONG TRÁI ÁC QUỶ',
+      bg1: '#1e0a3c', bg2: '#e0f2fe'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Khói đen Yami & mảnh sáng Gura quanh thân (mạnh hơn khi đủ MP tung Chiêu cuối!)
+      if (f.mp >= 70 && f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 46,
+          f.y - 28 - Math.random() * 60,
+          Math.random() < 0.55 ? '#9333ea' : '#e0f2fe',
+          2, 2.4
+        );
+      } else if (f.animTick % 7 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 38,
+          f.y - 28 - Math.random() * 48,
+          Math.random() < 0.65 ? '#581c87' : '#a855f7',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Dark Shift — Tàn ảnh khói đen-tím & mảnh vỡ mặt đất
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushDarkGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 22, '#6b21a8', 3, 3.2);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 10, '#e0f2fe', 1, 2.4);
+      }
+
+      // 3. Chiêu K (Kurouzu): Hút giật mục tiêu từ tầm xa về ngay trước mặt Râu Đen V2!
+      if (f.state === 'skill1' && f.stateTick >= 4 && f.stateTick <= 11) {
+        const pullGoalX = f.x + f.facing * 62;
+        const dx = opp.x - f.x;
+        if (dx * f.facing > 12 && Math.abs(dx) < 285 && opp.state !== 'guard') {
+          const diff = opp.x - pullGoalX;
+          opp.x -= Math.sign(diff) * Math.min(Math.abs(diff) * 0.42, 18);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+          opp.vx *= 0.25;
+          if (f.stateTick === 6) {
+            f.darkDebuff = { x: opp.x, y: opp.y, life: 95 };
+            api.spawnParticles(opp.x, opp.y - 42, '#a855f7', 16, 6.2);
+            api.addFloatText(opp.x, opp.y - 108, '🌀 KUROUZU!!', '#c084fc', 13);
+          }
+        }
+      }
+
+      // 4. Chiêu U (Yami-Gura Crush): Hố Đen hút chặt & sóng Địa Chấn nện 5 hit liên hoàn!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 68;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 162 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.3, 7.6);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushDarkFx(f, { type: 'dualStorm', x: focusX, y: f.y - 44, groundY: api.GROUND_Y, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#a855f7' : '#e0f2fe', 6, 5.8);
+        }
+      }
+
+      // 5. Nội tại Hố Đen Trọng Lực: Ghì chậm nhẹ & tỏa khói tím dưới chân đối thủ
+      if (f.darkDebuff && f.darkDebuff.life > 0) {
+        f.darkDebuff.life--;
+        f.darkDebuff.x = opp.x;
+        f.darkDebuff.y = opp.y;
+        if (opp.state !== 'guard') opp.vx *= 0.68;
+        if (f.darkDebuff.life % 9 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 28, opp.y - 12, '#7e22ce', 2, 2.2);
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng Song Trái
+      if (f.bbGhosts && f.bbGhosts.length) {
+        for (let i = f.bbGhosts.length - 1; i >= 0; i--) {
+          f.bbGhosts[i].life--;
+          if (f.bbGhosts[i].life <= 0) f.bbGhosts.splice(i, 1);
+        }
+      }
+      if (f.bbV2Fx && f.bbV2Fx.length) {
+        for (let i = f.bbV2Fx.length - 1; i >= 0; i--) {
+          f.bbV2Fx[i].life--;
+          if (f.bbV2Fx[i].life <= 0) f.bbV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ, vòng xoáy Hố Đen Trọng Lực, tay hút Kurouzu & Song Trái Nguyệt Thực
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh khói đen-tím khi lướt (L)
+      if (f.bbGhosts && f.bbGhosts.length) {
+        f.bbGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.55;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(-20, -82, 40, 80);
+          ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 2.5;
+          ctx.strokeRect(-20, -82, 40, 80);
+          ctx.restore();
+        });
+      }
+
+      // 2. Hố Đen Trọng Lực bám dưới chân đối thủ bị dính Kurouzu / J3
+      if (f.darkDebuff && f.darkDebuff.life > 0) {
+        const dd = f.darkDebuff;
+        const a = Math.min(1, dd.life / 16);
+        drawDarkVortex(ctx, dd.x, dd.y - 4, 42, 14, f.animTick, a * 0.9);
+      }
+
+      // 3. Các hiệu ứng chiến đấu Yami Yami & Gura Gura
+      if (!f.bbV2Fx || !f.bbV2Fx.length) return;
+      f.bbV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'darkClaw') {
+          // Vệt tát khói đen-tím (J1)
+          const cx = fx.x + fx.dir * (22 + prog * 46);
+          const r = 20 + prog * 36;
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 13 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.42, r, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 4.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.28, r * 0.78, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'liberation') {
+          // Luồng khói hắc ám Liberation bùng lên hất nhẹ (J2)
+          const cx = fx.x + fx.dir * (38 + prog * 54);
+          drawDarkVortex(ctx, cx, GROUND_Y - 6, 46 + prog * 18, 16, f.animTick, a);
+          ctx.fillStyle = `rgba(30, 10, 48, ${a * 0.78})`;
+          ctx.beginPath();
+          ctx.moveTo(cx - 24, GROUND_Y); ctx.lineTo(cx - 46, fx.y - 44); ctx.lineTo(cx + 46, fx.y - 44); ctx.lineTo(cx + 24, GROUND_Y);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y - 10, 32 + prog * 18, 12, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'dualPunch') {
+          // Đấm Song Trái (J3): Vết nứt kính Gura + Hố Đen tím bên dưới đẩy vừa tầm nối chiêu!
+          const cx = fx.x + fx.dir * (58 + prog * 46);
+          drawDarkVortex(ctx, cx, GROUND_Y - 4, 62 + prog * 30, 18, f.animTick, a);
+          drawQuakeWeb(ctx, cx, fx.y, 44 + prog * 52, 10, a);
+          drawQuakeSphere(ctx, fx.x + fx.dir * 38, fx.y, 24 + prog * 12, f.animTick);
+        } else if (fx.type === 'kurouzuBeam') {
+          // Luồng Ám Thủy KUROUZU kéo giật mục tiêu từ tầm 265px về phía tay Râu Đen (Chiêu K)!
+          const endX = fx.x + fx.dir * (fx.dist * (1 - prog * 0.45));
+          ctx.strokeStyle = '#020617'; ctx.lineWidth = 34 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#9333ea'; ctx.lineWidth = 16 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          drawDarkSphere(ctx, endX, fx.y, 22 + prog * 10, f.animTick);
+          drawDarkVortex(ctx, fx.x + fx.dir * 16, fx.y, 26, 46, f.animTick, a * 0.9);
+        } else if (fx.type === 'dualStorm') {
+          // SONG TRÁI NGUYỆT THỰC (Chiêu U): Hố Đen trải sàn + Mạng nhện Gura & sét tím-trắng!
+          drawDarkVortex(ctx, fx.x, GROUND_Y - 4, 88 + prog * 28, 22, f.animTick, a);
+          drawQuakeWeb(ctx, fx.x, fx.y, 58 + prog * 34, 9, a * 0.9);
+          if (f.animTick % 2 === 0) {
+            drawBolt(ctx, fx.x - 58, fx.y - 36, fx.x + 58, fx.y + 26, '#a855f7', 4.5, 16);
+            drawBolt(ctx, fx.x + 48, fx.y - 32, fx.x - 48, fx.y + 28, '#e0f2fe', 3, 14);
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Tát móng hắc ám Yami nhanh giữ sát mục tiêu
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 8, reach: 102, lunge: 2.6, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushDarkFx(f, { type: 'darkClaw', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: LIBERATION — Bung cột khói bóng tối hất nhẹ lên không
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 10, reach: 116, lunge: 3.4, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushDarkFx(f, { type: 'liberation', x: f.x + f.facing * 18, y: f.y - 48, dir: f.facing, life: 14, maxLife: 14 });
+        }
+      },
+      // J3: BLACK HOLE QUAKE — Song Trái đập vỡ không gian đẩy vừa tầm nối K/U & gắn Hố Đen Trọng Lực!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 17, reach: 142, lunge: 5.2, kbX: 6.4, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushDarkFx(f, { type: 'dualPunch', x: f.x, y: f.y - 48, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#a855f7', 16, 6.4);
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#e0f2fe', 12, 6.0);
+          if (Math.abs(opp.x - f.x) < 172 && opp.state !== 'guard') {
+            f.darkDebuff = { x: opp.x, y: opp.y, life: 92 };
+          }
+        }
+      },
+
+      // K: KUROUZU (Ám Thủy Kéo Giật) — Hút địch từ 265px về trước mặt, khóa Hố Đen & hất nhẹ, nối thẳng J1!
+      skill1: {
+        dur: 19, active: [4, 14], dmg: 16, reach: 265, kbX: 0.5, kbY: -5.2, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '🌀 KUROUZU: ÁM THỦY!!',
+        onStart(f, opp, api) {
+          const dx = Math.abs(opp.x - f.x);
+          const dist = Math.min(265, Math.max(125, dx));
+          pushDarkFx(f, { type: 'kurouzuBeam', x: f.x + f.facing * 20, y: f.y - 48, dir: f.facing, dist, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 42, f.y - 48, '#9333ea', 16, 6.2);
+          api.SFX.dash();
+        }
+      },
+
+      // U: YAMI-GURA CRUSH (Song Trái Nguyệt Thực) — Hố Đen hút chặt & Địa Chấn nổ 5 hit liên hoàn!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 6, reach: 158, lunge: 4.8, kbX: 1.1, kbY: -3.5,
+        mpCost: 34, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '💥 SONG TRÁI NGUYỆT THỰC!!',
+        onStart(f, opp, api) {
+          pushDarkFx(f, { type: 'dualStorm', x: f.x + f.facing * 68, y: f.y - 44, groundY: api.GROUND_Y, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 44, '#e0f2fe', 16, 6.4);
+        }
+      },
+
+      // I: BLACK HOLE: SHIMA YURASHI (Hắc Ám Địa Chấn Tối Thượng)!
+      ult: { dmg: 62, kbX: 27, kbY: -13, mpCost: 70, ultDuration: 128, hitFrames: [60, 72, 84, 96, 114] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#1e0a3c'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Song Trái: nửa tím Bóng Tối, nửa trắng-xanh Địa Chấn!
+      ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+      // Mũ Thuyền Trưởng Tứ Hoàng đen viền vàng & khăn đội đầu chấm bi vàng!
+      ctx.fillStyle = '#09090b'; ctx.fillRect(6, 6, 52, 13);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 16, 52, 3);
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(14, 19, 36, 4);
+      // Tóc đen xoăn dày hai bên + Khuôn mặt rám nắng bệ vệ
+      ctx.fillStyle = '#09090b'; ctx.fillRect(8, 22, 10, 22); ctx.fillRect(46, 22, 10, 22);
+      ctx.fillStyle = '#d9a47e'; ctx.fillRect(16, 22, 32, 22);
+      // Ánh mắt xảo quyệt sắc lạnh
+      ctx.fillStyle = '#09090b'; ctx.fillRect(19, 25, 10, 3); ctx.fillRect(35, 25, 10, 3);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(21, 29, 6, 4); ctx.fillRect(37, 29, 6, 4);
+      ctx.fillStyle = '#c084fc'; ctx.fillRect(23, 30, 2, 2);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(39, 30, 2, 2);
+      // Nụ cười ZEHAHAHA mất răng huyền thoại!
+      ctx.fillStyle = '#09090b'; ctx.fillRect(21, 36, 22, 7);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(22, 37, 4, 3); ctx.fillRect(30, 37, 4, 3); ctx.fillRect(38, 37, 4, 3);
+      ctx.fillRect(26, 40, 4, 2); ctx.fillRect(34, 40, 4, 2);
+      // Bộ râu đen dày tết chùm hạt vàng (đặc trưng Râu Đen V2 Timeskip!)
+      ctx.fillStyle = '#09090b'; ctx.fillRect(16, 43, 32, 12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(19, 52, 5, 3); ctx.fillRect(30, 54, 4, 3); ctx.fillRect(40, 52, 5, 3);
+      // Áo choàng lông vũ đen & dây lưng đỏ Tứ Hoàng!
+      ctx.fillStyle = '#18181b'; ctx.fillRect(4, 49, 14, 15); ctx.fillRect(46, 49, 14, 15);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(16, 56, 32, 8);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.13) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.4) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.4) * 11) : 0;
+      const cloakWave = Math.round(Math.sin(t * 0.22) * 6);
+
+      // 1. Áo choàng lông vũ Tứ Hoàng đen khổng lồ bay sau lưng!
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(-14, -70 + bob);
+      ctx.lineTo(-40 - cloakWave, -8 + bob);
+      ctx.lineTo(-8, -12 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-40 - cloakWave, -8 + bob); ctx.lineTo(-8, -12 + bob); ctx.stroke();
+
+      // 2. Thân hình to lớn bệ vệ của Tứ Hoàng Teach!
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-13 - leg, -26 + bob, 11, 26); ctx.fillRect(3 + leg, -26 + bob, 11, 26);
+      // Thắt lưng đỏ Tứ Hoàng quấn dày quanh bụng + 3 khẩu súng lục vàng
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-19, -40 + bob, 38, 12);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-12, -41 + bob, 5, 9); ctx.fillRect(-2, -41 + bob, 5, 9); ctx.fillRect(8, -41 + bob, 5, 9);
+      // Thân trên áo trắng-tím mở ngực + Lông ngực & cầu vai vàng Tứ Hoàng
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(-19, -68 + bob, 38, 29);
+      ctx.fillStyle = '#d9a47e'; ctx.fillRect(-7, -68 + bob, 14, 24);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-21, -70 + bob, 11, 7); ctx.fillRect(10, -70 + bob, 11, 7);
+
+      // 3. Đầu + Mũ Thuyền Trưởng đen viền vàng + Râu đen dài tết chùm hạt vàng!
+      ctx.fillStyle = '#d9a47e'; ctx.fillRect(-10, -86 + bob, 21, 18);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-15, -84 + bob, 8, 20);  // tóc xoăn sau gáy
+      ctx.fillRect(-3, -72 + bob, 14, 15);  // râu đen tết chùm
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-1, -59 + bob, 4, 3); ctx.fillRect(6, -59 + bob, 4, 3); // hạt vàng buộc râu
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-18, -94 + bob, 36, 10);     // mũ thuyền trưởng đen
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-18, -86 + bob, 36, 3);      // viền vàng
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -75 + bob, 5, 2.5);       // hàm răng cười ZEHAHAHA
+
+      // 4. ĐÔI TAY SONG TRÁI: Tay sau Hố Đen  (Yami) & Tay trước Địa Chấn (Gura)!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (f.state === 'skill1') {
+        ctx.fillStyle = '#09090b'; ctx.fillRect(12, -56 + bob, 32, 12);
+        drawDarkSphere(ctx, 46, -50 + bob, 16, t);
+      } else if (f.state === 'attack3' || f.state === 'skill2') {
+        drawDarkSphere(ctx, -20, -56 + bob, 15, t);
+        ctx.fillStyle = '#d9a47e'; ctx.fillRect(12, -58 + bob, 26, 12);
+        drawQuakeSphere(ctx, 42, -52 + bob, 16, t);
+      } else if (atk) {
+        ctx.fillStyle = '#09090b'; ctx.fillRect(12, -56 + bob, 30, 11);
+        drawDarkSphere(ctx, 42, -50 + bob, 11, t);
+      } else {
+        drawDarkSphere(ctx, -18, -48 + bob, 10, t);
+        drawQuakeSphere(ctx, 18, -48 + bob, 9, t);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt TỨ HOÀNG RÂU ĐEN V2 — Nụ cười ZEHAHAHA + Tay trái YAMI & Tay phải GURA!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        // Nền chia đôi hai cực sức mạnh: Trái tím-đen (Yami) / Phải xanh-trắng (Gura)!
+        const g = ctx.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, '#09090b');
+        g.addColorStop(0.45, '#3b0764');
+        g.addColorStop(0.55, '#0f172a');
+        g.addColorStop(1, '#0284c7');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(192,132,252,0.45)', 36);
+
+        // Vết nứt kính bên phải & xoáy Hố Đen bên trái
+        drawDarkVortex(ctx, W * 0.2, H * 0.56, 140 + cp * 35, 110 + cp * 25, tick, 0.72);
+        drawQuakeWeb(ctx, W * 0.8, H * 0.52, 165 + cp * 45, 11, 0.72);
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Vai áo choàng lông vũ đen đồ sộ & cầu vai vàng Tứ Hoàng!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-190, 165); ctx.lineTo(-140, 38); ctx.lineTo(140, 38); ctx.lineTo(190, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-152, 30, 50, 22); ctx.strokeRect(-152, 30, 50, 22);
+        ctx.fillRect(102, 30, 50, 22); ctx.strokeRect(102, 30, 50, 22);
+        ctx.fillStyle = '#3b0764'; ctx.fillRect(-74, 48, 148, 118);
+
+        // Mũ Thuyền Trưởng Tứ Hoàng đen viền vàng cực ngầu + Khăn tím chấm bi!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-148, -46); ctx.quadraticCurveTo(0, -142, 148, -46);
+        ctx.quadraticCurveTo(0, -24, -148, -46);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(-128, -50); ctx.quadraticCurveTo(0, -124, 128, -50); ctx.stroke();
+
+        // Tóc đen xoăn dày + Khuôn mặt cel-shaded rám nắng
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.roundRect(-102, -38, 44, 112, 14); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(58, -38, 44, 112, 14); ctx.fill();
+        ctx.fillStyle = '#d9a47e'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-66, -42); ctx.lineTo(66, -42); ctx.lineTo(60, 54); ctx.lineTo(0, 76); ctx.lineTo(-60, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Chân mày rậm + Đôi mắt xảo quyệt ánh Song Trái (trái tím, phải xanh-trắng)!
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(-52, -26, 38, 9); ctx.fillRect(14, -26, 38, 9);
+        ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(-28, -8, 15, 8, 0.14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(-28, -8, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(28, -8, 15, 8, -0.14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(28, -8, 6, 0, Math.PI * 2); ctx.fill();
+
+        // Nụ cười ZEHAHAHA mất răng rộng ngoác!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-44, 16); ctx.quadraticCurveTo(0, 56, 44, 16); ctx.quadraticCurveTo(0, 22, -44, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-34, 18, 12, 10); ctx.fillRect(-10, 18, 12, 10); ctx.fillRect(14, 18, 12, 10);
+        ctx.fillRect(-22, 30, 12, 9); ctx.fillRect(2, 30, 12, 9);
+
+        // Bộ râu đen dày tết chùm hạt vàng (Timeskip Teach V2)
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(-64, 34); ctx.lineTo(-42, 118); ctx.lineTo(-14, 88); ctx.lineTo(0, 126);
+        ctx.lineTo(14, 88); ctx.lineTo(42, 118); ctx.lineTo(64, 34);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        [-40, 0, 40].forEach(bx => {
+          ctx.beginPath(); ctx.roundRect(bx - 8, 96 + (bx === 0 ? 12 : 0), 16, 8, 3); ctx.fill();
+        });
+
+        // Tay trái Bóng Tối Yami + Tay phải Quả Cầu Địa Chấn Gura!
+        drawDarkSphere(ctx, -124, 88, 32 + cp * 18, tick);
+        drawQuakeSphere(ctx, 124, 88, 32 + cp * 18, tick);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'ZEHAHAHA!! BLACK HOLE: SHIMA YURASHI!!', 'TỨ HOÀNG RÂU ĐEN V2 · GIẤC MƠ CỦA CON NGƯỜI KHÔNG BAO GIỜ CHẾT!!', '#c084fc', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME TÍM-ĐEN-TRẮNG NGUYỆT THỰC
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#7e22ce', 'burst'); return; }
+
+      // CẢNH 3: HỐ ĐEN NUỐT CHỬNG MẶT SÀN -> ĐẠI ĐỊA CHẤN VỠ KÍNH KÍCH NỔ TOÀN MÀN HÌNH!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.45) {
+        const sp = fp / 0.45;
+        // Bầu trời tối sầm bởi làn khói Bóng Tối Yami Yami no Mi
+        ctx.fillStyle = `rgba(17, 7, 36, ${0.5 + sp * 0.35})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Siêu Hố Đen trải rộng dưới chân nuốt chửng đối thủ!
+        drawDarkVortex(ctx, tx, 368, 175 + sp * 115, 36 + sp * 22, tick, 0.96);
+
+        // Các luồng khói hắc ám hút xoáy từ khắp màn hình vào tâm mục tiêu
+        for (let i = 0; i < 6; i++) {
+          const sx = i % 2 ? 0 : W;
+          const sy = 40 + i * 56;
+          drawBolt(ctx, sx, sy, tx, 320, '#09090b', 14, 24);
+          drawBolt(ctx, sx, sy, tx, 320, '#a855f7', 5, 24);
+        }
+
+        // Hai quả cầu Song Trái từ trên cao ép xuống
+        drawDarkSphere(ctx, tx - 140 * (1 - sp * 0.55), ty - 60, 48 + sp * 18, tick);
+        drawQuakeSphere(ctx, tx + 140 * (1 - sp * 0.55), ty - 60, 48 + sp * 18, tick);
+        ANIME_FX.banner(ctx, W, H, 'BLACK HOLE — LIBERATION!!', 'KHÔNG GIAN VÀ ÁNH SÁNG ĐỀU BỊ NUỐT CHỬNG', '#c084fc', sp);
+      } else {
+        // KÍCH NỔ SONG TRÁI: VỤ NỔ HẮC ÁM - ĐỊA CHẤN VỠ KÍNH TOÀN SÂN ĐẤU!
+        const ep = (fp - 0.45) / 0.55;
+        const r = 160 + ep * 320;
+
+        // Cột năng lượng Nguyệt Thực tím-đen & lõi trắng Gura chói lòa
+        const bg = ctx.createRadialGradient(tx, 250, 22, tx, 250, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.28, '#e0f2fe');
+        bg.addColorStop(0.56, 'rgba(168, 85, 247, 0.88)');
+        bg.addColorStop(0.82, 'rgba(30, 10, 48, 0.88)');
+        bg.addColorStop(1, 'rgba(2, 6, 23, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+
+        // Hố Đen đáy sân + Mạng nhện kính vỡ toàn màn hình
+        drawDarkVortex(ctx, tx, 376, 210 + ep * 190, 42 + ep * 24, tick, Math.max(0.25, 1 - ep * 0.45));
+        drawQuakeWeb(ctx, tx, 245, 220 + ep * 220, 16, Math.max(0.22, 1 - ep * 0.5));
+
+        // Bão sét Hắc Ám tím-trắng chẻ đôi bầu trời
+        for (let b = 0; b < 10; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 24 + b * 40;
+          drawBolt(ctx, tx, 245, bx, by, '#09090b', 9, 28);
+          drawBolt(ctx, tx, 245, bx, by, b % 2 ? '#c084fc' : '#e0f2fe', 4.2, 28);
+        }
+
+        ctx.strokeStyle = `rgba(224, 242, 254, ${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(168, 85, 247, ${1 - ep})`; ctx.lineWidth = 10 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 72 + ep * 410, 20 + ep * 56, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#c084fc', 32);
+
+        ANIME_FX.banner(ctx, W, H, 'ZEHAHAHA!! ĐỈNH CAO SONG TRÁI!!', 'BÓNG TỐI VÀ ĐỊA CHẤN — SỨC MẠNH TUYỆT ĐỐI CỦA TÂN THẾ GIỚI', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
