@@ -32260,6 +32260,803 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 55. EUSTASS "CAPTAIN" KID V2 (TỪ VƯƠNG THỨC TỈNH — CORNA DIO & PUNK CLASH)
+// -------------------------------------------------------------------------
+(function registerKidV2() {
+  function pushKv2Fx(f, fx) {
+    if (!f.kv2Fx) f.kv2Fx = [];
+    f.kv2Fx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushKv2Ghost(f, x, y, facing, isMax) {
+    if (!f.kv2Ghosts) f.kv2Ghosts = [];
+    f.kv2Ghosts.push({ x, y, facing, isMax: !!isMax, life: 13, maxLife: 13 });
+  }
+
+  // Bánh răng thép phế liệu
+  function drawGearK2(ctx, cx, cy, outerR, innerR, teeth, rot, fill, rim) {
+    const oR = Math.max(4, outerR);
+    const iR = Math.max(2, innerR);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = rim || '#09090b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.50;
+      const a3 = a0 + step * 0.72;
+      if (i === 0) ctx.moveTo(Math.cos(a0) * iR, Math.sin(a0) * iR);
+      else ctx.lineTo(Math.cos(a0) * iR, Math.sin(a0) * iR);
+      ctx.lineTo(Math.cos(a1) * oR, Math.sin(a1) * oR);
+      ctx.lineTo(Math.cos(a2) * oR, Math.sin(a2) * oR);
+      ctx.lineTo(Math.cos(a3) * iR, Math.sin(a3) * iR);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = rim || '#09090b';
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, iR * 0.38), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Mảnh sắt / dầm chữ I / bu-lông bay quỹ đạo
+  function drawScrapK2(ctx, x, y, size, rot, kind, glow) {
+    const s = Math.max(3, size);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    if (kind === 0) {
+      drawGearK2(ctx, 0, 0, s, s * 0.7, 6, 0, '#475569', glow ? '#d946ef' : '#0f172a');
+    } else if (kind === 1) {
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = glow ? '#facc15' : '#09090b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-s, -s * 0.34, s * 2, s * 0.68);
+      ctx.strokeRect(-s, -s * 0.34, s * 2, s * 0.68);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-s * 0.82, -s * 0.14, s * 1.64, s * 0.18);
+    } else {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.strokeStyle = glow ? '#f0abfc' : '#09090b';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-s * 0.82, -s * 0.68, s * 1.64, s * 1.36);
+      ctx.strokeRect(-s * 0.82, -s * 0.68, s * 1.64, s * 1.36);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-s * 0.52, -s * 0.42, 3, 3);
+      ctx.fillRect(s * 0.34, s * 0.22, 3, 3);
+    }
+    ctx.restore();
+  }
+
+  // Đầu lâu Bò Sắt (Punk Corna Dio) phát sáng điện từ
+  function drawBullHeadK2(ctx, x, y, dir, scale, a, isMax) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+
+    // Cặp sừng thép cong khổng lồ
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(4, -18);
+    ctx.lineTo(36, -42);
+    ctx.lineTo(54, -22);
+    ctx.lineTo(22, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-4, -22);
+    ctx.lineTo(18, -50);
+    ctx.lineTo(36, -34);
+    ctx.lineTo(8, -14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Khối sọ bò bằng sắt ghép đinh tán
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = isMax ? '#facc15' : '#d946ef';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-34, -22);
+    ctx.lineTo(18, -24);
+    ctx.lineTo(42, 0);
+    ctx.lineTo(18, 22);
+    ctx.lineTo(-34, 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Thanh hàm sắt & mắt lò từ tím-vàng
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(-20, -10, 34, 20);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(10, -12, 16, 10);
+    ctx.fillStyle = isMax ? '#fef08a' : '#f0abfc';
+    ctx.fillRect(14, -10, 9, 6);
+
+    // Dây thép & vòng sắt kẹp mũi
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(38, 10, 8, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Vòng sóng xung kích từ trường kép
+  function drawMagRingK2(ctx, cx, cy, r, a, color1, color2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 14 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = color1 || '#d946ef';
+    ctx.lineWidth = Math.max(1.5, 7 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = color2 || '#facc15';
+    ctx.lineWidth = Math.max(1, 3 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  registerStrawHat('kid_v2', {
+    name: 'KID V2 (TỪ VƯƠNG)',
+    shortName: 'KID V2',
+    role: 'Wano · Corna Dio & Overmag',
+    themeColor: '#a21caf',
+    secondaryColor: '#facc15',
+    speed: 6.8, jumpForce: 14.8, maxHp: 160,
+    skillLabels: { k: '🐂 CORNA DIO', u: '⚙️ PUNK CLASH', i: '⚡ DAMNED X5' },
+    ultMeta: {
+      title: 'DAMNED PUNK: 5-BARREL SALVO!!',
+      shortTitle: 'Điện Từ Liên Pháo',
+      subtitle: 'EUSTASS KID V2 · CỰC HẠN THỨC TỈNH JIKI JIKI',
+      bg1: '#3b0764', bg2: '#dc2626'
+    },
+
+    onTick(f, opp, api) {
+      const maxHp = f.maxHp || 160;
+      const st = f.state || 'idle';
+
+      // Khởi tạo sạch đầu trận
+      if (f.animTick <= 1 || typeof f.kv2Scrap !== 'number') {
+        f.kv2Scrap = 35;
+        f.kv2Assign = null;
+        f.kv2Popped = false;
+        f.kv2PrevOppHp = opp.hp || 0;
+        f.kv2PrevSelfHp = f.hp || maxHp;
+        f.kv2ArmorCd = 0;
+        f.kv2GuardChipCd = 0;
+        f.kv2BonusUsed = 0;
+        f.kv2UltBoost = false;
+        f.kv2Skill1Over = false;
+      }
+
+      // Phát hiện sang hiệp mới
+      if ((opp.hp || 0) > f.kv2PrevOppHp + 20 || (f.hp || 0) > f.kv2PrevSelfHp + 30) {
+        f.kv2Scrap = 35;
+        f.kv2Assign = null;
+        f.kv2Popped = false;
+        f.kv2UltBoost = false;
+      }
+
+      if (f.kv2ArmorCd > 0) f.kv2ArmorCd--;
+      if (f.kv2GuardChipCd > 0) f.kv2GuardChipCd--;
+
+      // 1. Tự động gom mảnh phế liệu bằng từ trường môi trường
+      if (f.hp > 0 && st !== 'ko' && st !== 'dead' && f.animTick % 26 === 0) {
+        f.kv2Scrap = Math.min(100, f.kv2Scrap + 1);
+      }
+
+      const isOvermag = f.kv2Scrap >= 75;
+
+      // 2. Nội tại GIÁP PHẾ LIỆU: Khi SCRAP >= 50, đỡ nhẹ 2 DMG từ đòn thường <= 22 DMG
+      if (
+        f.hp > 0 && f.hp < f.kv2PrevSelfHp &&
+        f.kv2PrevSelfHp - f.hp <= 22 &&
+        f.kv2ArmorCd <= 0 && f.kv2Scrap >= 50
+      ) {
+        f.hp = Math.min(maxHp, f.hp + 2);
+        f.kv2Scrap = Math.max(0, f.kv2Scrap - 8);
+        f.kv2ArmorCd = 24;
+        api.spawnParticles(f.x, f.y - 46, '#cbd5e1', 10, 5.2);
+        api.spawnParticles(f.x, f.y - 46, '#d946ef', 8, 4.6);
+        api.addFloatText(f.x, f.y - 122, '🔩 GIÁP PHẾ LIỆU!', '#e2e8f0', 11);
+      }
+
+      // 3. Tia lửa từ trường tím-vàng-đỏ quanh thân (dày đặc khi OVERMAG)
+      if (f.animTick % (isOvermag ? 3 : 7) === 0) {
+        const col = Math.random() < 0.45 ? '#d946ef' : (Math.random() < 0.65 ? '#facc15' : '#ef4444');
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * (isOvermag ? 58 : 42),
+          f.y - 24 - Math.random() * 62,
+          col,
+          isOvermag ? 2 : 1,
+          isOvermag ? 3.8 : 2.5
+        );
+      }
+
+      // 4. Lướt (L): Phóng bóng mờ điện từ kèm mảnh sắt
+      if (st === 'dash' && f.stateTick % 2 === 0) {
+        pushKv2Ghost(f, f.x, f.y, f.facing, isOvermag);
+        api.spawnParticles(f.x - f.facing * 18, f.y - 34, isOvermag ? '#facc15' : '#d946ef', 3, 4.6);
+      }
+
+      // 5. Chiêu U (PUNK CLASH): Hút địch 230px & ép nát dầm thép từ hai bên!
+      if (st === 'skill2' && f.stateTick >= 3 && f.stateTick <= 23) {
+        const centerTarget = f.x + f.facing * 72;
+        const dx = opp.x - centerTarget;
+        if (Math.abs(opp.x - f.x) < 230 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.24, 6.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushKv2Fx(f, {
+            type: 'clashPress',
+            cx: Math.abs(opp.x - f.x) < 240 ? opp.x : centerTarget,
+            y: f.y - 46,
+            isMax: isOvermag,
+            life: 13, maxLife: 13
+          });
+          api.spawnParticles(
+            Math.abs(opp.x - f.x) < 240 ? opp.x : centerTarget,
+            f.y - 46,
+            Math.random() < 0.5 ? '#d946ef' : '#facc15',
+            6, 5.8
+          );
+        }
+      }
+
+      // 6. Chấn động khi đối thủ đỡ Corna Dio / J3 (bào 2 MP)
+      if (
+        opp.state === 'guard' && f.kv2GuardChipCd <= 0 &&
+        (st === 'skill1' || st === 'attack3') &&
+        Math.abs(opp.x - f.x) < 195 && f.stateTick >= 3 && f.stateTick <= 11
+      ) {
+        f.kv2GuardChipCd = 16;
+        if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - 2);
+        pushKv2Fx(f, { type: 'magRing', x: (f.x + opp.x) / 2, y: opp.y - 48, r: 34, color1: '#d946ef', color2: '#facc15', flat: false, life: 12, maxLife: 12 });
+        api.spawnParticles((f.x + opp.x) / 2, opp.y - 48, '#facc15', 10, 5.4);
+        api.addFloatText(opp.x, opp.y - 112, '⚡ ÉP NÁT GIÁP -2 MP', '#fef08a', 11);
+      }
+
+      // 7. Chiêu cuối (I): Bật cường hóa Liên Pháo nếu SCRAP >= 60 hoặc mục tiêu có ASSIGN!
+      if (st === 'ult') {
+        if (f.stateTick === 1) {
+          f.kv2UltBoost = f.kv2Scrap >= 60 || !!(f.kv2Assign && f.kv2Assign.life > 0);
+          if (f.kv2UltBoost) {
+            f.kv2Scrap = Math.max(0, f.kv2Scrap - 30);
+            api.addFloatText(f.x, f.y - 128, '⚡ DAMNED PUNK — CỰC ĐẠI!!', '#f0abfc', 15);
+          }
+        }
+        if (f.stateTick === 114 && f.kv2UltBoost && opp.hp > 1) {
+          opp.hp = Math.max(1, opp.hp - 14);
+          if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 8);
+          f.kv2PrevOppHp = opp.hp;
+          api.spawnParticles(opp.x, opp.y - 48, '#d946ef', 24, 8.2);
+          api.spawnParticles(opp.x, opp.y - 48, '#facc15', 20, 7.6);
+          api.spawnParticles(opp.x, opp.y - 48, '#09090b', 14, 7.0);
+          api.addFloatText(opp.x, opp.y - 130, '🧲 +14 DMG TỪ TRƯỜNG!! -8 MP', '#fef08a', 15);
+        }
+      }
+
+      // 8. Xác nhận trúng đòn thật -> Đảo Cực ASSIGN / Overmag Bonus!
+      if (
+        (opp.hp || 0) < f.kv2PrevOppHp &&
+        f.kv2PrevOppHp - (opp.hp || 0) < 48 &&
+        (st.startsWith('attack') || st === 'skill1' || st === 'skill2')
+      ) {
+        const maxBonus = st === 'skill2' ? 2 : 1;
+        if (f.kv2BonusUsed < maxBonus) {
+          f.kv2BonusUsed++;
+          // Nổ dấu ASSIGN trên Corna Dio (K)
+          if (st === 'skill1' && !f.kv2Popped && f.kv2Assign && f.kv2Assign.life > 0) {
+            f.kv2Popped = true;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 9);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 7);
+            pushKv2Fx(f, { type: 'magRing', x: opp.x, y: opp.y - 46, r: 44, color1: '#ef4444', color2: '#facc15', flat: false, life: 16, maxLife: 16 });
+            api.spawnParticles(opp.x, opp.y - 46, '#d946ef', 20, 7.6);
+            api.spawnParticles(opp.x, opp.y - 46, '#facc15', 16, 7.0);
+            api.addFloatText(opp.x, opp.y - 128, '🧲 ĐẢO CỰC ASSIGN!! +9 DMG -7 MP', '#f0abfc', 14);
+          }
+
+          // Bonus OVERMAG khi thanh phế liệu quá tải / xả trên Corna Dio
+          if (st === 'skill1' && f.kv2Skill1Over) {
+            f.kv2Skill1Over = false;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 5);
+            api.addFloatText(opp.x, opp.y - 146, '🐂 HÚC OVERMAG!! +5 DMG', '#fef08a', 13);
+          } else if (isOvermag && st !== 'skill1') {
+            const extra = st === 'attack3' ? 6 : (st === 'skill2' ? 3 : 4);
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - extra);
+            api.spawnParticles(opp.x, opp.y - 46, '#facc15', 10, 6.0);
+            api.addFloatText(opp.x, opp.y - 118, `⚡ OVERMAG! +${extra} DMG`, '#fef08a', 12);
+          }
+        }
+
+        // Gắn / làm mới dấu ASSIGN N/S
+        if (st === 'attack3' || st === 'skill1' || st === 'skill2') {
+          f.kv2Assign = { x: opp.x, y: opp.y - 44, life: 140 };
+        }
+      }
+
+      f.kv2PrevOppHp = opp.hp || 0;
+      f.kv2PrevSelfHp = f.hp || 0;
+
+      // 9. Duy trì từ trường ASSIGN kéo mục tiêu về phía Kid & làm chậm
+      if (f.kv2Assign && f.kv2Assign.life > 0) {
+        f.kv2Assign.life--;
+        f.kv2Assign.x = opp.x;
+        f.kv2Assign.y = opp.y - 44;
+        if (opp.state !== 'guard') {
+          opp.vx *= 0.62;
+          const dx = opp.x - f.x;
+          if (Math.abs(dx) > 90 && Math.abs(dx) < 350 && f.animTick % 2 === 0) {
+            opp.x -= Math.sign(dx) * 1.4;
+          }
+        }
+        if (f.kv2Assign.life % 10 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 34, opp.y - 34, Math.random() < 0.5 ? '#ef4444' : '#38bdf8', 2, 2.8);
+        }
+      }
+
+      // Dọn tàn ảnh & VFX
+      if (f.kv2Ghosts && f.kv2Ghosts.length) {
+        for (let i = f.kv2Ghosts.length - 1; i >= 0; i--) {
+          f.kv2Ghosts[i].life--;
+          if (f.kv2Ghosts[i].life <= 0) f.kv2Ghosts.splice(i, 1);
+        }
+      }
+      if (f.kv2Fx && f.kv2Fx.length) {
+        for (let i = f.kv2Fx.length - 1; i >= 0; i--) {
+          f.kv2Fx[i].life--;
+          if (f.kv2Fx[i].life <= 0) f.kv2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      const scrap = f.kv2Scrap || 0;
+      const isOvermag = scrap >= 75;
+      const orbitCount = isOvermag ? 6 : (scrap >= 40 ? 5 : 4);
+      const ringCol = isOvermag ? '#facc15' : '#d946ef';
+
+      // 1. Vòng từ trường kép dưới chân + sét tím-đỏ khi Overmag
+      ctx.save();
+      ctx.globalAlpha = isOvermag ? 0.78 : 0.52;
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 50, 11, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = ringCol; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 50, 11, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      if (isOvermag && f.animTick % 4 === 0) {
+        ctx.save();
+        drawBolt(ctx, f.x - 38, f.y - 84, f.x + 38, f.y - 12, '#09090b', 5, 16);
+        drawBolt(ctx, f.x - 38, f.y - 84, f.x + 38, f.y - 12, '#d946ef', 2.4, 15);
+        drawBolt(ctx, f.x + 32, f.y - 78, f.x - 32, f.y - 18, '#facc15', 1.8, 13);
+        ctx.restore();
+      }
+
+      // 2. Thanh SCRAP (Phế Liệu) ngay trên đầu
+      ctx.save();
+      const bx = f.x - 28, by = f.y - 110;
+      ctx.fillStyle = 'rgba(9,9,11,0.85)';
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(bx, by, 56, 7);
+      ctx.fillStyle = isOvermag ? '#facc15' : (scrap >= 50 ? '#d946ef' : '#a855f7');
+      ctx.fillRect(bx + 1, by + 1, Math.round(54 * (scrap / 100)), 5);
+      ctx.strokeRect(bx, by, 56, 7);
+      if (isOvermag) {
+        ctx.font = '900 9px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('OVERMAG', f.x, by - 4);
+      }
+      ctx.restore();
+
+      // 3. Mảnh sắt bay quỹ đạo quanh Kid (4 → 6 mảnh tùy mức SCRAP!)
+      for (let i = 0; i < orbitCount; i++) {
+        const ang = f.animTick * (isOvermag ? 0.11 : 0.08) + (i * Math.PI * 2) / orbitCount;
+        const ox = f.x + Math.cos(ang) * (isOvermag ? 52 : 44);
+        const oy = f.y - 46 + Math.sin(ang * 1.6) * 20;
+        drawScrapK2(ctx, ox, oy, isOvermag ? 8.5 : 7.2, ang * 2, i % 3, isOvermag);
+      }
+
+      // 4. Bóng mờ lướt điện từ
+      if (f.kv2Ghosts) f.kv2Ghosts.forEach(g => {
+        ctx.save();
+        ctx.globalAlpha = (g.life / g.maxLife) * 0.54;
+        ctx.translate(Math.round(g.x), Math.round(g.y));
+        ctx.scale(g.facing, 1);
+        ctx.fillStyle = g.isMax ? '#3b0764' : '#450a0a';
+        ctx.fillRect(-18, -84, 36, 82);
+        ctx.strokeStyle = g.isMax ? '#facc15' : '#d946ef';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-18, -84, 36, 82);
+        ctx.restore();
+      });
+
+      // 5. Dấu cực ASSIGN N / S + dây sét nối thẳng từ Kid sang đối thủ
+      if (f.kv2Assign && f.kv2Assign.life > 0) {
+        const ka = f.kv2Assign;
+        const a = Math.min(1, ka.life / 20);
+        ctx.save();
+        ctx.globalAlpha = a * 0.92;
+        drawBolt(ctx, f.x, f.y - 50, ka.x, ka.y, '#d946ef', 2.8, 16);
+        drawBolt(ctx, f.x, f.y - 50, ka.x, ka.y, '#facc15', 1.3, 12);
+        ctx.font = '900 13px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3.5;
+        ctx.fillStyle = '#ef4444'; ctx.strokeText('N+', ka.x - 28, ka.y - 36); ctx.fillText('N+', ka.x - 28, ka.y - 36);
+        ctx.fillStyle = '#38bdf8'; ctx.strokeText('S-', ka.x + 28, ka.y - 36); ctx.fillText('S-', ka.x + 28, ka.y - 36);
+        drawScrapK2(ctx, ka.x + Math.cos(f.animTick * 0.16) * 30, ka.y + Math.sin(f.animTick * 0.16) * 18, 7.5, f.animTick * 0.25, 1, true);
+        drawScrapK2(ctx, ka.x - Math.cos(f.animTick * 0.16) * 30, ka.y - Math.sin(f.animTick * 0.16) * 18, 7, -f.animTick * 0.2, 0, true);
+        ctx.restore();
+      }
+
+      if (!f.kv2Fx) return;
+      f.kv2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+
+        if (fx.type === 'rottenFist') {
+          const ext = Math.min(1, prog * 2.5);
+          const len = 40 + ext * 102;
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          drawScrapK2(ctx, len * 0.36, -6, 13, 0.25, 1, fx.isMax);
+          drawGearK2(ctx, len * 0.65, 10, 14, 9, 7, prog * 5, '#475569', fx.isMax ? '#facc15' : '#d946ef');
+          ctx.fillStyle = '#334155'; ctx.strokeStyle = fx.isMax ? '#facc15' : '#09090b'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.roundRect(len - 26, -24, 38, 48, 8); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#d946ef'; ctx.fillRect(len - 10, -10, 14, 20);
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = Math.max(1.2, 5 * a);
+          ctx.beginPath(); ctx.arc(len + 10, 0, 18 + prog * 36, -0.85, 0.85); ctx.stroke();
+        } else if (fx.type === 'gibsonUpper') {
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 22 * a);
+          ctx.beginPath(); ctx.arc(0, 0, 74 + prog * 28, -1.25, 0.65); ctx.stroke();
+          ctx.strokeStyle = '#d946ef'; ctx.lineWidth = Math.max(1.5, 12 * a);
+          ctx.beginPath(); ctx.arc(3, 0, 74 + prog * 28, -1.15, 0.55); ctx.stroke();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = Math.max(1, 5 * a);
+          ctx.beginPath(); ctx.arc(5, 0, 74 + prog * 28, -1.0, 0.4); ctx.stroke();
+          drawGearK2(ctx, 56, -42 * prog, 18, 12, 8, prog * 6, '#64748b', '#facc15');
+        } else if (fx.type === 'bullRam') {
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#09090b', 24 * a + 4, 24);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, fx.isMax ? '#dc2626' : '#d946ef', 12 * a + 2, 20);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#fef08a', 4 * a + 1, 16);
+          drawBullHeadK2(ctx, fx.x2 + fx.dir * (28 + prog * 38), fx.y, fx.dir, fx.scale || 1.35, a, fx.isMax);
+          drawMagRingK2(ctx, fx.x2 + fx.dir * 32, GROUND_Y - 2, 46 + prog * 96, a, '#d946ef', '#facc15', true);
+        } else if (fx.type === 'clashPress') {
+          // Hai bức tường thép & dầm chữ I ép ập vào nhau từ trái/phải!
+          const gap = Math.max(10, 128 - prog * 116);
+          const lx = fx.cx - gap;
+          const rx = fx.cx + gap;
+          drawScrapK2(ctx, lx - 16, fx.y, 20, -0.15, 1, fx.isMax);
+          drawScrapK2(ctx, lx - 24, fx.y - 18, 16, 0.4, 2, fx.isMax);
+          drawScrapK2(ctx, rx + 16, fx.y, 20, 0.15, 1, fx.isMax);
+          drawScrapK2(ctx, rx + 24, fx.y + 16, 16, -0.4, 2, fx.isMax);
+          if (gap < 56) {
+            drawBolt(ctx, lx, fx.y - 18, rx, fx.y + 18, '#facc15', 3.2, 16);
+            drawMagRingK2(ctx, fx.cx, fx.y, 26 + prog * 54, a, '#d946ef', '#fef08a', false);
+          }
+        } else if (fx.type === 'magRing') {
+          drawMagRingK2(ctx, fx.x, fx.y, fx.r + prog * 88, a, fx.color1, fx.color2, fx.flat);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Punk Rotten Hook — Đấm sắt nặng tay tích SCRAP
+      attack1: {
+        dur: 11, active: [3, 7], dmg: 12, reach: 150, lunge: 4.4, kbX: 2.4, kbY: -2.0,
+        mpGain: 9, hitstop: 3, shake: 5, next: 'attack2',
+        onStart(f) {
+          f.kv2BonusUsed = 0;
+          f.kv2Scrap = Math.min(100, (f.kv2Scrap || 0) + 10);
+          pushKv2Fx(f, { type: 'rottenFist', x: f.x + f.facing * 12, y: f.y - 46, dir: f.facing, isMax: f.kv2Scrap >= 75, life: 12, maxLife: 12 });
+        }
+      },
+      // J2: Gibson Upper — Hất tung bánh răng từ trường
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 15, reach: 158, lunge: 5.0, kbX: 2.6, kbY: -5.2,
+        mpGain: 10, hitstop: 4, shake: 6, next: 'attack3',
+        onStart(f) {
+          f.kv2BonusUsed = 0;
+          f.kv2Scrap = Math.min(100, (f.kv2Scrap || 0) + 12);
+          pushKv2Fx(f, { type: 'gibsonUpper', x: f.x + f.facing * 26, y: f.y - 48, dir: f.facing, life: 14, maxLife: 14 });
+        }
+      },
+      // J3: Mini Corna Dio — Húc sọ bò sắt gắn dấu ASSIGN!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 22, reach: 178, lunge: 6.2, kbX: 7.8, kbY: -6.2,
+        mpGain: 13, hitstop: 7, shake: 9, next: null,
+        onStart(f, opp, api) {
+          f.kv2BonusUsed = 0;
+          f.kv2GuardChipCd = 0;
+          f.kv2Scrap = Math.min(100, (f.kv2Scrap || 0) + 16);
+          pushKv2Fx(f, { type: 'bullRam', x1: f.x, x2: f.x + f.facing * 52, y: f.y - 48, dir: f.facing, scale: 1.15, isMax: f.kv2Scrap >= 75, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 72, f.y - 48, '#d946ef', 18, 7.0);
+          api.spawnParticles(f.x + f.facing * 72, f.y - 48, '#facc15', 14, 6.4);
+        }
+      },
+
+      // K: PUNK CORNA DIO — Bò sắt húc xuyên 335px, nổ dấu ASSIGN (+9 DMG -7 MP) & xả Overmag!
+      skill1: {
+        dur: 20, active: [3, 12], dmg: 23, reach: 195, lunge: 0, kbX: 5.8, kbY: -6.0,
+        mpCost: 22, mpGain: 8, hitstop: 8, shake: 11, next: 'attack1',
+        label: '🐂 PUNK CORNA DIO!!',
+        onStart(f, opp, api) {
+          f.kv2BonusUsed = 0;
+          f.kv2GuardChipCd = 0;
+          f.kv2Popped = false;
+
+          if ((f.kv2Scrap || 0) >= 60) {
+            f.kv2Scrap = Math.max(0, f.kv2Scrap - 25);
+            f.kv2Skill1Over = true;
+          } else {
+            f.kv2Scrap = Math.min(100, (f.kv2Scrap || 0) + 12);
+            f.kv2Skill1Over = false;
+          }
+
+          const oldX = f.x;
+          const dx = opp.x - f.x;
+          const dir = dx >= 0 ? 1 : -1;
+          let targetX = Math.abs(dx) <= 335 ? opp.x - dir * 68 : f.x + dir * 255;
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          for (let i = 0; i < 4; i++) {
+            pushKv2Ghost(f, oldX + ((targetX - oldX) * i) / 4, f.y, dir, f.kv2Skill1Over);
+          }
+
+          f.x = targetX;
+          f.facing = opp.x >= f.x ? 1 : -1;
+          pushKv2Fx(f, { type: 'bullRam', x1: oldX, x2: f.x, y: f.y - 48, dir: f.facing, scale: 1.5, isMax: f.kv2Skill1Over, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 52, f.y - 48, '#d946ef', 22, 7.6);
+          api.spawnParticles(f.x + f.facing * 52, f.y - 48, '#facc15', 16, 6.8);
+          api.SFX.dash();
+        }
+      },
+
+      // U: PUNK CLASH — Hút địch 230px, hai tường thép ép nát 5 hit!
+      skill2: {
+        dur: 27, active: [4, 23], dmg: 6, reach: 230, lunge: 1.8, kbX: 1.2, kbY: -4.0,
+        mpCost: 26, hitstop: 3, shake: 9, multiHit: 5, next: 'attack1',
+        label: '⚙️ PUNK CLASH!!',
+        onStart(f, opp, api) {
+          f.kv2BonusUsed = 0;
+          f.kv2Scrap = Math.min(100, (f.kv2Scrap || 0) + 14);
+          api.addFloatText(f.x, f.y - 122, '⚙️ PUNK CLASH — NGHIỀN NÁT!!', '#f0abfc', 14);
+          api.SFX.dash();
+        }
+      },
+
+      // I: DAMNED PUNK: 5-BARREL SALVO (78 DMG gốc, +14 DMG khi Overmag / ASSIGN!)
+      ult: { dmg: 78, kbX: 34, kbY: -15, mpCost: 70, ultDuration: 134, hitFrames: [56, 70, 84, 98, 120] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(0, 0, 64, 64);
+      drawGearK2(ctx, 10, 52, 16, 11, 8, 0.3, '#1e293b', '#facc15');
+      drawGearK2(ctx, 54, 12, 14, 9, 7, -0.5, '#1e293b', '#d946ef');
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#d946ef'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+
+      // Áo lông đen + sừng thép sau vai
+      ctx.fillStyle = '#18181b'; ctx.fillRect(6, 46, 52, 18);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.moveTo(8, 48); ctx.lineTo(2, 28); ctx.lineTo(18, 44); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(56, 48); ctx.lineTo(62, 28); ctx.lineTo(46, 44); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e5b896'; ctx.fillRect(22, 46, 20, 18);
+
+      // Khuôn mặt góc cạnh, sẹo mắt trái + ánh nhìn Bá Vương đỏ vàng!
+      ctx.fillStyle = '#e5b896'; ctx.fillRect(19, 18, 26, 29);
+      ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.7;
+      ctx.beginPath(); ctx.moveTo(25, 22); ctx.lineTo(25, 39); ctx.stroke();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(22, 28, 7, 4); ctx.fillRect(35, 28, 7, 4);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(23, 29, 5, 2.2); ctx.fillRect(36, 29, 5, 2.2);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(25, 29.5, 2, 1.4); ctx.fillRect(38, 29.5, 2, 1.4);
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(24, 39, 16, 4.5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 40, 14, 2);
+
+      // Tóc đỏ rực gai nhọn + kính Steampunk vàng phát sáng
+      ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(10, 26); ctx.lineTo(7, 11); ctx.lineTo(20, 14); ctx.lineTo(32, 5);
+      ctx.lineTo(44, 14); ctx.lineTo(57, 11); ctx.lineTo(54, 26); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ca8a04';
+      ctx.beginPath(); ctx.arc(24, 18, 5.2, 0, Math.PI * 2); ctx.arc(40, 18, 5.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath(); ctx.arc(24, 18, 2.8, 0, Math.PI * 2); ctx.arc(40, 18, 2.8, 0, Math.PI * 2); ctx.fill();
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick, st = f.state || 'idle';
+      const isMax = (f.kv2Scrap || 0) >= 75;
+      const bob = st === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : (st === 'run' ? Math.abs(Math.round(Math.sin(t * 0.46) * 4)) : 0);
+      const leg = st === 'run' ? Math.round(Math.sin(t * 0.46) * 12) : 0;
+
+      // 1. Áo choàng lông thú thuyền trưởng rộng & bay mạnh
+      ctx.fillStyle = '#18181b'; ctx.strokeStyle = isMax ? '#facc15' : '#d946ef'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-14, -60 + bob);
+      ctx.lineTo(-42 - Math.sin(t * 0.25) * 7, -8 + bob);
+      ctx.lineTo(-6, -15 + bob);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 2. Chân & bốt thép bọc sọc tím
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(-10 - leg, -26 + bob, 9, 26);
+      ctx.fillRect(2 + leg, -26 + bob, 9, 26);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(-11 - leg, -10 + bob, 11, 10);
+      ctx.fillRect(1 + leg, -10 + bob, 11, 10);
+
+      // 3. Thân áo đỏ đô mở ngực + đai lưng vàng + sừng vai giáp sắt Corna Dio
+      ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-14, -60 + bob, 28, 35);
+      ctx.fillStyle = '#e5b896'; ctx.fillRect(-5, -58 + bob, 10, 22);
+      ctx.fillStyle = '#ca8a04'; ctx.fillRect(-15, -34 + bob, 30, 7);
+      // Cặp sừng giáp vai sau lưng
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-14, -56 + bob); ctx.lineTo(-26, -72 + bob); ctx.lineTo(-8, -60 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // 4. Đầu tóc đỏ gai nhọn + kính Steampunk tím phát sáng
+      ctx.fillStyle = '#e5b896'; ctx.fillRect(-8, -76 + bob, 16, 17);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(-14, -72 + bob); ctx.lineTo(-10, -87 + bob); ctx.lineTo(0, -90 + bob);
+      ctx.lineTo(10, -87 + bob); ctx.lineTo(14, -72 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = isMax ? '#ef4444' : '#facc15'; ctx.fillRect(2, -73 + bob, 5, 3);
+      ctx.fillStyle = '#ca8a04'; ctx.fillRect(-6, -80 + bob, 13, 4);
+
+      // 5. Cánh tay phế liệu khổng lồ chuyển lõi nòng điện từ khi ra chiêu!
+      const isCannon = st === 'skill1' || st === 'skill2';
+      const ext = (st.startsWith('attack') || isCannon) ? 10 : 0;
+      ctx.fillStyle = '#334155'; ctx.strokeStyle = isMax ? '#facc15' : '#09090b'; ctx.lineWidth = 1.8;
+      ctx.fillRect(8, -55 + bob, 22 + ext, 14); ctx.strokeRect(8, -55 + bob, 22 + ext, 14);
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath(); ctx.roundRect(26 + ext, -63 + bob, 20, 28, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = isCannon ? '#fef08a' : '#d946ef';
+      ctx.fillRect(32 + ext, -54 + bob, 10, 10);
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      const boosted = !!caster.kv2UltBoost;
+
+      // CẢNH 1: CẬN MẶT KID V2 & ĐẠI PHÁO ĐIỆN TỪ KÉP TRƯỚC BÓNG BÒ SẮT!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+        g.addColorStop(0, boosted ? '#dc2626' : '#a21caf');
+        g.addColorStop(0.48, '#3b0764');
+        g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, boosted ? 'rgba(250,204,21,0.52)' : 'rgba(217,70,239,0.52)', 44);
+
+        for (let i = 0; i < (boosted ? 12 : 8); i++) {
+          drawBolt(ctx, W / 2, H / 2, i % 2 ? 0 : W, 20 + i * 36, i % 2 ? '#facc15' : '#f0abfc', boosted ? 5 : 4, 26);
+        }
+
+        // Hai bánh răng khổng lồ xoay hai bên nền
+        drawGearK2(ctx, 118, 128, 86, 62, 12, tick * 0.05, 'rgba(30,41,59,0.55)', '#d946ef');
+        drawGearK2(ctx, W - 118, H - 112, 96, 70, 14, -tick * 0.045, 'rgba(30,41,59,0.55)', '#facc15');
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+
+        // Cặp sừng Bò Sắt Corna Dio khổng lồ phía sau Kid
+        ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-90, -10); ctx.lineTo(-208, -118); ctx.lineTo(-56, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(90, -10); ctx.lineTo(208, -118); ctx.lineTo(56, -42); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Nòng kép pháo điện từ 5-Barrel Damned Punk
+        ctx.fillStyle = '#334155'; ctx.strokeStyle = boosted ? '#facc15' : '#09090b'; ctx.lineWidth = 5;
+        ctx.fillRect(-210, -28, 420, 26); ctx.strokeRect(-210, -28, 420, 26);
+        ctx.fillRect(-210, 44, 420, 26); ctx.strokeRect(-210, 44, 420, 26);
+        // Lõi năng lượng nén giữa thanh ray
+        ctx.fillStyle = boosted ? '#fef08a' : '#f0abfc';
+        ctx.fillRect(-195, -2, 390, 46);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-180, 12, 360, 18);
+
+        // Mặt Kid nhe răng cười ngông & ánh mắt đỏ-vàng rực ngang
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.moveTo(-84, -56); ctx.lineTo(-46, -132); ctx.lineTo(0, -84); ctx.lineTo(46, -132); ctx.lineTo(84, -56); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#e5b896'; ctx.fillRect(-54, -76, 108, 48); ctx.strokeRect(-54, -76, 108, 48);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(-38, -58, 22, 10); ctx.fillRect(16, -58, 22, 10);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(-32, -56, 10, 6); ctx.fillRect(22, -56, 10, 6);
+        ctx.restore();
+
+        ANIME_FX.banner(
+          ctx, W, H,
+          boosted ? 'DAMNED PUNK: OVERMAG x5!!' : 'DAMNED PUNK: 5-BARREL SALVO!!',
+          boosted ? 'TỪ VƯƠNG THỨC TỈNH — CỰC ĐẠI PHÁO ĐIỆN TỪ!!' : 'EUSTASS KID V2 · LIÊN XẠ PHÁ VỠ MỌI LỚP PHÒNG THỦ!!',
+          '#fef08a', cp
+        );
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, boosted ? '#facc15' : '#d946ef', 'burst'); return; }
+
+      // CẢNH 3: LOẠT TIA ĐIỆN TỪ ĐA LỚP & VĂNG PHẾ LIỆU!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = 'rgba(59,7,100,0.72)'; ctx.fillRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 165, 0, 335);
+        bg.addColorStop(0, '#991b1b'); bg.addColorStop(0.24, '#d946ef');
+        bg.addColorStop(0.5, '#ffffff'); bg.addColorStop(0.76, '#facc15'); bg.addColorStop(1, '#3b0764');
+        ctx.fillStyle = bg; ctx.fillRect(0, 165, W, 170);
+
+        for (let i = 0; i < 6; i++) {
+          ctx.strokeStyle = i % 2 ? '#fef08a' : '#f0abfc'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.ellipse(((tick * 42 + i * 165) % W), 250, 18, 108, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        for (let b = 0; b < 6; b++) {
+          drawBolt(ctx, 0, 250, W, 250 + (b - 2.5) * 34, b % 2 ? '#facc15' : '#f0abfc', 4.5, 24);
+        }
+        ANIME_FX.banner(
+          ctx, W, H,
+          boosted ? '5 PHÁT LIÊN TIẾP — HỦY DIỆT!!' : 'ĐẠI PHÁO TỪ TRƯỜNG — PHÓNG!!',
+          'ÉP NÁT TỪ TRỜI CAO XUỐNG ĐÁY ĐẠI DƯƠNG', '#facc15', sp
+        );
+      } else {
+        const ep = Math.max(0, (fp - 0.44) / 0.56);
+        const r = 195 + ep * 335;
+        const bg = ctx.createRadialGradient(tx, 250, 20, tx, 250, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.26, '#fef08a');
+        bg.addColorStop(0.58, boosted ? 'rgba(220,38,38,0.94)' : 'rgba(217,70,239,0.92)');
+        bg.addColorStop(0.86, 'rgba(59,7,100,0.88)');
+        bg.addColorStop(1, 'rgba(9,9,11,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+
+        drawBullHeadK2(ctx, tx, 250 - ep * 30, 1, 1.5 + ep * 0.4, Math.max(0, 1 - ep * 1.15), boosted);
+        drawScrapK2(ctx, tx - 95 - ep * 130, 220 - ep * 70, 24, ep * 6, 1, true);
+        drawScrapK2(ctx, tx + 100 + ep * 135, 260 - ep * 40, 22, -ep * 5, 0, true);
+        drawMagRingK2(ctx, tx, 382, 115 + ep * 460, Math.max(0, 1 - ep), '#f0abfc', '#facc15', true);
+        ANIME_FX.debris(ctx, tx, 380, ep, '#d946ef', 38);
+
+        ANIME_FX.banner(
+          ctx, W, H,
+          boosted ? 'TỪ VƯƠNG — ĐOẠN MỆNH!!' : 'SỤP ĐỔ — DAMNED PUNK x5!!',
+          'KẺ THỐNG TRỊ TÂN THẾ GIỚI — EUSTASS "CAPTAIN" KID!!', '#fef08a', 0.5
+        );
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
