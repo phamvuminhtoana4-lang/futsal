@@ -10950,6 +10950,497 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 39. SHU (ĐẠI TÁ HẢI QUÂN) — TRÁI RỈ SÉT SABI SABI NO MI & BUSTER CALL
+// -------------------------------------------------------------------------
+(function registerShu() {
+  function pushRustFx(f, fx) {
+    if (!f.shuFx) f.shuFx = [];
+    f.shuFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushRustGhost(f, x, y, facing) {
+    if (!f.rustGhosts) f.rustGhosts = [];
+    f.rustGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ bàn tay rỉ sét bốc khói cam-nâu đặc trưng của Sabi Sabi no Mi!
+  function drawRustPalm(ctx, x, y, scale, flipX, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flipX * scale, scale);
+    ctx.globalAlpha = a;
+
+    // Quầng bụi rỉ sét cam-đỏ bao quanh bàn tay
+    const rg = ctx.createRadialGradient(0, -6, 4, 0, -6, 36);
+    rg.addColorStop(0, 'rgba(234, 88, 12, 0.72)');
+    rg.addColorStop(0.6, 'rgba(154, 52, 18, 0.4)');
+    rg.addColorStop(1, 'rgba(67, 20, 7, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0, -6, 36, 0, Math.PI * 2); ctx.fill();
+
+    // Lòng bàn tay & 5 ngón đang tỏa rỉ sét
+    ctx.fillStyle = '#c2410c';
+    ctx.strokeStyle = '#431407';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-14, -12, 28, 26, 7); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.roundRect(-13 + i * 7, -28 + (i === 0 || i === 3 ? 4 : 0), 6, 18, 3);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.roundRect(12, -4, 11, 6, 3); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  registerStrawHat('shu', {
+    name: 'SHU (SABI SABI NO MI)',
+    shortName: 'SHU',
+    role: 'Đại Tá · Trái Rỉ Sét',
+    themeColor: '#c2410c',
+    secondaryColor: '#0284c7',
+    speed: 6.0, jumpForce: 14.2, maxHp: 126,
+    skillLabels: { k: '🧲 SABI GRASP', u: '🌪️ RUST VORTEX', i: '⚓ CORROSION' },
+    ultMeta: {
+      title: 'BUSTER CALL: SABI SABI CORROSION!!',
+      shortTitle: 'Đại Bão Rỉ Sét',
+      subtitle: 'ĐẠI TÁ HẢI QUÂN SHU · BIẾN MỌI SẮT THÉP THÀNH CÁT BỤI',
+      bg1: '#431407', bg2: '#ea580c'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Bụi sắt rỉ cam-nâu rơi lất phất quanh đôi tay Đại Tá Shu
+      if (f.animTick % 7 === 0) {
+        api.spawnParticles(
+          f.x + f.facing * 14 + (Math.random() - 0.5) * 20,
+          f.y - 38 + (Math.random() - 0.5) * 18,
+          Math.random() < 0.65 ? '#ea580c' : '#9a3412',
+          1, 1.7
+        );
+      }
+
+      // 2. Lướt (L): Rust Mist Step — Hòa vào sương rỉ sét để lại bóng mờ Hải Quân
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushRustGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 34, '#c2410c', 3, 3.0);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 28, '#fdba74', 1, 2.4);
+      }
+
+      // 3. Chiêu U (Rust Vortex): Cơn lốc bụi sắt rỉ xoáy 5 hit hút nhẹ mục tiêu vào giữa!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 64;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 140 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.26, 7.0);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushRustFx(f, { type: 'vortex', x: focusX, y: api.GROUND_Y, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#ea580c' : '#7c2d12', 5, 5.2);
+        }
+      }
+
+      // 4. Nội tại Ăn Mòn Rỉ Sét (Corrosion): Phủ vảy rỉ làm chậm nhẹ & rơi bụi sắt trên đối thủ!
+      if (f.rustDebuff && f.rustDebuff.life > 0) {
+        f.rustDebuff.life--;
+        f.rustDebuff.x = opp.x;
+        f.rustDebuff.y = opp.y - 42;
+        if (opp.state !== 'guard') opp.vx *= 0.68;
+        if (f.rustDebuff.life % 8 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 26,
+            opp.y - 30 - Math.random() * 34,
+            Math.random() < 0.5 ? '#c2410c' : '#fb923c',
+            2, 2.2
+          );
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng rỉ sét
+      if (f.rustGhosts && f.rustGhosts.length) {
+        for (let i = f.rustGhosts.length - 1; i >= 0; i--) {
+          f.rustGhosts[i].life--;
+          if (f.rustGhosts[i].life <= 0) f.rustGhosts.splice(i, 1);
+        }
+      }
+      if (f.shuFx && f.shuFx.length) {
+        for (let i = f.shuFx.length - 1; i >= 0; i--) {
+          f.shuFx[i].life--;
+          if (f.shuFx[i].life <= 0) f.shuFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ, lớp Ăn Mòn Rỉ Sét trên địch, Sóng Phá Vũ Khí & Lốc Bụi Sắt trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng mờ sương rỉ sét khi lướt (L)
+      if (f.rustGhosts && f.rustGhosts.length) {
+        f.rustGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.52;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#9a3412';
+          ctx.fillRect(-13, -72, 26, 70);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-14, -78, 28, 8); // bóng mũ Hải Quân
+          ctx.restore();
+        });
+      }
+
+      // 2. Lớp vảy Ăn Mòn Rỉ Sét (Corrosion) phủ quanh đối thủ
+      if (f.rustDebuff && f.rustDebuff.life > 0) {
+        const rd = f.rustDebuff;
+        const a = Math.min(1, rd.life / 16);
+        ctx.save();
+        ctx.globalAlpha = a * 0.88;
+        ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 3.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.ellipse(rd.x, rd.y, 26, 36, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        // Mảnh rỉ sắt cam-nâu rơi vỡ quanh thân mục tiêu
+        for (let i = 0; i < 4; i++) {
+          const ang = f.animTick * 0.14 + (i * Math.PI) / 2;
+          ctx.fillStyle = i % 2 ? '#ea580c' : '#7c2d12';
+          ctx.fillRect(rd.x + Math.cos(ang) * 24 - 3, rd.y + Math.sin(ang) * 28 - 3, 6, 6);
+        }
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng Sabi Sabi no Mi
+      if (!f.shuFx || !f.shuFx.length) return;
+      f.shuFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.38);
+
+        if (fx.type === 'rustWave') {
+          // Chưởng sóng bụi sắt rỉ sét (J1/J2)
+          const cx = fx.x + fx.dir * (20 + prog * 48);
+          const r = 18 + prog * 40;
+          ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.42, r, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.24, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'shatter') {
+          // SABI SHATTER (J3): Bóp nát mảnh kiếm thép thành vòng sóng bụi rỉ sét!
+          const cx = fx.x + fx.dir * 66;
+          drawRustPalm(ctx, cx, fx.y, 1.05, fx.dir, a);
+          const r = 24 + prog * 68;
+          ctx.strokeStyle = '#c2410c'; ctx.lineWidth = 8 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fdba74'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+          // Mảnh kim loại rỉ vỡ văng ra 6 hướng
+          for (let i = 0; i < 6; i++) {
+            const ang = (i * Math.PI) / 3 + prog * 0.8;
+            ctx.fillStyle = i % 2 ? '#ea580c' : '#64748b';
+            ctx.fillRect(cx + Math.cos(ang) * r - 4, fx.y + Math.sin(ang) * r - 4, 8, 5);
+          }
+        } else if (fx.type === 'graspLink') {
+          // Vệt lao áp sát & hai bàn tay rỉ sét khóa chụp mục tiêu (Chiêu K)!
+          ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          drawRustPalm(ctx, fx.x2 + fx.dir * 26, fx.y2, 1.2, fx.dir, a);
+        } else if (fx.type === 'vortex') {
+          // Cơn lốc bụi sắt ăn mòn (Rust Vortex - Chiêu U)!
+          const h = 112 + prog * 40;
+          const topW = 48 + prog * 24;
+          ctx.fillStyle = `rgba(154, 52, 18, ${a * 0.56})`;
+          ctx.beginPath();
+          ctx.moveTo(fx.x - 16, GROUND_Y + 2);
+          ctx.lineTo(fx.x - topW, GROUND_Y - h);
+          ctx.lineTo(fx.x + topW, GROUND_Y - h);
+          ctx.lineTo(fx.x + 16, GROUND_Y + 2);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 4 * a;
+          for (let k = 0; k < 4; k++) {
+            const wy = GROUND_Y - 18 - k * 28 - prog * 14;
+            ctx.beginPath(); ctx.ellipse(fx.x, wy, 18 + k * 10, 8, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Chụp chưởng rỉ sét nhanh giữ sát mục tiêu
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 7, reach: 94, lunge: 2.6, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) {
+          pushRustFx(f, { type: 'rustWave', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Quét vòng bụi sắt rỉ hất nhẹ lên không
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 106, lunge: 3.6, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushRustFx(f, { type: 'rustWave', x: f.x + f.facing * 24, y: f.y - 50, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      // J3: SABI SHATTER (Phá Vũ Khí) — Bóp nổ sóng mảnh sắt rỉ đẩy vừa tầm nối K hoặc U & gắn Ăn Mòn!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 15, reach: 134, lunge: 5.5, kbX: 6.5, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushRustFx(f, { type: 'shatter', x: f.x, y: f.y - 46, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#ea580c', 16, 6);
+          if (Math.abs(opp.x - f.x) < 165 && opp.state !== 'guard') {
+            f.rustDebuff = { x: opp.x, y: opp.y - 42, life: 80 };
+          }
+        }
+      },
+
+      // K: SABI GRASP (Bàn Tay Rỉ Sét) — Lao áp sát chụp sóng ăn mòn hất nhẹ & gắn Ăn Mòn Rỉ Sét, nối thẳng J1!
+      skill1: {
+        dur: 18, active: [3, 12], dmg: 16, reach: 128, kbX: 1.4, kbY: -5.2, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 6, next: 'attack1',
+        label: '🧲 SABI SABI GRASP!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 44;
+          pushRustGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#c2410c', 12, 5.5);
+
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 275) {
+            const dir = dx >= 0 ? 1 : -1;
+            targetX = opp.x - dir * 56;
+          } else {
+            targetX = f.x + Math.sign(dx) * 220;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushRustFx(f, { type: 'graspLink', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 44, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 30, f.y - 44, '#ea580c', 16, 6.2);
+
+          if (Math.abs(opp.x - f.x) < 150 && opp.state !== 'guard') {
+            f.rustDebuff = { x: opp.x, y: opp.y - 42, life: 92 };
+            api.addFloatText(opp.x, opp.y - 104, '🧲 ĂN MÒN RỈ SÉT!', '#fb923c', 13);
+          }
+          api.SFX.dash();
+        }
+      },
+
+      // U: RUST VORTEX (Bão Bụi Rỉ Sét) — Lốc bụi sắt ăn mòn xoay 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 146, lunge: 4.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🌪️ RUST VORTEX!!',
+        onStart(f, opp, api) {
+          pushRustFx(f, { type: 'vortex', x: f.x + f.facing * 64, y: api.GROUND_Y, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 60, f.y - 42, '#ea580c', 16, 6);
+        }
+      },
+
+      // I: BUSTER CALL: SABI SABI CORROSION!
+      ult: { dmg: 56, kbX: 25, kbY: -12, mpCost: 70, ultDuration: 124, hitFrames: [60, 72, 84, 96, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#431407'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang rỉ sét cam-đỏ quanh khung ảnh
+      ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mũ Hải Quân trắng có viền xanh & chữ MARINE sắc nét!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 6, 44, 15);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(10, 17, 44, 5);
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(22, 10, 20, 4);
+      // Khăn trùm đầu & mạng che kín mặt màu xanh đen đặc trưng của Đại Tá Shu!
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(12, 21, 40, 29);
+      // Phần khe hở ngang mắt + Đôi mắt sắc lạnh lóe ánh cam rỉ sét!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(17, 25, 30, 9);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(20, 27, 8, 5); ctx.fillRect(36, 27, 8, 5);
+      ctx.fillStyle = '#fb923c'; ctx.fillRect(23, 28, 3, 3); ctx.fillRect(39, 28, 3, 3);
+      // Nếp vải khăn che miệng & cổ
+      ctx.strokeStyle = '#312e81'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(15, 39); ctx.lineTo(49, 39); ctx.moveTo(15, 45); ctx.lineTo(49, 45); ctx.stroke();
+      // Áo choàng Công Lý trắng khoác vai & cầu vai Đại Tá Hải Quân vàng!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 48, 12, 6); ctx.fillRect(46, 48, 12, 6);
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(22, 48, 20, 16);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.45) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.45) * 12) : 0;
+      const capeWave = Math.round(Math.sin(t * 0.22) * 5);
+
+      // 1. Áo choàng Công Lý Hải Quân trắng viền xanh bay phấp phới sau lưng!
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(-10, -60 + bob);
+      ctx.lineTo(-32 - capeWave, -12 + bob);
+      ctx.lineTo(-10, -16 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-32 - capeWave, -12 + bob); ctx.lineTo(-10, -16 + bob); ctx.stroke();
+
+      // 2. Quân phục Đại Tá Hải Quân xanh đen + Cầu vai vàng + Giày bốt đen
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-10 - leg, -28 + bob, 9, 28); ctx.fillRect(2 + leg, -28 + bob, 9, 28);
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-13, -60 + bob, 26, 33); // áo quân phục tím-xanh đậm
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(-13, -34 + bob, 26, 5);  // thắt lưng Hải Quân
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-15, -62 + bob, 9, 5); ctx.fillRect(6, -62 + bob, 9, 5); // cầu vai Đại Tá
+
+      // 3. Đầu trùm kín khăn xanh đen đặc trưng + Mũ lưỡi trai Hải Quân trắng!
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-9, -78 + bob, 19, 18); // khăn trùm kín mặt
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(1, -74 + bob, 9, 5);    // khe hở mắt
+      ctx.fillStyle = '#fb923c'; ctx.fillRect(5, -73 + bob, 4, 3);    // ánh mắt rỉ sét sắc lạnh
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-11, -85 + bob, 22, 8); // chóp mũ Hải Quân
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(-11, -79 + bob, 26, 3); // lưỡi trai xanh
+
+      // 4. Bàn tay Sabi Sabi no Mi rực ánh rỉ sét cam-đỏ khi tung chiêu!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (atk) {
+        const reach = f.state === 'skill1' ? 46 : 38;
+        ctx.fillStyle = '#1e1b4b'; ctx.fillRect(10, -52 + bob, reach, 9);
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.arc(10 + reach, -48 + bob, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fdba74'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(10 + reach, -48 + bob, 13, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#c2410c'; ctx.fillRect(10, -49 + bob, 10, 11);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt ĐẠI TÁ SHU trùm kín mặt + Đôi mắt rỉ sét sắc lạnh + Chiến hạm Buster Call phía sau!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#9a3412'); g.addColorStop(0.52, '#1e1b4b'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(234,88,12,0.48)', 36);
+
+        // Bóng Chiến Hạm Hải Quân Buster Call & bụi sắt rỉ bay đầy nền trời!
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fillRect(40, H - 110, 180, 38);
+        ctx.fillRect(95, H - 175, 16, 65);
+        ctx.fillRect(W - 220, H - 110, 180, 38);
+        ctx.fillRect(W - 140, H - 175, 16, 65);
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Áo choàng Công Lý trắng đồ sộ & Cầu vai Đại Tá Hải Quân vàng!
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-170, 165); ctx.lineTo(-125, 42); ctx.lineTo(125, 42); ctx.lineTo(170, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-135, 34, 46, 20); ctx.strokeRect(-135, 34, 46, 20);
+        ctx.fillRect(89, 34, 46, 20); ctx.strokeRect(89, 34, 46, 20);
+        ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-68, 52, 136, 114); ctx.strokeRect(-68, 52, 136, 114);
+
+        // Mũ Hải Quân trắng có vành xanh đậm + Khăn trùm mặt kín mít cực bí ẩn!
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(-78, -56); ctx.lineTo(78, -56); ctx.lineTo(66, -118); ctx.lineTo(-66, -118); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.ellipse(0, -54, 96, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt bịt khăn xanh-đen cel-shaded + Khe mắt sắc lạnh bừng ánh cam rỉ sét!
+        ctx.fillStyle = '#1e1b4b';
+        ctx.beginPath(); ctx.moveTo(-64, -46); ctx.lineTo(64, -46); ctx.lineTo(54, 58); ctx.lineTo(0, 74); ctx.lineTo(-54, 58); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f1c29b'; ctx.fillRect(-52, -26, 104, 30); ctx.strokeRect(-52, -26, 104, 30);
+
+        // Đôi mắt Hải Quân lạnh lùng lóe ánh rỉ sét + Tia ngang khung hình!
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, -11, 16, 8, ex < 0 ? 0.16 : -0.16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ea580c'; ctx.beginPath(); ctx.arc(ex, -11, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex, -11, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(234,88,12,0.85)'; ctx.fillRect(-205, -13, 410, 4);
+
+        // Đôi tay bốc khói rỉ sét giơ lên trước ngực tụ năng lượng Sabi Sabi no Mi!
+        const orbR = 26 + cp * 24 + Math.sin(tick * 1.0) * 4;
+        ANIME_FX.inkCircle(ctx, 0, 106, orbR + 10, '#7c2d12', 5);
+        ANIME_FX.inkCircle(ctx, 0, 106, orbR, '#ea580c', 4);
+        ctx.fillStyle = '#fed7aa'; ctx.beginPath(); ctx.arc(0, 106, orbR * 0.52, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SABI SABI NO MI: ĐẠI BÃO RỈ SÉT!!', 'ĐẠI TÁ HẢI QUÂN SHU · TRIỆU TẬP BUSTER CALL', '#fb923c', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-CAM RỈ SÉT
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#ea580c', 'burst'); return; }
+
+      // CẢNH 3: BÀN TAY RỈ SÉT BÓP VỠ THANH KIẾM KHỔNG LỒ (KHOẢNH KHẮC YUBASHIRI) -> ĐẠI BÃO ĂN MÒN NỔ SÂN!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.48) {
+        // Bàn tay rỉ sét khổng lồ siết chặt & ăn mòn thanh kiếm thép khổng lồ ngay trên mục tiêu!
+        const sp = fp / 0.48;
+        ctx.save();
+        // Lưỡi kiếm thép bạc dần chuyển sang màu rỉ sét cam-nâu và vỡ vụn theo tiến độ sp!
+        ctx.translate(tx, ty - 20);
+        ctx.rotate(-0.35);
+        const bladeLen = 240 * (1 - sp * 0.45);
+        ctx.fillStyle = sp > 0.45 ? '#9a3412' : '#cbd5e1';
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.fillRect(-18, -bladeLen * 0.5, 36, bladeLen);
+        ctx.strokeRect(-18, -bladeLen * 0.5, 36, bladeLen);
+        // Rỉ sét loang ra thành các mảng cam-đỏ & mảnh vụn rơi xuống
+        ctx.fillStyle = '#ea580c';
+        ctx.fillRect(-18, -bladeLen * 0.5, 36, bladeLen * sp);
+        ctx.restore();
+
+        // Cặp bàn tay Sabi Sabi khổng lồ ép chặt hai bên mục tiêu!
+        const spread = 135 * (1 - sp * 0.72);
+        drawRustPalm(ctx, tx - spread, ty, 1.85, 1, 0.95);
+        drawRustPalm(ctx, tx + spread, ty, 1.85, -1, 0.95);
+
+        // Bão bụi sắt rỉ sét rơi mù mịt quanh mục tiêu
+        for (let i = 0; i < 10; i++) {
+          const rx = tx + Math.sin(i * 2.1 + tick * 0.3) * 120;
+          const ry = ty - 90 + ((i * 35 + tick * 8) % 190);
+          ctx.fillStyle = i % 2 ? '#ea580c' : '#7c2d12';
+          ctx.fillRect(rx, ry, 10, 7);
+        }
+      } else {
+        // KÍCH NỔ ĐẠI BÃO RỈ SÉT & MƯA PHÁO BUSTER CALL NGHIỀN NÁT SÂN ĐẤU!
+        const ep = (fp - 0.48) / 0.52;
+        const r = 130 + ep * 265;
+
+        // Cơn bão ăn mòn cam-nâu-trắng bùng nổ từ trung tâm
+        const bg = ctx.createRadialGradient(tx, 260, 20, tx, 260, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.32, '#fdba74');
+        bg.addColorStop(0.66, '#c2410c');
+        bg.addColorStop(0.9, '#431407');
+        bg.addColorStop(1, 'rgba(9,9,11,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 260, r, 0, Math.PI * 2); ctx.fill();
+
+        // Các cột pháo Buster Call giáng từ trên xuống hai bên tạo nền cực cháy!
+        [-170, 0, 170].forEach((ox, idx) => {
+          const bx = tx + ox;
+          const bw = (idx === 1 ? 82 : 46) * (1 - ep * 0.35);
+          ctx.fillStyle = `rgba(234, 88, 12, ${(1 - ep * 0.3) * 0.72})`;
+          ctx.fillRect(bx - bw, 0, bw * 2, 384);
+          ctx.fillStyle = `rgba(254, 215, 170, ${(1 - ep * 0.25) * 0.85})`;
+          ctx.fillRect(bx - bw * 0.42, 0, bw * 0.84, 384);
+        });
+
+        // Sóng bụi sắt & mảnh thép rỉ vỡ nát khắp mặt đất!
+        ctx.strokeStyle = `rgba(251,146,60,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 85 + ep * 450, 24 + ep * 74, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#ea580c', 30);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'MỌI THỨ ĐỀU SẼ TAN THÀNH RỈ SÉT!!', 'SABI SABI CORROSION · CHẤM DỨT KẺ NGÁNG ĐƯỜNG CÔNG LÝ', '#fdba74', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
