@@ -25630,6 +25630,592 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 46. JEWELRY BONNEY — TOSHI TOSHI NO MI & DISTORTED FUTURE (TƯƠNG LAI MÉO MÓ)
+// -------------------------------------------------------------------------
+(function registerBonney() {
+  function pushBonneyFx(f, fx) {
+    if (!f.bonneyFx) f.bonneyFx = [];
+    f.bonneyFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushBonneyGhost(f, x, y, facing, giant) {
+    if (!f.bonneyGhosts) f.bonneyGhosts = [];
+    f.bonneyGhosts.push({ x, y, facing, giant: !!giant, life: 13, maxLife: 13 });
+  }
+
+  // Vẽ mặt đồng hồ thời gian quay ngược đặc trưng của trái Toshi Toshi no Mi
+  function drawClockRing(ctx, cx, cy, r, tick, a, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = a;
+
+    // Viền ngoài phát sáng
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 6 * a + 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.strokeStyle = color || '#f472b6';
+    ctx.lineWidth = 3 * a + 1;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+
+    // 12 vạch giờ đồng hồ
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(1.2, 2.2 * a);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * Math.PI) / 6;
+      const inner = i % 3 === 0 ? r * 0.72 : r * 0.84;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+      ctx.lineTo(Math.cos(ang) * r * 0.96, Math.sin(ang) * r * 0.96);
+      ctx.stroke();
+    }
+
+    // Hai kim đồng hồ quay ngược chiều kim đồng hồ (thao túng tuổi tác!)
+    const hAng = -tick * 0.08;
+    const mAng = -tick * 0.34;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, 2.8 * a);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(hAng) * r * 0.48, Math.sin(hAng) * r * 0.48); ctx.stroke();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = Math.max(1.2, 2.2 * a);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(mAng) * r * 0.74, Math.sin(mAng) * r * 0.74); ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, 0, Math.max(2, r * 0.08), 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Vẽ viên Ngọc Tuổi Tác (vật chất hóa tuổi thọ khi đánh trúng)
+  function drawAgePearl(ctx, x, y, r, a) {
+    ctx.save();
+    ctx.globalAlpha = a;
+    const pg = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    pg.addColorStop(0, '#ffffff');
+    pg.addColorStop(0.55, '#fbcfe8');
+    pg.addColorStop(1, '#ec4899');
+    ctx.fillStyle = pg;
+    ctx.strokeStyle = '#831843';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ nắm đấm Tương Lai Méo Mó (Distorted Future — Nika-ish / Buccaneer)
+  function drawFutureFist(ctx, x, y, r, a, freeGlow) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = a;
+    const fg = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.12, 0, 0, r * 1.15);
+    fg.addColorStop(0, '#ffffff');
+    fg.addColorStop(0.58, freeGlow ? '#fbcfe8' : '#f1c29b');
+    fg.addColorStop(1, freeGlow ? '#ec4899' : '#be185d');
+    ctx.fillStyle = fg;
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2.5, r * 0.12);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Đường khớp ngón tay hoạt hình
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(1.5, r * 0.08);
+    ctx.beginPath(); ctx.arc(r * 0.12, 0, r * 0.56, -0.9, 0.9); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ dải khói trắng ánh hồng cho dạng Tương Lai Tự Do Nhất (Nika-ish)
+  function drawFreeCloudRing(ctx, cx, cy, w, h, tick) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = '#fbcfe8';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, w, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 0, w, Math.PI * 0.85, Math.PI * 2.15); ctx.stroke();
+    for (let i = -2; i <= 2; i++) {
+      const ang = Math.PI + (i + 2) * (Math.PI / 4) + Math.sin(tick * 0.16 + i) * 0.08;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * w, Math.sin(ang) * h, 5.5 + (i % 2 === 0 ? 1.5 : 0), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('bonney', {
+    name: 'JEWELRY BONNEY',
+    shortName: 'BONNEY',
+    role: 'Siêu Tân Tinh · Tuổi Tác & Tự Do',
+    themeColor: '#ec4899',
+    secondaryColor: '#facc15',
+    speed: 6.4, jumpForce: 14.8, maxHp: 128,
+    skillLabels: { k: '⏳ SỐC TUỔI', u: '💪 MÉO MÓ', i: '✨ TƯƠNG LAI' },
+    ultMeta: {
+      title: 'DISTORTED FUTURE: NIKA-ISH!!',
+      shortTitle: 'Tương Lai Tự Do Nhất',
+      subtitle: 'JEWELRY BONNEY · TOSHI TOSHI NO MI & GIẤC MƠ NIKA',
+      bg1: '#4c0519', bg2: '#f472b6'
+    },
+
+    onTick(f, opp, api) {
+      if (f.bonneyGiantTick && f.bonneyGiantTick > 0) f.bonneyGiantTick--;
+
+      // 1. Khí thế hồng-vàng (hóa trắng ánh hồng rực khi tích đủ MP hoặc đang biến hình Distorted Future!)
+      const freeOn = f.bonneyGiantTick > 0 || f.mp >= 70;
+      if (f.animTick % (freeOn ? 4 : 7) === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 40,
+          f.y - 26 - Math.random() * 54,
+          freeOn ? (Math.random() < 0.55 ? '#ffffff' : '#f472b6') : (Math.random() < 0.55 ? '#ec4899' : '#facc15'),
+          freeOn ? 2 : 1,
+          freeOn ? 2.8 : 2.0
+        );
+      }
+
+      // 2. Lướt (L): Time Skip — để lại tàn ảnh hồng-vàng & chớp đồng hồ
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushBonneyGhost(f, f.x, f.y, f.facing, f.bonneyGiantTick > 0);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 30, '#f472b6', 3, 3.4);
+        api.spawnParticles(f.x - f.facing * 16, f.y - 42, '#facc15', 1, 2.5);
+      }
+
+      // 3. Chiêu K (Age Shock / NDE): Bắn tia thời gian 275px — gắn ấn hoặc kích nổ LÃO HÓA rút MP!
+      if (f.state === 'skill1' && f.stateTick === 5) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 280 && opp.state !== 'guard') {
+          const alreadyAged = f.ageDebuff && f.ageDebuff.life > 0;
+          if (alreadyAged) {
+            opp.vx *= 0.1;
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 5);
+            api.addFloatText(opp.x, opp.y - 114, '⏳ LÃO HÓA!! -5 MP', '#facc15', 14);
+            api.spawnParticles(opp.x, opp.y - 44, '#facc15', 16, 6.4);
+          } else {
+            api.addFloatText(opp.x, opp.y - 110, '⏳ NGỌC TUỔI TÁC!', '#f472b6', 13);
+          }
+          f.ageDebuff = { x: opp.x, y: opp.y - 44, life: 105 };
+          api.spawnParticles(opp.x, opp.y - 44, '#fbcfe8', 16, 6.2);
+        }
+      }
+
+      // 4. Chiêu U (Distorted Future): Tạm biến hình tay khổng lồ trắng-hồng nện 5 hit hút nhẹ vào tâm!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        f.bonneyGiantTick = 8;
+        const focusX = f.x + f.facing * 72;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 162 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushBonneyFx(f, {
+            type: 'giantBarrage',
+            x: focusX + (Math.random() - 0.5) * 26,
+            y: f.y - 48 + (Math.random() - 0.5) * 24,
+            dir: f.facing,
+            life: 12, maxLife: 12
+          });
+          api.spawnParticles(focusX, f.y - 46, f.stateTick % 8 === 0 ? '#ffffff' : '#ec4899', 6, 5.8);
+        }
+      }
+
+      // 5. Nội tại THAO TÚNG TUỔI TÁC: Làm chậm di chuyển & rơi ngọc thời gian quanh mục tiêu
+      if (f.ageDebuff && f.ageDebuff.life > 0) {
+        f.ageDebuff.life--;
+        f.ageDebuff.x = opp.x;
+        f.ageDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.64;
+        if (f.ageDebuff.life % 10 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 32,
+            opp.y - 26 - Math.random() * 44,
+            Math.random() < 0.6 ? '#f472b6' : '#fef08a',
+            2, 2.4
+          );
+        }
+      }
+
+      // Dọn dẹp tàn ảnh & hiệu ứng
+      if (f.bonneyGhosts && f.bonneyGhosts.length) {
+        for (let i = f.bonneyGhosts.length - 1; i >= 0; i--) {
+          f.bonneyGhosts[i].life--;
+          if (f.bonneyGhosts[i].life <= 0) f.bonneyGhosts.splice(i, 1);
+        }
+      }
+      if (f.bonneyFx && f.bonneyFx.length) {
+        for (let i = f.bonneyFx.length - 1; i >= 0; i--) {
+          f.bonneyFx[i].life--;
+          if (f.bonneyFx[i].life <= 0) f.bonneyFx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Vòng tàn ảnh Time Skip khi lướt (L)
+      if (f.bonneyGhosts && f.bonneyGhosts.length) {
+        f.bonneyGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.5;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = g.giant ? '#ffffff' : '#ec4899';
+          ctx.beginPath(); ctx.roundRect(-14, -76, 28, 74, 8); ctx.fill();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 2. Vòng đồng hồ quay ngược bám quanh mục tiêu dính Thao Túng Tuổi Tác
+      if (f.ageDebuff && f.ageDebuff.life > 0) {
+        const ad = f.ageDebuff;
+        const a = Math.min(1, ad.life / 18);
+        drawClockRing(ctx, ad.x, ad.y, 34, f.animTick * 1.4, a * 0.85, '#f472b6');
+        drawAgePearl(ctx, ad.x + Math.cos(f.animTick * 0.2) * 34, ad.y + Math.sin(f.animTick * 0.2) * 18, 5.5, a);
+      }
+
+      // 3. Các hiệu ứng Toshi Toshi no Mi & Distorted Future trên sân
+      if (!f.bonneyFx || !f.bonneyFx.length) return;
+      f.bonneyFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.45);
+
+        if (fx.type === 'ageKick') {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 11 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 56 + prog * 18, -0.9, 0.9); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 56 + prog * 18, -0.78, 0.78); ctx.stroke();
+          drawAgePearl(ctx, 46 + prog * 24, 0, 6.5 * a + 2, a);
+        } else if (fx.type === 'miniFuture') {
+          const cx = fx.x + fx.dir * (38 + prog * 46);
+          ctx.strokeStyle = '#fbcfe8'; ctx.lineWidth = 16 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(cx, fx.y); ctx.stroke();
+          drawFutureFist(ctx, cx + fx.dir * 8, fx.y, 18 + prog * 10, a, true);
+        } else if (fx.type === 'ndeBurst') {
+          const cx = fx.x + fx.dir * (48 + prog * 42);
+          drawClockRing(ctx, cx, fx.y, 26 + prog * 54, f.animTick * 2, a, '#facc15');
+          for (let i = 0; i < 6; i++) {
+            const ang = (i * Math.PI) / 3 + prog * 2.2;
+            const d = 18 + prog * 62;
+            drawAgePearl(ctx, cx + Math.cos(ang) * d, fx.y + Math.sin(ang) * d, 6.5 * a + 2, a);
+          }
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(cx, GROUND_Y, 38 + prog * 64, 10 + prog * 14, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'ageBeam') {
+          const len = 278 * Math.min(1, prog * 2.3);
+          const endX = fx.x + fx.dir * len;
+          const bg = ctx.createLinearGradient(fx.x, fx.y - 16, fx.x, fx.y + 16);
+          bg.addColorStop(0, 'rgba(236, 72, 153, 0.92)');
+          bg.addColorStop(0.5, '#ffffff');
+          bg.addColorStop(1, 'rgba(250, 204, 21, 0.9)');
+          ctx.fillStyle = bg;
+          ctx.fillRect(Math.min(fx.x, endX), fx.y - 16 * a, Math.abs(len), 32 * a);
+          drawClockRing(ctx, fx.x + fx.dir * 18, fx.y, 24 + prog * 14, f.animTick * 2.5, a, '#fef08a');
+          drawClockRing(ctx, endX, fx.y, 28 + prog * 36, -f.animTick * 2.5, a, '#f472b6');
+          for (let k = 0; k < 4; k++) {
+            drawAgePearl(ctx, endX + (k - 1.5) * 18 * prog, fx.y + Math.sin(prog * 8 + k) * 24, 6 * a + 2, a);
+          }
+        } else if (fx.type === 'giantBarrage') {
+          drawFutureFist(ctx, fx.x, fx.y, 20 + prog * 22, a, true);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, 24 + prog * 36, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Đòn nhanh bọc hào quang hồng-vàng (10 frames)
+      attack1: {
+        dur: 10, active: [2, 6], dmg: 8, reach: 106, lunge: 3.2, kbX: 1.6, kbY: -1.8, mpGain: 9, hitstop: 2, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushBonneyFx(f, { type: 'ageKick', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, life: 10, maxLife: 10 });
+        }
+      },
+      // J2: Phóng nắm đấm Tương Lai Khổng Lồ hất nhẹ mục tiêu
+      attack2: {
+        dur: 13, active: [3, 8], dmg: 11, reach: 126, lunge: 4.0, kbX: 1.8, kbY: -4.6, mpGain: 10, hitstop: 3, shake: 5, next: 'attack3',
+        onStart(f) {
+          f.bonneyGiantTick = 12;
+          pushBonneyFx(f, { type: 'miniFuture', x: f.x + f.facing * 18, y: f.y - 48, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      // J3: CẬN TỬ KINH NGHIỆM (NDE) — Nổ vòng đồng hồ & Ngọc Tuổi Tác, gắn chậm!
+      attack3: {
+        dur: 18, active: [5, 12], dmg: 16, reach: 146, lunge: 5.0, kbX: 6.2, kbY: -5.6, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushBonneyFx(f, { type: 'ndeBurst', x: f.x, y: f.y - 46, dir: f.facing, life: 17, maxLife: 17 });
+          api.spawnParticles(f.x + f.facing * 56, f.y - 46, '#f472b6', 16, 6.2);
+          api.spawnParticles(f.x + f.facing * 56, f.y - 46, '#fef08a', 10, 5.4);
+          if (Math.abs(opp.x - f.x) < 176 && opp.state !== 'guard') {
+            f.ageDebuff = { x: opp.x, y: opp.y - 44, life: 100 };
+          }
+        }
+      },
+
+      // K: NDE: SỐC THỜI GIAN — Tia sóng 275px gắn Ngọc Tuổi Tác hoặc nổ LÃO HÓA (-5 MP)!
+      skill1: {
+        dur: 18, active: [4, 12], dmg: 18, reach: 275, kbX: 1.0, kbY: -5.8, mpCost: 20, mpGain: 7,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '⏳ SỐC THỜI GIAN: NDE!!',
+        onStart(f, opp, api) {
+          pushBonneyFx(f, { type: 'ageBeam', x: f.x + f.facing * 24, y: f.y - 48, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 40, f.y - 48, '#ec4899', 18, 6.6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: TƯƠNG LAI MÉO MÓ (DISTORTED FUTURE) — Hóa dạng trắng-hồng tay khổng lồ nện 5 hit hút chặt!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 6, reach: 162, lunge: 4.4, kbX: 1.0, kbY: -3.5,
+        mpCost: 30, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '💪 TƯƠNG LAI MÉO MÓ!!',
+        onStart(f, opp, api) {
+          f.bonneyGiantTick = 26;
+          api.addFloatText(f.x, f.y - 110, '💪 DISTORTED FUTURE!!', '#fbcfe8', 14);
+          api.spawnParticles(f.x, f.y - 48, '#ffffff', 16, 6.2);
+          if (Math.abs(opp.x - f.x) < 170 && opp.state !== 'guard') {
+            f.ageDebuff = { x: opp.x, y: opp.y - 44, life: 108 };
+          }
+          api.SFX.dash();
+        }
+      },
+
+      // I: DISTORTED FUTURE: NIKA-ISH (TƯƠNG LAI TỰ DO NHẤT)!
+      ult: { dmg: 62, kbX: 27, kbY: -13, mpCost: 70, ultDuration: 126, hitFrames: [58, 70, 82, 94, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#4c0519'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang đồng hồ hồng-vàng
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+
+      // Mái tóc hồng dài bồng bềnh đặc trưng của Jewelry Bonney!
+      ctx.fillStyle = '#ec4899';
+      ctx.beginPath(); ctx.roundRect(10, 14, 44, 46, 12); ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(10, 20, 9, 34); ctx.fillRect(45, 20, 9, 34);
+
+      // Mũ nồi xanh ô-liu (kiểu hải tặc Bonney)
+      ctx.fillStyle = '#65a30d';
+      ctx.beginPath(); ctx.ellipse(32, 13, 21, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3f6212'; ctx.fillRect(13, 17, 38, 4);
+
+      // Khuôn mặt tươi tắn cá tính
+      ctx.fillStyle = '#fde2cc'; ctx.beginPath(); ctx.arc(32, 33, 14, 0, Math.PI * 2); ctx.fill();
+
+      // Tóc mái hồng lượn trên trán
+      ctx.fillStyle = '#ec4899';
+      ctx.beginPath(); ctx.moveTo(15, 20); ctx.lineTo(24, 28); ctx.lineTo(32, 20); ctx.lineTo(40, 28); ctx.lineTo(49, 20); ctx.closePath(); ctx.fill();
+
+      // Đôi mắt hồng tím lấp lánh + khuyên vàng dưới mắt phải!
+      ctx.fillStyle = '#09090b'; ctx.fillRect(22, 29, 5, 5); ctx.fillRect(37, 29, 5, 5);
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(23, 30, 3, 3); ctx.fillRect(38, 30, 3, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(23, 30, 1.5, 1.5); ctx.fillRect(38, 30, 1.5, 1.5);
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(23, 38, 2, 0, Math.PI * 2); ctx.fill(); // piercing vàng
+
+      // Son hồng & nụ cười tự tin
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(27, 40, 10, 3);
+
+      // Áo khoác Egghead/hải tặc cam-trắng
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(14, 49, 36, 15);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(24, 49, 16, 15);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const isFree = f.bonneyGiantTick > 0;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 12) : 0;
+      const hairWave = Math.round(Math.sin(t * 0.22) * 5);
+
+      // Khăn hơi nước trắng ánh hồng nếu đang bật Tương Lai Tự Do (U / J2)!
+      if (isFree) {
+        drawFreeCloudRing(ctx, -2, -52 + bob, 19, 12, t);
+      }
+
+      // 1. Mái tóc hồng dài bay sau lưng (hoặc bồng bềnh trắng-hồng dạng Tự Do!)
+      ctx.fillStyle = isFree ? '#fbcfe8' : '#ec4899';
+      ctx.beginPath();
+      ctx.moveTo(-10, -72 + bob);
+      ctx.lineTo(-24 - hairWave, -28 + bob);
+      ctx.lineTo(-8, -32 + bob);
+      ctx.closePath(); ctx.fill();
+
+      // 2. Giày boot tối màu + quần short & áo hải tặc/Egghead năng động
+      ctx.fillStyle = '#fde2cc'; ctx.fillRect(-8 - leg, -22 + bob, 5, 12); ctx.fillRect(3 + leg, -22 + bob, 5, 12);
+      ctx.fillStyle = '#3f3f46'; ctx.fillRect(-9 - leg, -11 + bob, 7, 11); ctx.fillRect(2 + leg, -11 + bob, 7, 11);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, -32 + bob, 20, 12);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-10, -34 + bob, 20, 3); // thắt lưng vàng
+      ctx.fillStyle = isFree ? '#ffffff' : '#ea580c'; ctx.fillRect(-11, -55 + bob, 22, 22);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-4, -55 + bob, 8, 20);
+
+      // 3. Đầu + Tóc hồng + Mũ xanh ô-liu (trừ lúc tóc phồng trắng dạng Nika-ish!)
+      ctx.fillStyle = '#fde2cc'; ctx.beginPath(); ctx.arc(1, -66 + bob, 9.5, 0, Math.PI * 2); ctx.fill();
+      if (isFree) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(-1, -72 + bob, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-11, -68 + bob, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(9, -74 + bob, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ec4899'; ctx.fillRect(4, -69 + bob, 3.5, 3); // mắt hồng sáng
+      } else {
+        ctx.fillStyle = '#ec4899';
+        ctx.fillRect(-10, -76 + bob, 22, 10);
+        ctx.fillRect(-12, -70 + bob, 8, 16);
+        ctx.fillStyle = '#65a30d';
+        ctx.beginPath(); ctx.ellipse(0, -78 + bob, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(4, -68 + bob, 3.5, 3);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(2, -62 + bob, 2.5, 2.5); // khuyên vàng dưới mắt
+      }
+
+      // 4. Tay/vũ khí theo chiêu thức (cánh tay phình đại khi dùng Distorted Future!)
+      if (f.state === 'skill2' || f.state === 'attack2') {
+        drawFutureFist(ctx, 28, -48 + bob, 16 + Math.sin(t * 0.8) * 2, 1, true);
+      } else if (f.state === 'skill1') {
+        drawClockRing(ctx, 26, -48 + bob, 14, t * 2.5, 1, '#fef08a');
+      } else {
+        ctx.fillStyle = '#fde2cc'; ctx.fillRect(10, -50 + bob, 10, 5);
+        if (f.mp >= 70) drawAgePearl(ctx, 22, -48 + bob, 5.5, 0.95);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: ĐỒNG HỒ THỜI GIAN QUAY NGƯỢC -> CẬN MẶT BONNEY HÓA TƯƠNG LAI TỰ DO NHẤT!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, cp > 0.35 ? '#f472b6' : '#9d174d');
+        g.addColorStop(0.55, '#4c0519');
+        g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(254,240,138,0.48)', 38);
+
+        // Mặt đồng hồ thời gian khổng lồ quay ngược phía sau lưng!
+        drawClockRing(ctx, W / 2, H / 2, 190 + cp * 35, tick * 2.6, 0.72, '#fef08a');
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        const morphed = cp > 0.36;
+        if (morphed) {
+          drawFreeCloudRing(ctx, 0, 44, 140, 74, tick);
+        }
+
+        // Vai áo trắng-hồng + cổ áo vàng
+        ctx.fillStyle = morphed ? '#ffffff' : '#ea580c';
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-125, 165); ctx.lineTo(-90, 46); ctx.lineTo(90, 46); ctx.lineTo(125, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde2cc'; ctx.beginPath(); ctx.moveTo(-36, 46); ctx.lineTo(0, 120); ctx.lineTo(36, 46); ctx.closePath(); ctx.fill();
+
+        // Tóc chuyển dần từ hồng đặc trưng sang mây trắng ánh hồng của Tương Lai Tự Do Nhất!
+        ctx.fillStyle = morphed ? '#ffffff' : '#ec4899';
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        if (morphed) {
+          [[-76, -24, 42], [76, -24, 42], [-50, -82, 46], [50, -82, 46], [0, -104, 52], [-96, 20, 32], [96, 20, 32]].forEach(([hx, hy, hr]) => {
+            ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          });
+        } else {
+          ctx.beginPath(); ctx.roundRect(-94, -84, 188, 178, 46); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#65a30d';
+          ctx.beginPath(); ctx.ellipse(0, -88, 98, 36, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        // Khuôn mặt cel-shaded tươi cười kiêu hãnh
+        ctx.fillStyle = '#fde2cc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, -8, 62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Đôi mắt rạng ngời vòng xoáy hồng-vàng + khuyên vàng dưới mắt!
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(ex, -14, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(ex, -14, 10, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ex, -14, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex - 4, -18, 3, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(-28, 16, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Nụ cười tự tin của người nắm giữ mọi tương lai
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-36, 20); ctx.quadraticCurveTo(0, 58, 36, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'DISTORTED FUTURE: NIKA-ISH!!', 'TƯƠNG LAI NƠI TA LÀ NGƯỜI TỰ DO NHẤT THẾ GIỚI!!', '#fbcfe8', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME HỒNG-VÀNG-TRẮNG RỰC RỠ
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#f472b6', 'burst'); return; }
+
+      // CẢNH 3: NẮM ĐẤM TƯƠNG LAI KHỔNG LỒ ĐẬP VỠ ĐỒNG HỒ THỜI GIAN TOÀN SÂN!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = `rgba(76, 5, 25, ${0.46 + sp * 0.28})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Mặt đồng hồ khổng lồ đặt sau mục tiêu
+        drawClockRing(ctx, tx, 240, 150 + sp * 45, tick * 3.2, 0.9, '#fef08a');
+
+        // Nắm đấm trắng-hồng khổng lồ kiểu Giant Free Future lao từ trên cao ép xuống!
+        const fistY = -50 + sp * 255;
+        ctx.fillStyle = '#fde2cc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 6;
+        ctx.fillRect(tx - 82, -260, 164, fistY + 260); ctx.strokeRect(tx - 82, -260, 164, fistY + 260);
+        drawFreeCloudRing(ctx, tx, fistY - 30, 130, 42, tick);
+        drawFutureFist(ctx, tx, fistY, 118, 1, true);
+
+        drawBolt(ctx, 24, 42, tx - 110, fistY + 55, '#f472b6', 5.5, 24);
+        drawBolt(ctx, W - 24, 42, tx + 110, fistY + 55, '#fef08a', 5, 24);
+        ANIME_FX.banner(ctx, W, H, 'TƯƠNG LAI KHỔNG LỒ — TỰ DO!!', 'PHÁ VỠ MỌI GIỚI HẠN CỦA THỜI GIAN', '#fef08a', sp);
+      } else {
+        // KÍCH NỔ ĐỒNG HỒ THỜI GIAN & CƠN MƯA NGỌC TUỔI TÁC HỒNG-VÀNG-TRẮNG!
+        const ep = (fp - 0.44) / 0.56;
+        const r = 165 + ep * 320;
+
+        const bg = ctx.createRadialGradient(tx, 250, 20, tx, 250, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.28, '#fef08a');
+        bg.addColorStop(0.58, 'rgba(244, 114, 182, 0.92)');
+        bg.addColorStop(0.86, 'rgba(157, 23, 77, 0.78)');
+        bg.addColorStop(1, 'rgba(9, 9, 11, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+
+        drawClockRing(ctx, tx, 250, 140 + ep * 210, -tick * 3, Math.max(0.2, 1 - ep * 0.55), '#fef08a');
+
+        for (let b = 0; b < 8; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 24 + b * 48;
+          drawBolt(ctx, tx, 250, bx, by, '#09090b', 7.5, 26);
+          drawBolt(ctx, tx, 250, bx, by, b % 2 ? '#f472b6' : '#fef08a', 3.8, 26);
+        }
+
+        // Mưa Ngọc Tuổi Tác văng tỏa khắp màn hình!
+        for (let i = 0; i < 12; i++) {
+          const ang = (i * Math.PI * 2) / 12 + ep * 1.4;
+          const d = 65 + ep * 255;
+          drawAgePearl(ctx, tx + Math.cos(ang) * d, 250 + Math.sin(ang) * d * 0.65, 16 * (1 - ep * 0.35), 1 - ep * 0.25);
+        }
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 480, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#f472b6', 32);
+
+        ANIME_FX.banner(ctx, W, H, 'TƯƠNG LAI TỰ DO — VĨNH CỬU!!', 'GIẤC MƠ NIKA SẼ KHÔNG BAO GIỜ BỊ DẬP TẮT!!', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
