@@ -8856,6 +8856,477 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 35. LUFFY V2 (ONIGASHIMA) — HAKI BÁ VƯƠNG, RED ROC & GEAR 4 SNAKEMAN
+// -------------------------------------------------------------------------
+(function registerLuffyV2() {
+  function pushLuffyFx(f, fx) {
+    if (!f.luffyV2Fx) f.luffyV2Fx = [];
+    f.luffyV2Fx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushJetGhost(f, x, y, facing) {
+    if (!f.jetGhosts) f.jetGhosts = [];
+    f.jetGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ cánh tay Rắn Đen (Snakeman: Black Mamba) bẻ góc gấp khúc bọc Haki đỏ-đen!
+  function drawSnakePunch(ctx, x1, y1, x2, y2, bendY, a) {
+    const mx = (x1 + x2) * 0.5;
+    const my = (y1 + y2) * 0.5 + bendY;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = 14 * a;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(mx, my); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 7 * a;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(mx, my); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5 * a;
+    ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(x2, y2); ctx.stroke();
+    // Nắm đấm bọc Haki đỏ-đen ở đầu mũi rắn
+    ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x2, y2, 12 * a + 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  registerStrawHat('luffy_v2', {
+    name: 'LUFFY V2 (ONIGASHIMA)',
+    shortName: 'LUFFY V2',
+    role: 'Thuyền Trưởng · Haki Bá Vương',
+    themeColor: '#dc2626',
+    secondaryColor: '#facc15',
+    speed: 6.4, jumpForce: 14.8, maxHp: 132,
+    skillLabels: { k: '🔥 RED HAWK', u: '🐍 BLACK MAMBA', i: '👑 OVER KONG' },
+    ultMeta: {
+      title: 'GOMU GOMU NO OVER KONG GUN!!',
+      shortTitle: 'Đại Haki Bá Vương',
+      subtitle: 'VUA HẢI TẶC TƯƠNG LAI · HAKI BÁ VƯƠNG CHẺ ĐÔI BẦU TRỜI',
+      bg1: '#450a0a', bg2: '#facc15'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Tia sét Haki Bá Vương đen-đỏ & đốm lửa nhỏ quanh Luffy V2
+      if (f.animTick % 6 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 32,
+          f.y - 30 - Math.random() * 44,
+          Math.random() < 0.55 ? '#ef4444' : '#09090b',
+          1, 1.9
+        );
+      }
+
+      // 2. Lướt (L): Gear 2 Jet Soru — hơi nước trắng hồng & bóng mờ đỏ rực
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushJetGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 32, '#fda4af', 3, 3.0);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 26, '#f8fafc', 2, 2.5);
+      }
+
+      // 3. Chiêu U (Snakeman: Black Mamba): Xả loạt đấm gấp khúc 5 hit hút nhẹ mục tiêu!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 68;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 142 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.26, 7.0);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushLuffyFx(f, {
+            type: 'mamba',
+            x1: f.x + f.facing * 14,
+            y1: f.y - 46 + (Math.random() - 0.5) * 18,
+            x2: focusX + (Math.random() - 0.5) * 34,
+            y2: f.y - 44 + (Math.random() - 0.5) * 38,
+            bendY: (f.stateTick % 8 === 0 ? -42 : 42),
+            life: 11, maxLife: 11
+          });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#ef4444' : '#facc15', 5, 5.2);
+        }
+      }
+
+      // 4. Hiệu ứng Haki Không Chạm (Ryou) giật nhẹ trên mục tiêu
+      if (f.ryouMark && f.ryouMark.life > 0) {
+        f.ryouMark.life--;
+        f.ryouMark.x = opp.x;
+        f.ryouMark.y = opp.y - 42;
+        if (opp.state !== 'guard') opp.vx *= 0.78;
+        if (f.ryouMark.life % 9 === 0) {
+          api.spawnParticles(opp.x, opp.y - 42, '#ef4444', 2, 2.8);
+        }
+      }
+
+      // Cập nhật bóng Gear 2 & hiệu ứng Haki/Lửa
+      if (f.jetGhosts && f.jetGhosts.length) {
+        for (let i = f.jetGhosts.length - 1; i >= 0; i--) {
+          f.jetGhosts[i].life--;
+          if (f.jetGhosts[i].life <= 0) f.jetGhosts.splice(i, 1);
+        }
+      }
+      if (f.luffyV2Fx && f.luffyV2Fx.length) {
+        for (let i = f.luffyV2Fx.length - 1; i >= 0; i--) {
+          f.luffyV2Fx[i].life--;
+          if (f.luffyV2Fx[i].life <= 0) f.luffyV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ Gear 2, vòng sét Haki không chạm, Red Roc, Red Hawk & đòn Black Mamba
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng mờ Gear 2 hồng-đỏ bốc hơi nước
+      if (f.jetGhosts && f.jetGhosts.length) {
+        f.jetGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.55;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#e11d48';
+          ctx.fillRect(-13, -72, 26, 70);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(-14, -79, 28, 6); // bóng mũ rơm
+          ctx.restore();
+        });
+      }
+
+      // 2. Tia sét Haki Bá Vương không chạm (Ryou) giật quanh đối thủ bị dính đòn
+      if (f.ryouMark && f.ryouMark.life > 0) {
+        const rm = f.ryouMark;
+        const a = Math.min(1, rm.life / 14);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(rm.x, rm.y, 26 + Math.sin(f.animTick * 0.5) * 3, 0, Math.PI * 2); ctx.stroke();
+        if (f.animTick % 2 === 0) {
+          drawBolt(ctx, rm.x - 22, rm.y - 24, rm.x + 22, rm.y + 24, '#ef4444', 3, 12);
+          drawBolt(ctx, rm.x + 20, rm.y - 20, rm.x - 20, rm.y + 20, '#09090b', 2.5, 10);
+        }
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng đòn đánh Onigashima
+      if (!f.luffyV2Fx || !f.luffyV2Fx.length) return;
+      f.luffyV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.35);
+
+        if (fx.type === 'jetPunch') {
+          // Cú đấm vươn dài bọc Haki đen-đỏ (J1/J2)
+          const len = 62 + prog * 48;
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 11 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.x + fx.dir * len, fx.y + (fx.dy || 0)); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4.5 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(fx.x + fx.dir * len, fx.y + (fx.dy || 0)); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(fx.x + fx.dir * len, fx.y + (fx.dy || 0), 11 * a + 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (fx.type === 'redRoc') {
+          // HỎA QUYỀN KHỔNG LỒ RED ROC (J3) — Nắm đấm Gear 3 bốc lửa + sét Haki Bá Vương giáng xuống!
+          const fxX = fx.x + fx.dir * (38 + prog * 36);
+          const fxY = GROUND_Y - 108 + Math.min(1, prog * 2.4) * 78;
+          // Quầng lửa cam-vàng rực cháy bao quanh nắm đấm khổng lồ
+          const rg = ctx.createRadialGradient(fxX, fxY, 8, fxX, fxY, 52);
+          rg.addColorStop(0, '#fef08a'); rg.addColorStop(0.55, '#f97316'); rg.addColorStop(1, 'rgba(220,38,38,0)');
+          ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(fxX, fxY, 52, 0, Math.PI * 2); ctx.fill();
+          // Nắm đấm Haki Vũ Trang đen viền đỏ cực uy lực
+          ctx.fillStyle = '#18181b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(fxX, fxY, 27, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (prog > 0.3) {
+            const sr = 30 + (prog - 0.3) * 120;
+            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 7 * a;
+            ctx.beginPath(); ctx.ellipse(fxX, GROUND_Y, sr, sr * 0.26, 0, 0, Math.PI * 2); ctx.stroke();
+            drawBolt(ctx, fxX - sr * 0.6, GROUND_Y - 8, fxX + sr * 0.6, GROUND_Y - 58, '#ef4444', 3.5, 16);
+          }
+        } else if (fx.type === 'redHawk') {
+          // Vệt tốc biến lửa & vòng nổ Hỏa Ưng RED HAWK (Chiêu K)!
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 22 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#f97316'; ctx.lineWidth = 11 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          // Vòng lửa nổ tại điểm đấm
+          const r = 24 + prog * 68;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.arc(fx.x2, fx.y2, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.arc(fx.x2, fx.y2, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+          if (a > 0.4) drawBolt(ctx, fx.x1, fx.y1, fx.x2, fx.y2, '#ef4444', 3.5, 16);
+        } else if (fx.type === 'mamba') {
+          drawSnakePunch(ctx, fx.x1, fx.y1, fx.x2, fx.y2, fx.bendY, a);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Gomu Gomu no Jet Pistol Haki — đấm nhanh tầm trung giữ sát mục tiêu
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 8, reach: 98, lunge: 3.0, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushLuffyFx(f, { type: 'jetPunch', x: f.x + f.facing * 12, y: f.y - 46, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Gomu Gomu no Roc Whip — Quét chân Haki Bá Vương hất nhẹ lên không
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 10, reach: 110, lunge: 4.0, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushLuffyFx(f, { type: 'jetPunch', x: f.x + f.facing * 14, y: f.y - 34, dir: f.facing, dy: -22, life: 12, maxLife: 12 });
+        }
+      },
+      // J3: GOMU GOMU NO RED ROC — Đấm Gear 3 rực lửa & sét Haki Bá Vương đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 16, reach: 138, lunge: 6.8, kbX: 6.6, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushJetGhost(f, f.x, f.y, f.facing);
+          pushLuffyFx(f, { type: 'redRoc', x: f.x, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 64, api.GROUND_Y - 18, '#f97316', 16, 6.2);
+          if (Math.abs(opp.x - f.x) < 165) {
+            f.ryouMark = { x: opp.x, y: opp.y - 42, life: 70 };
+          }
+        }
+      },
+
+      // K: RED HAWK BLITZ — Tốc biến Gear 2 áp sát đấm Hỏa Ưng nổ sét Haki Bá Vương hất nhẹ, nối thẳng J1!
+      skill1: {
+        dur: 17, active: [3, 11], dmg: 17, reach: 130, kbX: 1.6, kbY: -5.2, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '🔥 RED HAWK BLITZ!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 44;
+          pushJetGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#fda4af', 12, 5.5);
+
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 295) {
+            const dir = dx >= 0 ? 1 : -1;
+            targetX = opp.x - dir * 56; // áp sát ngay trước mặt để đấm Red Hawk nổ thẳng vào ngực
+          } else {
+            targetX = f.x + Math.sign(dx) * 235;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          pushJetGhost(f, (oldX + targetX) * 0.5, f.y, dx >= 0 ? 1 : -1);
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushLuffyFx(f, { type: 'redHawk', x1: oldX, y1: oldY, x2: f.x + f.facing * 42, y2: f.y - 44, life: 17, maxLife: 17 });
+          api.spawnParticles(f.x + f.facing * 42, f.y - 44, '#f97316', 18, 6.8);
+          if (Math.abs(opp.x - f.x) < 155) {
+            f.ryouMark = { x: opp.x, y: opp.y - 42, life: 80 };
+            api.addFloatText(opp.x, opp.y - 104, '⚡ HAKI RYOU!', '#facc15', 13);
+          }
+          api.SFX.dash();
+        }
+      },
+
+      // U: SNAKEMAN: BLACK MAMBA — Loạt đấm Rắn Đen gấp khúc 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 5, reach: 148, lunge: 5.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🐍 SNAKEMAN: BLACK MAMBA!!',
+        onStart(f, opp, api) {
+          pushJetGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(f.x + f.facing * 36, f.y - 44, '#dc2626', 16, 6.2);
+        }
+      },
+
+      // I: GOMU GOMU NO OVER KONG GUN (HAKI BÁ VƯƠNG TỐI THƯỢNG)!
+      ult: { dmg: 58, kbX: 26, kbY: -12, mpCost: 70, ultDuration: 124, hitFrames: [60, 72, 84, 96, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#450a0a'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Haki Bá Vương vàng-đỏ rực cháy
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mũ Rơm huyền thoại vành rộng & dải ruy-băng đỏ!
+      ctx.fillStyle = '#eab308'; ctx.fillRect(5, 16, 54, 7); ctx.fillRect(14, 5, 36, 14);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(14, 14, 36, 4);
+      // Tóc đen chỉa + Khuôn mặt quyết tâm + Vết sẹo dưới mắt trái!
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(12, 20, 40, 14);
+      ctx.fillStyle = '#f7caa6'; ctx.fillRect(18, 22, 28, 26);
+      // Đôi mắt bùng ánh lửa Haki Bá Vương đỏ-vàng
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(21, 29, 7, 5); ctx.fillRect(36, 29, 7, 5);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(23, 30, 3, 3); ctx.fillRect(38, 30, 3, 3);
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(36, 35, 7, 2); // vết sẹo dưới mắt
+      // Nụ cười tự tin + Cổ áo choàng đen Thuyền Trưởng Onigashima + Sẹo chữ X trên ngực!
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 40, 14, 4);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(18, 48, 28, 16);
+      ctx.fillStyle = '#f7caa6'; ctx.fillRect(25, 48, 14, 16);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.48) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+      const capeWave = Math.round(Math.sin(t * 0.25) * 6);
+
+      // 1. Áo choàng Thuyền Trưởng ĐEN ONIGASHIMA bay cực ngầu sau vai (điểm nhận diện V2!)
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(-10, -58 + bob);
+      ctx.lineTo(-34 - capeWave, -10 + bob);
+      ctx.lineTo(-10, -16 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-34 - capeWave, -10 + bob); ctx.lineTo(-10, -16 + bob); ctx.stroke();
+
+      // 2. Quần short xanh viền lông trắng + Dép xăng-đan + Áo đỏ phanh ngực có sẹo chữ X + Đai vàng!
+      ctx.fillStyle = '#f7caa6'; ctx.fillRect(-9 - leg, -26 + bob, 8, 26); ctx.fillRect(2 + leg, -26 + bob, 8, 26);
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-10 - leg, -30 + bob, 9, 14); ctx.fillRect(1 + leg, -30 + bob, 9, 14);
+      ctx.fillStyle = '#f7caa6'; ctx.fillRect(-11, -56 + bob, 22, 26);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-13, -56 + bob, 7, 24); ctx.fillRect(6, -56 + bob, 7, 24); // áo phanh ngực
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-12, -33 + bob, 24, 5); // đai lưng vàng
+      // Vết sẹo chữ X trên ngực
+      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-4, -50 + bob); ctx.lineTo(4, -40 + bob); ctx.moveTo(4, -50 + bob); ctx.lineTo(-4, -40 + bob); ctx.stroke();
+
+      // 3. Đầu + Tóc đen chỉa + Mũ Rơm vàng vành rộng & dải đỏ!
+      ctx.fillStyle = '#f7caa6'; ctx.fillRect(-8, -74 + bob, 17, 17);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-11, -78 + bob, 22, 8);
+      ctx.fillStyle = '#eab308'; ctx.fillRect(-17, -77 + bob, 34, 4); ctx.fillRect(-11, -85 + bob, 22, 9);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-11, -79 + bob, 22, 3);
+      ctx.fillStyle = f.mp >= 70 ? '#ef4444' : '#0f172a'; ctx.fillRect(4, -67 + bob, 4, 3);
+
+      // 4. Cánh tay bọc HAKI VŨ TRANG ĐEN-ĐỎ bốc lửa khi tung đòn!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (atk) {
+        const reach = f.state === 'attack3' ? 48 : 42;
+        ctx.fillStyle = '#09090b'; ctx.fillRect(10, -50 + bob, reach, 10);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(10, -50 + bob, reach, 10);
+        if (f.state === 'attack3' || f.state === 'skill1') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.arc(10 + reach, -45 + bob, f.state === 'attack3' ? 14 : 10, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(10 + reach, -45 + bob, 6, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = '#09090b'; ctx.fillRect(10, -48 + bob, 9, 11);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt LUFFY V2 ONIGASHIMA khoác áo choàng đen bừng HAKI BÁ VƯƠNG ĐỎ-ĐEN tụ OVER KONG GUN!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#991b1b'); g.addColorStop(0.52, '#18181b'); g.addColorStop(1, '#000000');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.48)', 38);
+
+        // Sét Haki Bá Vương đen-đỏ chẻ ngang bầu trời phía sau Luffy!
+        for (let i = 0; i < 10; i++) {
+          drawBolt(ctx, W / 2, H / 2, (i % 2 ? 15 : W - 15), 25 + i * 44, i % 2 ? '#ef4444' : '#09090b', 6, 26);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+
+        // Áo choàng đen Thuyền Trưởng Onigashima phủ vai đầy uy phong!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-165, 165); ctx.lineTo(-115, 44); ctx.lineTo(115, 44); ctx.lineTo(165, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-88, 165); ctx.lineTo(-70, 56); ctx.lineTo(70, 56); ctx.lineTo(88, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f7caa6'; ctx.fillRect(-34, 58, 68, 108);
+        // Sẹo chữ X huyền thoại trên ngực
+        ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(-22, 74); ctx.lineTo(22, 118); ctx.moveTo(22, 74); ctx.lineTo(-22, 118); ctx.stroke();
+
+        // Mũ Rơm vành rộng che nhẹ bóng đổ cực ngầu + Dải băng đỏ!
+        ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.ellipse(0, -44, 148, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -52, 78, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-76, -64, 152, 18); ctx.strokeRect(-76, -64, 152, 18);
+
+        // Tóc đen chỉa + Khuôn mặt cel-shaded kiên định + Sẹo dưới mắt trái
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.moveTo(-66, -34); ctx.lineTo(66, -34); ctx.lineTo(54, -8); ctx.lineTo(18, -22); ctx.lineTo(0, -4); ctx.lineTo(-22, -24); ctx.lineTo(-54, -8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f7caa6';
+        ctx.beginPath(); ctx.moveTo(-56, -32); ctx.lineTo(56, -32); ctx.lineTo(46, 52); ctx.lineTo(0, 72); ctx.lineTo(-46, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(16, 12); ctx.lineTo(36, 12); ctx.stroke();
+
+        // Đôi mắt rực ánh Haki Bá Vương đỏ-vàng + Tia quét ngang mặt!
+        [-24, 24].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(ex, -6, 15, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(ex, -6, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex, -6, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(239,68,68,0.85)'; ctx.fillRect(-205, -8, 410, 4);
+
+        // Nụ cười Vua Hải Tặc tự tin + Lõi Haki Over Kong Gun rực cháy!
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-28, 30); ctx.quadraticCurveTo(0, 56, 28, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'GOMU GOMU NO OVER KONG GUN!!', 'LUFFY V2 · HAKI BÁ VƯƠNG VUA HẢI TẶC', '#facc15', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-ĐỎ BÁ VƯƠNG
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#dc2626', 'burst'); return; }
+
+      // CẢNH 3: MƯA ĐẤM ROC GATLING KHÓA SÂN -> SIÊU NẮM ĐẤM OVER KONG GUN GIÁNG XUỐNG CHẺ ĐÔI BẦU TRỜI!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        // Bão đấm Haki Bá Vương đỏ-đen (Roc Gatling) dồn dập từ mọi góc khóa đối thủ!
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + tick * 0.25;
+          const sx = tx + Math.cos(ang) * 230;
+          const sy = ty + Math.sin(ang) * 140;
+          drawSnakePunch(ctx, sx, sy, tx + Math.cos(ang) * 26, ty + Math.sin(ang) * 20, Math.sin(i * 2) * 35, 0.95);
+        }
+        if (tick % 2 === 0) drawBolt(ctx, tx - 140, ty - 70, tx + 140, ty + 60, '#ef4444', 5, 22);
+      } else {
+        // SIÊU NẮM ĐẤM OVER KONG GUN KHỔNG LỒ BỌC LỬA & SÉT HAKI BÁ VƯƠNG NỆN NÁT MẶT SÀN!
+        const ep = (fp - 0.44) / 0.56;
+        const drop = Math.min(1, ep * 2.3);
+        const fistY = -60 + drop * 320;
+
+        // Cánh tay khổng lồ bọc Haki đen-đỏ từ trên trời đâm thẳng xuống!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 8;
+        ctx.fillRect(tx - 66, 0, 132, fistY); ctx.strokeRect(tx - 66, 0, 132, fistY);
+
+        // Nắm đấm Over Kong Gun rực lửa cam-vàng & vòng Haki Bá Vương không chạm!
+        const fg = ctx.createRadialGradient(tx, fistY, 20, tx, fistY, 150);
+        fg.addColorStop(0, '#fef08a'); fg.addColorStop(0.5, '#f97316'); fg.addColorStop(0.85, '#dc2626'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(tx, fistY, 150, 0, Math.PI * 2); ctx.fill();
+        ANIME_FX.inkCircle(ctx, tx, fistY, 82, '#18181b', 6);
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(tx, fistY, 96 + ep * 36, 0, Math.PI * 2); ctx.stroke();
+
+        // Khi chạm sàn: Bão sét Haki Bá Vương chẻ đôi bầu trời & sóng xung kích nổ toàn sân!
+        if (ep > 0.35) {
+          const bp = (ep - 0.35) / 0.65;
+          const r = 120 + bp * 260;
+          const bg = ctx.createRadialGradient(tx, 310, 20, tx, 310, r);
+          bg.addColorStop(0, '#ffffff');
+          bg.addColorStop(0.35, '#fef08a');
+          bg.addColorStop(0.7, '#dc2626');
+          bg.addColorStop(1, 'rgba(9,9,11,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 310, r, 0, Math.PI * 2); ctx.fill();
+
+          for (let b = 0; b < 10; b++) {
+            drawBolt(ctx, tx, 280, (b % 2 ? 0 : W), 30 + b * 36, b % 2 ? '#ef4444' : '#09090b', 6.5, 30);
+          }
+          ctx.strokeStyle = `rgba(250,204,21,${1 - bp})`; ctx.lineWidth = 16 * (1 - bp) + 3;
+          ctx.beginPath(); ctx.ellipse(tx, 382, 90 + bp * 460, 26 + bp * 76, 0, 0, Math.PI * 2); ctx.stroke();
+          ANIME_FX.debris(ctx, tx, 380, bp, '#f97316', 28);
+        }
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'TA SẼ TRỞ THÀNH VUA HẢI TẶC!!', 'OVER KONG GUN · HAKI BÁ VƯƠNG CHẤN ĐỘNG TÂN THẾ GIỚI', '#fde047', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
