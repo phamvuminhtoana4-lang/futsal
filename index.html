@@ -15101,6 +15101,656 @@ registerStrawHat('katakuri', {
 
   registerStrawHat('yamato_v2', yamatoDef);
 })();
+ // -------------------------------------------------------------------------
+// 45. BIG MOM (CHARLOTTE LINLIN) — TỨ HOÀNG LINH HỒN (PROMETHEUS, HERA & NAPOLEON)
+// -------------------------------------------------------------------------
+(function registerBigMom() {
+  function pushBmFx(f, fx) {
+    if (!f.bmFx) f.bmFx = [];
+    f.bmFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushBmGhost(f, x, y, facing) {
+    if (!f.bmGhosts) f.bmGhosts = [];
+    f.bmGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ Homie Mặt Trời Prometheus luôn bốc cháy trên vai trái
+  function drawPrometheus(ctx, x, y, r, tick, angry) {
+    ctx.save();
+    ctx.translate(x, y);
+
+    const glow = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.9);
+    glow.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+    glow.addColorStop(0.5, 'rgba(249, 115, 22, 0.58)');
+    glow.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+
+    // 8 tia lửa xoay quanh thân mặt trời
+    ctx.fillStyle = angry ? '#dc2626' : '#f97316';
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4 + tick * 0.08;
+      const len = r * (1.28 + Math.sin(tick * 0.35 + i) * 0.14);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang - 0.28) * r * 0.85, Math.sin(ang - 0.28) * r * 0.85);
+      ctx.lineTo(Math.cos(ang) * len, Math.sin(ang) * len);
+      ctx.lineTo(Math.cos(ang + 0.28) * r * 0.85, Math.sin(ang + 0.28) * r * 0.85);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Lõi mặt trời cam-vàng
+    ctx.fillStyle = angry ? '#f97316' : '#fbbf24';
+    ctx.strokeStyle = '#9a3412'; ctx.lineWidth = Math.max(1.2, r * 0.12);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Đôi mắt và nụ cười tinh quái của Prometheus
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath(); ctx.arc(-r * 0.32, -r * 0.16, Math.max(1.4, r * 0.14), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.32, -r * 0.16, Math.max(1.4, r * 0.14), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#450a0a'; ctx.lineWidth = Math.max(1.2, r * 0.11);
+    ctx.beginPath(); ctx.arc(0, r * 0.14, r * 0.38, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ Homie Mây Sấm Hera luôn bay trên vai phải
+  function drawHera(ctx, x, y, scale, tick, angry) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Ánh tím sấm điện quanh đám mây
+    const cg = ctx.createRadialGradient(0, 0, 4, 0, 0, 22);
+    cg.addColorStop(0, angry ? 'rgba(168, 85, 247, 0.6)' : 'rgba(192, 132, 252, 0.38)');
+    cg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+
+    // Cụm mây tròn bồng bềnh màu tím-trắng
+    ctx.fillStyle = angry ? '#581c87' : '#e9d5ff';
+    ctx.strokeStyle = angry ? '#facc15' : '#7e22ce';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(-8, 2, 7.5, 0, Math.PI * 2);
+    ctx.arc(0, -3.5, 9, 0, Math.PI * 2);
+    ctx.arc(9, 2, 7.2, 0, Math.PI * 2);
+    ctx.arc(0, 5, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // Khuôn mặt ranh mãnh của Hera + tia sét vàng nhỏ dưới đáy
+    ctx.fillStyle = angry ? '#facc15' : '#1e1b4b';
+    ctx.beginPath(); ctx.arc(-3.5, -1, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3.5, -1, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = angry ? '#fef08a' : '#7e22ce'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, 2, 3.8, 0.2, Math.PI - 0.2); ctx.stroke();
+
+    if (angry || tick % 14 < 6) {
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 10); ctx.lineTo(-4, 16); ctx.lineTo(1, 16); ctx.lineTo(-2, 22);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ đại đao Napoleon (chế độ thường, bọc lửa Cognac hoặc Haki Bá Vương)
+  function drawNapoleonBlade(ctx, x, y, angle, scale, mode) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Chuôi kiếm mũ đen viền vàng-hồng
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(-20, -3.5, 22, 7);
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.roundRect(0, -10, 9, 20, 3); ctx.fill();
+    ctx.fillStyle = '#ec4899';
+    ctx.beginPath(); ctx.arc(-20, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Lưỡi đại đao lớn Napoleon
+    const isFlame = mode === 'flame';
+    const isHaki = mode === 'haki';
+    ctx.fillStyle = isHaki ? '#09090b' : (isFlame ? '#f97316' : '#e2e8f0');
+    ctx.strokeStyle = isHaki ? '#ef4444' : (isFlame ? '#fef08a' : '#475569');
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(9, -6.5);
+    ctx.lineTo(54, -9.5);
+    ctx.quadraticCurveTo(68, -2, 62, 6);
+    ctx.lineTo(9, 6.5);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Mắt nhỏ đặc trưng của Homie Napoleon gần chuôi đao
+    ctx.fillStyle = isHaki ? '#ef4444' : '#ffffff';
+    ctx.beginPath(); ctx.arc(16, -1.5, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath(); ctx.arc(16.6, -1.5, 1.0, 0, Math.PI * 2); ctx.fill();
+
+    if (isFlame) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(14, -4.5); ctx.lineTo(56, -6); ctx.stroke();
+    } else if (isHaki) {
+      ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(12, -5.5); ctx.lineTo(58, -7); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ ấn Nỗi Sợ Linh Hồn (Soul Pocus) xoay quanh đối thủ
+  function drawSoulAura(ctx, cx, cy, r, tick, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = a;
+
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(0, 0, r, tick * 0.08, tick * 0.08 + Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3 luồng hồn phách hồng-xanh ngọc quay quanh
+    for (let i = 0; i < 3; i++) {
+      const ang = tick * 0.1 + (i * Math.PI * 2) / 3;
+      const sx = Math.cos(ang) * r;
+      const sy = Math.sin(ang) * (r * 0.65);
+      ctx.fillStyle = i % 2 === 0 ? '#f472b6' : '#67e8f9';
+      ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('bigmom_v2', {
+    name: 'BIG MOM (TỨ HOÀNG)',
+    shortName: 'BIG MOM',
+    role: 'Tứ Hoàng · Linh Hồn, Hỏa & Lôi',
+    themeColor: '#ec4899',
+    secondaryColor: '#facc15',
+    speed: 5.2, jumpForce: 13.5, maxHp: 152,
+    skillLabels: { k: '⚔️ IKOKU', u: '⚡ FULGORA', i: '👑 MASER HO' },
+    ultMeta: {
+      title: 'MASER HO: TAM HỢP LINH HỒN!!',
+      shortTitle: 'Maser Cannon',
+      subtitle: 'MAMAMAMA · CHARLOTTE LINLIN — PROMETHEUS, HERA & NAPOLEON',
+      bg1: '#831843', bg2: '#facc15'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Khí thế Tứ Hoàng: bụi hồng linh hồn, lửa vàng & sét tím khi đủ MP!
+      if (f.mp >= 70 && f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 52,
+          f.y - 30 - Math.random() * 68,
+          Math.random() < 0.45 ? '#ec4899' : (Math.random() < 0.5 ? '#facc15' : '#ef4444'),
+          2, 2.5
+        );
+      } else if (f.animTick % 8 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 44,
+          f.y - 34 - Math.random() * 52,
+          Math.random() < 0.55 ? '#f472b6' : '#f97316',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Cưỡi mây lướt sét Hera để lại tàn ảnh Tứ Hoàng
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushBmGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 24, '#f472b6', 2, 3.2);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 42, '#facc15', 2, 3.4);
+      }
+
+      // 3. Chiêu K (Ikoku Sovereignty): Phóng sóng xung kích xuyên 290px & gắn Nỗi Sợ Linh Hồn!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 295 && opp.state !== 'guard') {
+          opp.vx *= 0.2;
+          f.soulDebuff = { x: opp.x, y: opp.y - 44, life: 96 };
+          api.spawnParticles(opp.x, opp.y - 44, '#f472b6', 18, 6.6);
+          api.addFloatText(opp.x, opp.y - 112, '👑 UY QUỐC: IKOKU!!', '#f9a8d4', 13);
+        }
+      }
+
+      // 4. Chiêu U (Fulgora): Bão Sấm Tím Hera & Hỏa Cầu Prometheus 5 hit kéo nhẹ vào tâm!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 72;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 158 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushBmFx(f, { type: 'fulgoraStorm', x: focusX, y: f.y - 46, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 46, f.stateTick % 8 === 0 ? '#a855f7' : '#facc15', 6, 5.8);
+        }
+      }
+
+      // 5. Nội tại Nỗi Sợ Linh Hồn (Soul Pocus): Làm chậm nhẹ & tỏa hồn phách quanh mục tiêu
+      if (f.soulDebuff && f.soulDebuff.life > 0) {
+        f.soulDebuff.life--;
+        f.soulDebuff.x = opp.x;
+        f.soulDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.72;
+        if (f.soulDebuff.life % 9 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 30,
+            opp.y - 26 - Math.random() * 42,
+            Math.random() < 0.55 ? '#f472b6' : '#67e8f9',
+            2, 2.4
+          );
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng
+      if (f.bmGhosts && f.bmGhosts.length) {
+        for (let i = f.bmGhosts.length - 1; i >= 0; i--) {
+          f.bmGhosts[i].life--;
+          if (f.bmGhosts[i].life <= 0) f.bmGhosts.splice(i, 1);
+        }
+      }
+      if (f.bmFx && f.bmFx.length) {
+        for (let i = f.bmFx.length - 1; i >= 0; i--) {
+          f.bmFx[i].life--;
+          if (f.bmFx[i].life <= 0) f.bmFx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh lướt hồng-vàng của Tứ Hoàng
+      if (f.bmGhosts && f.bmGhosts.length) {
+        f.bmGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.48;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#ec4899';
+          ctx.beginPath(); ctx.moveTo(-26, -4); ctx.lineTo(-16, -86); ctx.lineTo(16, -86); ctx.lineTo(26, -4); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      // 2. Ấn Nỗi Sợ Linh Hồn bám quanh đối thủ
+      if (f.soulDebuff && f.soulDebuff.life > 0) {
+        const sd = f.soulDebuff;
+        const a = Math.min(1, sd.life / 16);
+        drawSoulAura(ctx, sd.x, sd.y, 38, f.animTick, a * 0.9);
+      }
+
+      // 3. Các hiệu ứng chiến đấu Napoleon, Prometheus & Hera
+      if (!f.bmFx || !f.bmFx.length) return;
+      f.bmFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'napoleonSlash') {
+          // Vệt quét đại đao Napoleon bọc lửa Prometheus (J1/J2)
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#831843'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 74 + prog * 18, -1.0, 0.95); ctx.stroke();
+          ctx.strokeStyle = fx.flame ? '#f97316' : '#ec4899'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 74 + prog * 18, -0.92, 0.88); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.arc(4, 0, 74 + prog * 18, -0.82, 0.8); ctx.stroke();
+        } else if (fx.type === 'cognacSmash') {
+          // Đập đại đao Cognac Hỏa - Lôi (J3)
+          const cx = fx.x;
+          const r = 42 + prog * 54;
+          const bg = ctx.createRadialGradient(cx, fx.y, 8, cx, fx.y, r * 1.25);
+          bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#fef08a');
+          bg.addColorStop(0.75, 'rgba(249,115,22,0.72)'); bg.addColorStop(1, 'rgba(236,72,153,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, fx.y, r * 1.25, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 8 * a;
+          ctx.beginPath(); ctx.ellipse(cx, GROUND_Y, 44 + prog * 68, 12 + prog * 16, 0, 0, Math.PI * 2); ctx.stroke();
+          drawBolt(ctx, cx - 28, fx.y - 78, cx + 18, GROUND_Y, '#facc15', 4.5 * a, 16);
+        } else if (fx.type === 'ikokuWave') {
+          // IKOKU SOVEREIGNTY (Chiêu K): Sóng xung kích hồng-đỏ-vàng xuyên 290px!
+          const endX = fx.x + fx.dir * (52 + prog * 238);
+          ctx.strokeStyle = '#831843'; ctx.lineWidth = 32 * a; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+
+          ctx.save();
+          ctx.translate(endX, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#be185d'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.arc(-22, 0, 56 + prog * 20, -1.1, 1.1); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.arc(-18, 0, 54 + prog * 18, -1.0, 1.0); ctx.stroke();
+          ctx.restore();
+
+          if (a > 0.3) drawBolt(ctx, fx.x, fx.y - 18, endX, fx.y + 18, '#facc15', 3.8, 18);
+        } else if (fx.type === 'fulgoraStorm') {
+          // FULGORA (Chiêu U): Mây sấm Hera & lửa Prometheus nổ liên hoàn!
+          const r = 64 + prog * 36;
+          drawHera(ctx, fx.x - 18, fx.y - 68, 1.15, f.animTick, true);
+          drawPrometheus(ctx, fx.x + 28, fx.y - 62, 13, f.animTick, true);
+
+          ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r, r * 0.48, -0.1, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#f97316'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.85, r * 0.4, 0.2, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.68, r * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+          if (f.animTick % 2 === 0) {
+            drawBolt(ctx, fx.x - 16, fx.y - 62, fx.x + 34, GROUND_Y, '#a855f7', 5.5, 18);
+            drawBolt(ctx, fx.x - 16, fx.y - 62, fx.x + 34, GROUND_Y, '#fef08a', 2.8, 18);
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Quét ngang đại đao Napoleon tầm rộng giữ sát mục tiêu
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 9, reach: 120, lunge: 2.4, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushBmFx(f, { type: 'napoleonSlash', x: f.x + f.facing * 20, y: f.y - 48, dir: f.facing, flame: false, life: 12, maxLife: 12 });
+        }
+      },
+      // J2: Hất chéo Cognac bọc lửa Prometheus nâng nhẹ đối thủ
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 11, reach: 130, lunge: 3.2, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushBmFx(f, { type: 'napoleonSlash', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, flame: true, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: Bổ đại đao Hỏa - Lôi đẩy vừa tầm nối chiêu & gắn Nỗi Sợ Linh Hồn!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 17, reach: 150, lunge: 5.2, kbX: 6.4, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushBmFx(f, { type: 'cognacSmash', x: f.x + f.facing * 68, y: f.y - 44, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 72, f.y - 46, '#f97316', 16, 6.4);
+          api.spawnParticles(f.x + f.facing * 72, f.y - 46, '#f472b6', 12, 6.0);
+          if (Math.abs(opp.x - f.x) < 180 && opp.state !== 'guard') {
+            f.soulDebuff = { x: opp.x, y: opp.y - 44, life: 92 };
+          }
+        }
+      },
+
+      // K: IKOKU SOVEREIGNTY (Uy Quốc) — Sóng xung kích xuyên 290px, gắn Linh Hồn & hất tung nối thẳng J1!
+      skill1: {
+        dur: 20, active: [5, 14], dmg: 19, reach: 290, kbX: 1.4, kbY: -6.8, mpCost: 20, mpGain: 6,
+        hitstop: 7, shake: 8, next: 'attack1',
+        label: '⚔️ IKOKU SOVEREIGNTY!!',
+        onStart(f, opp, api) {
+          pushBmFx(f, { type: 'ikokuWave', x: f.x + f.facing * 24, y: f.y - 48, dir: f.facing, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#ec4899', 20, 6.8);
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#fef08a', 14, 6.4);
+          api.SFX.dash();
+        }
+      },
+
+      // U: FULGORA (Thiên Lôi Hera) — Bão Sấm Tím & Hỏa Cầu 5 hit hút chặt đối thủ!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 6, reach: 160, lunge: 4.4, kbX: 1.1, kbY: -3.5,
+        mpCost: 34, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '⚡ FULGORA: THIÊN LÔI!!',
+        onStart(f, opp, api) {
+          pushBmFx(f, { type: 'fulgoraStorm', x: f.x + f.facing * 72, y: f.y - 46, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 70, f.y - 46, '#a855f7', 18, 6.6);
+        }
+      },
+
+      // I: MASER HO: TAM HỢP LINH HỒN (Maser Cannon -> Misery Explosion)!
+      ult: { dmg: 64, kbX: 27, kbY: -13, mpCost: 70, ultDuration: 128, hitFrames: [60, 72, 84, 96, 114] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#500724'; ctx.fillRect(0, 0, 64, 64);
+      // Viền hào quang hồng - vàng Tứ Hoàng
+      ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+
+      // Mũ hải tặc Napoleon đen-đỏ khổng lồ kèm chỏm lông hồng & đôi mắt nhỏ
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(4, 20); ctx.quadraticCurveTo(32, 2, 60, 20); ctx.lineTo(54, 24); ctx.lineTo(10, 24);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#ec4899'; ctx.fillRect(28, 4, 8, 5); // chỏm lông hồng
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(28, 17, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(36, 17, 2.2, 0, Math.PI * 2); ctx.fill();
+
+      // Mái tóc hồng xoăn dày hai bên
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(7, 21, 13, 28); ctx.fillRect(44, 21, 13, 28);
+
+      // Khuôn mặt Tứ Hoàng tròn uy nghi & nụ cười MAMAMAMA!
+      ctx.fillStyle = '#fde2cc';
+      ctx.beginPath(); ctx.arc(32, 35, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(21, 28, 8, 3); ctx.fillRect(35, 28, 8, 3);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(23, 32, 5, 3.5); ctx.fillRect(36, 32, 5, 3.5);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(25, 33, 2, 2); ctx.fillRect(38, 33, 2, 2);
+      ctx.fillStyle = '#be123c';
+      ctx.beginPath(); ctx.arc(32, 40, 8.5, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 40, 14, 3);
+
+      // Chuỗi ngọc trai vàng & váy hồng chấm bi Tứ Hoàng
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(6, 49, 52, 15);
+      ctx.fillStyle = '#facc15';
+      for (let bx = 18; bx <= 46; bx += 7) {
+        ctx.beginPath(); ctx.arc(bx, 51, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      // Hai Homie tí hon ở góc trên
+      ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(10, 12, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(54, 12, 5, 0, Math.PI * 2); ctx.fill();
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.13) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.38) * 3)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.38) * 9) : 0;
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+
+      // 1. Hai Homie Mặt Trời Prometheus & Mây Sấm Hera luôn bay quanh hai vai!
+      drawPrometheus(ctx, -28, -94 + bob + Math.sin(t * 0.18) * 4, 10, t, atk);
+      drawHera(ctx, 20, -98 + bob + Math.cos(t * 0.2) * 4, 0.92, t, atk || f.state === 'skill2');
+
+      // 2. Tóc hồng bồng bềnh sau lưng
+      ctx.fillStyle = '#ec4899';
+      ctx.beginPath();
+      ctx.moveTo(-14, -78 + bob);
+      ctx.quadraticCurveTo(-36, -54 + bob, -30, -26 + bob);
+      ctx.lineTo(-8, -30 + bob);
+      ctx.closePath(); ctx.fill();
+
+      // 3. Chân & bộ váy hồng khổng lồ sọc đỏ-vàng đặc trưng của Tứ Hoàng!
+      ctx.fillStyle = '#fde2cc';
+      ctx.fillRect(-10 - leg * 0.5, -12 + bob, 9, 12); ctx.fillRect(3 + leg * 0.5, -12 + bob, 9, 12);
+      ctx.fillStyle = '#f472b6'; ctx.strokeStyle = '#9d174d'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -68 + bob); ctx.lineTo(18, -68 + bob);
+      ctx.lineTo(28, -10 + bob); ctx.lineTo(-28, -10 + bob);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Họa tiết chấm bi hồng đậm & đai lưng vàng Tứ Hoàng
+      ctx.fillStyle = '#be185d';
+      ctx.beginPath(); ctx.arc(-12, -26 + bob, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(4, -34 + bob, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(14, -22 + bob, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-20, -48 + bob, 40, 6);
+      // Viền ren trắng đáy váy & chuỗi ngọc trai cổ
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-28, -12 + bob, 56, 4);
+      ctx.fillStyle = '#facc15';
+      for (let nx = -10; nx <= 10; nx += 5) {
+        ctx.beginPath(); ctx.arc(nx, -69 + bob, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 4. Đầu uy nghi + nụ cười rộng + mũ hải tặc Napoleon khổng lồ!
+      ctx.fillStyle = '#fde2cc';
+      ctx.beginPath(); ctx.arc(1, -78 + bob, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(-13, -86 + bob, 11, 18); // tóc hồng hai bên
+      ctx.fillStyle = '#09090b'; ctx.fillRect(5, -81 + bob, 5, 3); // mắt sắc lẹm
+      ctx.fillStyle = '#be123c'; ctx.fillRect(3, -74 + bob, 9, 4); // nụ cười son đỏ
+
+      // Mũ Napoleon trên đầu (khi không vung ra làm đại đao!)
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-22, -84 + bob); ctx.quadraticCurveTo(0, -104 + bob, 24, -84 + bob);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(1, -89 + bob, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, -89 + bob, 2, 0, Math.PI * 2); ctx.fill();
+
+      // 5. Đại đao Napoleon (chuyển lửa Cognac ở J2/J3/K hoặc Haki Bá Vương khi đủ MP!)
+      const bladeMode = (f.state === 'attack2' || f.state === 'attack3' || f.state === 'skill1')
+        ? 'flame'
+        : (atk || f.mp >= 70 ? 'haki' : 'normal');
+      if (f.state === 'skill2') {
+        drawNapoleonBlade(ctx, 18, -52 + bob, -0.5 + Math.sin(t * 0.7) * 0.5, 1.12, 'haki');
+      } else if (atk) {
+        drawNapoleonBlade(ctx, 22, -52 + bob, -0.15 + Math.sin(t * 0.5) * 0.25, 1.15, bladeMode);
+      } else {
+        drawNapoleonBlade(ctx, -6, -54 + bob, -0.95, 1.0, bladeMode);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt TỨ HOÀNG BIG MOM cười MAMAMAMA cùng Prometheus, Hera & mũ Napoleon!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 480);
+        g.addColorStop(0, '#9d174d'); g.addColorStop(0.5, '#500724'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.48)', 38);
+
+        // Sấm tím-vàng của Hera & tia lửa Prometheus khắp khung hình
+        for (let i = 0; i < 8; i++) {
+          const ex = i % 2 ? 10 : W - 10;
+          const ey = 26 + i * 50;
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#09090b', 7.5, 24);
+          drawBolt(ctx, W / 2, H / 2, ex, ey, i % 2 ? '#facc15' : '#a855f7', 3.5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Thân váy hồng rộng & chuỗi ngọc trai vàng khổng lồ
+        ctx.fillStyle = '#f472b6'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-185, 165); ctx.lineTo(-125, 42); ctx.lineTo(125, 42); ctx.lineTo(185, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        for (let bx = -58; bx <= 58; bx += 29) {
+          ctx.beginPath(); ctx.arc(bx, 58, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        // Mái tóc hồng xoăn khổng lồ bao quanh mặt
+        ctx.fillStyle = '#ec4899';
+        ctx.beginPath(); ctx.roundRect(-124, -48, 248, 152, 34); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt cel-shaded cực ngầu & nụ cười điên cuồng MAMAMAMA!
+        ctx.fillStyle = '#fde2cc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, 6, 74, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Đôi mắt vàng-đỏ đầy uy áp Tứ Hoàng
+        [-28, 28].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.fillRect(ex - 19, -28, 38, 9);
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, -8, 15, 9, ex < 0 ? 0.18 : -0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(ex, -8, 6.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(ex, -8, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(236,72,153,0.85)'; ctx.fillRect(-215, -10, 430, 4);
+
+        // Nụ cười son đỏ rộng ngoác MAMAMAMA!
+        ctx.fillStyle = '#450a0a'; ctx.strokeStyle = '#be123c'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(-48, 20); ctx.quadraticCurveTo(0, 68, 48, 20); ctx.quadraticCurveTo(0, 26, -48, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-38, 22, 76, 10); ctx.fillRect(-26, 36, 52, 8);
+
+        // Mũ Napoleon khổng lồ (có đôi mắt dữ tợn & lông hồng trên đỉnh!)
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-154, -46); ctx.quadraticCurveTo(0, -148, 154, -46);
+        ctx.quadraticCurveTo(0, -24, -154, -46);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ec4899'; ctx.beginPath(); ctx.arc(0, -104, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(-28, -68, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(28, -68, 9, 0, Math.PI * 2); ctx.fill();
+
+        // Prometheus rực lửa bên trái & Hera tụ sét bên phải!
+        drawPrometheus(ctx, -148, 66, 34 + cp * 10, tick, true);
+        drawHera(ctx, 148, 62, 2.5 + cp * 0.4, tick, true);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'MASER HO: TAM HỢP LINH HỒN!!', 'MAMAMAMA · LINH HỒN HAY LÀ CHẾT?!', '#facc15', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME HỒNG-VÀNG-ĐEN TAM HỢP
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#ec4899', 'burst'); return; }
+
+      // CẢNH 3: ĐẠI PHÁO MASER CANNON -> ĐẠI NỔ THIÊN HỎA - LÔI BẠO - HỒN QUANG TOÀN SÂN!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = `rgba(80, 7, 36, ${0.46 + sp * 0.28})`; ctx.fillRect(0, 0, W, H);
+
+        // Chùm đại bác MASER CANNON hồng-vàng-tím phóng thẳng xuyên qua mục tiêu!
+        const startX = caster.x <= tx ? Math.min(caster.x, tx - 290) : Math.max(caster.x, tx + 290);
+        const endX = startX + (tx - startX) * Math.min(1.35, sp * 2.1);
+
+        ctx.strokeStyle = '#7e22ce'; ctx.lineWidth = 68; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(startX, ty); ctx.lineTo(endX, ty); ctx.stroke();
+        ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 42;
+        ctx.beginPath(); ctx.moveTo(startX, ty); ctx.lineTo(endX, ty); ctx.stroke();
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 22;
+        ctx.beginPath(); ctx.moveTo(startX, ty); ctx.lineTo(endX, ty); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(startX, ty); ctx.lineTo(endX, ty); ctx.stroke();
+
+        drawBolt(ctx, startX, ty - 28, endX, ty + 28, '#facc15', 5.5, 22);
+        drawBolt(ctx, startX, ty + 26, endX, ty - 26, '#c084fc', 5, 22);
+        drawPrometheus(ctx, tx - 92, ty - 92, 28, tick, true);
+        drawHera(ctx, tx + 92, ty - 92, 2.2, tick, true);
+        ANIME_FX.banner(ctx, W, H, 'MASER CANNON!!', 'PROMETHEUS + HERA + NAPOLEON HỢP NHẤT!!', '#f9a8d4', sp);
+      } else {
+        // KÍCH NỔ MISERY: CỘT LỬA MẶT TRỜI + SẤM TÍM HERA + HỒN QUANG NỔ TUNG SÂN ĐẤU!
+        const ep = (fp - 0.44) / 0.56;
+        const r = 165 + ep * 315;
+
+        const bg = ctx.createRadialGradient(tx, 248, 22, tx, 248, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.28, '#fef08a');
+        bg.addColorStop(0.56, 'rgba(249, 115, 22, 0.88)');
+        bg.addColorStop(0.8, 'rgba(236, 72, 153, 0.78)');
+        bg.addColorStop(1, 'rgba(88, 28, 135, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 248, r, 0, Math.PI * 2); ctx.fill();
+
+        // Bão sét tím-vàng đánh chẻ bầu trời
+        for (let b = 0; b < 10; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 22 + b * 40;
+          drawBolt(ctx, tx, 248, bx, by, '#09090b', 8.5, 28);
+          drawBolt(ctx, tx, 248, bx, by, b % 2 ? '#facc15' : '#c084fc', 4.2, 28);
+        }
+
+        // Vòng hồn quang hồng-vàng mở rộng khắp mặt sàn
+        drawSoulAura(ctx, tx, 248, 120 + ep * 195, tick, Math.max(0.2, 1 - ep * 0.45));
+        ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0, 1 - ep)})`; ctx.lineWidth = 18 * Math.max(0, 1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(236, 72, 153, ${Math.max(0, 1 - ep)})`; ctx.lineWidth = 10 * Math.max(0, 1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 72 + ep * 410, 20 + ep * 56, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#f472b6', 32);
+
+        ANIME_FX.banner(ctx, W, H, 'MISERY: THIÊN HỎA LÔI BẠO!!', 'MAMAMAMA · ĐẾ CHẾ TOTTO LAND BẤT DIỆT!!', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
