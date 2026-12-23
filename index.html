@@ -13193,6 +13193,969 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 43. KAIDO V2 (BÁCH THÚ) — SONG DẠNG LINH HOẠT: BÁN HOÀN CHỈNH & THANH LONG
+// Đổi dạng: Phím [O] hoặc nhấn giữ Thủ [S / ↓] ~0.55 giây (tự đổi chiêu + Ulti!)
+// -------------------------------------------------------------------------
+(function registerKaidoV2() {
+  const TRANSFORM_STATES = ['idle', 'run', 'jump', 'fall', 'dash', 'guard'];
+
+  // Đăng ký phím [O] một lần duy nhất để đổi dạng tức thì (không đụng tới code engine!)
+  if (typeof window !== 'undefined' && !window.__kaidoV2KeyBound) {
+    window.__kaidoV2KeyBound = true;
+    window.__kaidoV2TransformAt = 0;
+    window.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.code === 'KeyO' || e.key === 'o' || e.key === 'O') {
+        window.__kaidoV2TransformAt = Date.now();
+      }
+    });
+  }
+
+  function replaceProps(dest, src) {
+    for (const k in dest) delete dest[k];
+    Object.assign(dest, src);
+  }
+
+  function pushKaidoFx(f, fx) {
+    if (!f.kaidoV2Fx) f.kaidoV2Fx = [];
+    f.kaidoV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushKaidoGhost(f, x, y, facing, form) {
+    if (!f.kaidoGhosts) f.kaidoGhosts = [];
+    f.kaidoGhosts.push({ x, y, facing, form, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ đám mây lửa Diệm Vân (Homuragumo) đặc trưng của Thanh Long
+  function drawFlameCloud(ctx, x, y, s, colorMain, colorEdge, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = colorMain;
+    ctx.strokeStyle = colorEdge;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-18, 2, 12, 0, Math.PI * 2);
+    ctx.arc(-4, -5, 16, 0, Math.PI * 2);
+    ctx.arc(14, -1, 13, 0, Math.PI * 2);
+    ctx.arc(24, 5, 9, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ chùy gai sắt Bát Trai Giới (Hassaikai) bọc Haki Bá Vương
+  function drawHassaikai(ctx, x, y, angle, scale, hakiOn) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Tay cầm quấn băng vải tím-đỏ
+    ctx.fillStyle = '#3b0764';
+    ctx.fillRect(-34, -3.5, 28, 7);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-8, -6, 6, 12);
+
+    // Thân chùy thép đen đính gai thép khổng lồ
+    ctx.fillStyle = hakiOn ? '#09090b' : '#1e293b';
+    ctx.strokeStyle = hakiOn ? '#ef4444' : '#475569';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-2, -9, 64, 18, 8);
+    ctx.fill(); ctx.stroke();
+
+    // Gai chùy dọc thân
+    ctx.fillStyle = hakiOn ? '#fca5a5' : '#94a3b8';
+    for (let sx = 8; sx <= 54; sx += 11) {
+      ctx.beginPath(); ctx.moveTo(sx - 3, -9); ctx.lineTo(sx, -16); ctx.lineTo(sx + 3, -9); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx - 3, 9); ctx.lineTo(sx, 16); ctx.lineTo(sx + 3, 9); ctx.closePath(); ctx.fill();
+    }
+
+    // Luồng Haki Bá Vương bao quanh đầu chùy
+    if (hakiOn) {
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-4, -12, 68, 24, 10); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ Thanh Long / Hỏa Long phương Đông uốn lượn (dùng chung cho sprite Dạng Hoàn Chỉnh & Ulti!)
+  function drawEasternDragon(ctx, x, y, scale, flipX, tick, isFlaming, openJaw) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flipX * scale, scale);
+
+    const bodyCol = isFlaming ? '#ea580c' : '#0284c7';
+    const bodyDark = isFlaming ? '#7f1d1d' : '#0c4a6e';
+    const bellyCol = isFlaming ? '#fef08a' : '#fde68a';
+    const maneCol = isFlaming ? '#fef08a' : '#1e1b4b';
+    const glowCol = isFlaming ? '#facc15' : '#38bdf8';
+
+    // Hào quang nóng rực quanh Hỏa Long Đại Cự (Kaen Daiko)
+    if (isFlaming) {
+      const fg = ctx.createRadialGradient(-8, -42, 12, -8, -42, 74);
+      fg.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      fg.addColorStop(0.55, 'rgba(249, 115, 22, 0.45)');
+      fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.arc(-8, -42, 74, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Diệm Vân bồng bềnh nâng thân rồng trên không
+    drawFlameCloud(ctx, -28, -12 + Math.sin(tick * 0.25) * 3, 0.85, isFlaming ? '#f97316' : '#ea580c', isFlaming ? '#fef08a' : '#facc15', 0.85);
+    drawFlameCloud(ctx, 12, -16 + Math.cos(tick * 0.25) * 3, 0.72, isFlaming ? '#ef4444' : '#f97316', '#fde047', 0.82);
+
+    // Thân Thanh Long uốn lượn theo sóng sin (7 đốt sống từ đuôi đến cổ)
+    const pts = [];
+    for (let i = 0; i < 8; i++) {
+      const u = i / 7;
+      pts.push({
+        px: -56 + u * 78,
+        py: -34 - Math.sin(u * Math.PI * 1.9 + tick * 0.16) * 20 - u * 24,
+        r: 9 + Math.sin(u * Math.PI) * 9
+      });
+    }
+
+    // Chòm lửa đuôi rồng
+    const tail = pts[0];
+    ctx.fillStyle = maneCol;
+    ctx.beginPath();
+    ctx.moveTo(tail.px, tail.py);
+    ctx.lineTo(tail.px - 22, tail.py - 14 + Math.sin(tick * 0.4) * 5);
+    ctx.lineTo(tail.px - 26, tail.py + 6);
+    ctx.closePath(); ctx.fill();
+
+    // Vẽ thân & bụng vảy vàng dọc theo đốt sống
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i];
+      // Bờm lưng rồng
+      ctx.fillStyle = maneCol;
+      ctx.beginPath();
+      ctx.moveTo(pt.px - 6, pt.py - pt.r * 0.6);
+      ctx.lineTo(pt.px - 10, pt.py - pt.r - 9);
+      ctx.lineTo(pt.px + 6, pt.py - pt.r * 0.6);
+      ctx.closePath(); ctx.fill();
+
+      // Vảy thân rồng
+      ctx.fillStyle = bodyCol;
+      ctx.strokeStyle = bodyDark;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pt.px, pt.py, pt.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Giáp bụng vàng
+      ctx.fillStyle = bellyCol;
+      ctx.beginPath(); ctx.arc(pt.px + 1, pt.py + pt.r * 0.42, pt.r * 0.56, 0, Math.PI); ctx.fill();
+    }
+
+    // Chân trước có móng vuốt rồng sắc bén
+    const chest = pts[5];
+    ctx.strokeStyle = bodyCol; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(chest.px, chest.py + 6); ctx.lineTo(chest.px + 12, chest.py + 22); ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath(); ctx.arc(chest.px + 14, chest.py + 23, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Đầu rồng uy nghi tại cuối cổ (hướng +X!)
+    const hd = pts[pts.length - 1];
+    ctx.save();
+    ctx.translate(hd.px, hd.py);
+
+    // Đôi sừng ngà cong ra sau đặc trưng của Kaido
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-6, -10); ctx.quadraticCurveTo(-24, -34, -36, -26); ctx.quadraticCurveTo(-18, -22, -2, -4); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Hàm trên & mõm rồng dài
+    ctx.fillStyle = bodyCol; ctx.strokeStyle = bodyDark; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, -14); ctx.lineTo(28, -10); ctx.lineTo(32, 2); ctx.lineTo(-10, 4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Hàm dưới (há to khi khạc Boro Breath / Kaifu / Ulti!)
+    const jawAng = openJaw ? 0.48 : 0.08;
+    ctx.save();
+    ctx.translate(-2, 4); ctx.rotate(jawAng);
+    ctx.fillStyle = bodyDark;
+    ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(28, 0); ctx.lineTo(24, 9); ctx.lineTo(-6, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Răng nanh trắng
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(13, -6); ctx.lineTo(16, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(23, -7); ctx.lineTo(26, 0); ctx.fill();
+    ctx.restore();
+
+    // Quả cầu lửa đang tụ trong hàm khi há miệng
+    if (openJaw) {
+      const og = ctx.createRadialGradient(24, 6, 2, 24, 6, 18);
+      og.addColorStop(0, '#ffffff'); og.addColorStop(0.5, '#fef08a'); og.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = og;
+      ctx.beginPath(); ctx.arc(24, 6, 18, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Mắt rồng rực sáng sắc lạnh & râu vàng dài uốn lượn!
+    ctx.fillStyle = isFlaming ? '#ffffff' : '#ef4444';
+    ctx.beginPath(); ctx.ellipse(4, -6, 5, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = glowCol; ctx.beginPath(); ctx.arc(5, -6, 1.8, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(22, -2); ctx.quadraticCurveTo(36, 12 + Math.sin(tick * 0.35) * 6, 14, 24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(18, -6); ctx.quadraticCurveTo(4, -28, -22, -18 + Math.cos(tick * 0.3) * 5); ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Hai bộ thông số, chiêu thức & Ulti riêng biệt cho Dạng Bán Hoàn Chỉnh & Dạng Hoàn Chỉnh!
+  const HYBRID_CONFIG = {
+    speed: 6.3, jumpForce: 14.8,
+    themeColor: '#7c3aed', secondaryColor: '#ef4444',
+    skillLabels: { k: '⚡ LÔI MINH', u: '🌪️ LONG QUYỂN', i: '💀 ĐẠI UY' },
+    ultMeta: {
+      title: 'ĐẠI UY: LÔI MINH BÁT QUÁI!!',
+      shortTitle: 'Đại Uy Bát Quái',
+      subtitle: 'KAIDO V2 · BÁN HOÀN CHỈNH (NHÂN THÚ) & HAKI BÁ VƯƠNG',
+      bg1: '#1e1b4b', bg2: '#dc2626'
+    },
+    moves: {
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 9, reach: 118, lunge: 2.8, kbX: 1.8, kbY: -1.6, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushKaidoFx(f, { type: 'clubArc', x: f.x + f.facing * 20, y: f.y - 48, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 11, reach: 126, lunge: 3.6, kbX: 2.0, kbY: -4.6, mpGain: 10, hitstop: 4, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushKaidoFx(f, { type: 'clubArc', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 17, reach: 146, lunge: 5.4, kbX: 6.2, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushKaidoFx(f, { type: 'gundari', x: f.x + f.facing * 62, y: api.GROUND_Y, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#a855f7', 16, 6.4);
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#ef4444', 12, 5.8);
+          if (Math.abs(opp.x - f.x) < 174 && opp.state !== 'guard') {
+            f.kaidoDebuff = { kind: 'haki', x: opp.x, y: opp.y - 44, life: 88 };
+          }
+        }
+      },
+      skill1: {
+        dur: 18, active: [3, 12], dmg: 19, reach: 140, kbX: 1.4, kbY: -6.2, mpCost: 20, mpGain: 6,
+        hitstop: 7, shake: 8, next: 'attack1',
+        label: '⚡ RAIMEI HAKKE!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 48;
+          pushKaidoGhost(f, f.x, f.y, f.facing, 'hybrid');
+          api.spawnParticles(oldX, oldY, '#7c3aed', 14, 5.8);
+
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 275) {
+            const dir = dx >= 0 ? 1 : -1;
+            targetX = opp.x - dir * 58;
+          } else {
+            targetX = f.x + Math.sign(dx) * 235;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushKaidoFx(f, { type: 'raimeiTrail', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 48, dir: f.facing, life: 17, maxLife: 17 });
+          api.spawnParticles(f.x + f.facing * 32, f.y - 48, '#ef4444', 18, 6.8);
+          if (Math.abs(opp.x - f.x) < 156 && opp.state !== 'guard') {
+            f.kaidoDebuff = { kind: 'haki', x: opp.x, y: opp.y - 44, life: 92 };
+            api.addFloatText(opp.x, opp.y - 110, '⚡ ẤN BÁ VƯƠNG!', '#f87171', 13);
+          }
+          api.SFX.dash();
+        }
+      },
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 6, reach: 158, lunge: 4.4, kbX: 1.0, kbY: -3.4,
+        mpCost: 34, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '🌪️ HẮC LONG QUYỂN!!',
+        onStart(f, opp, api) {
+          pushKaidoFx(f, { type: 'tatsumaki', x: f.x + f.facing * 68, y: api.GROUND_Y, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#a855f7', 18, 6.4);
+        }
+      },
+      ult: { dmg: 62, kbX: 27, kbY: -13, mpCost: 70, ultDuration: 128, hitFrames: [58, 72, 86, 98, 114] }
+    }
+  };
+
+  const DRAGON_CONFIG = {
+    speed: 5.2, jumpForce: 15.4,
+    themeColor: '#0284c7', secondaryColor: '#f97316',
+    skillLabels: { k: '🔥 BORO BREATH', u: '🌪️ KAIFU TRẢM', i: '🌋 HỎA LONG' },
+    ultMeta: {
+      title: 'KAEN DAIKO: THĂNG LONG HỎA DIỄM!!',
+      shortTitle: 'Hỏa Long Đại Cự',
+      subtitle: 'KAIDO V2 · THANH LONG HOÀN CHỈNH & DIỆM VÂN',
+      bg1: '#0c4a6e', bg2: '#f97316'
+    },
+    moves: {
+      attack1: {
+        dur: 13, active: [3, 9], dmg: 8, reach: 136, lunge: 2.2, kbX: 2.0, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushKaidoFx(f, { type: 'fangSnap', x: f.x + f.facing * 42, y: f.y - 52, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 10, reach: 146, lunge: 2.8, kbX: 2.2, kbY: -4.8, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushKaidoFx(f, { type: 'tailSweep', x: f.x + f.facing * 36, y: f.y - 44, dir: f.facing, life: 14, maxLife: 14 });
+        }
+      },
+      attack3: {
+        dur: 21, active: [5, 14], dmg: 16, reach: 168, lunge: 1.5, kbX: 6.4, kbY: -5.4, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushKaidoFx(f, { type: 'flameOrb', x: f.x + f.facing * 46, y: f.y - 58, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 88, f.y - 52, '#f97316', 18, 6.2);
+          if (Math.abs(opp.x - f.x) < 192 && opp.state !== 'guard') {
+            f.kaidoDebuff = { kind: 'burn', x: opp.x, y: opp.y - 44, life: 88 };
+          }
+        }
+      },
+      skill1: {
+        dur: 22, active: [5, 16], dmg: 20, reach: 340, lunge: 0, kbX: 3.4, kbY: -5.8, mpCost: 22, mpGain: 6,
+        hitstop: 6, shake: 9, next: 'attack1',
+        label: '🔥 BORO BREATH!!',
+        onStart(f, opp, api) {
+          pushKaidoFx(f, { type: 'boroBeam', x: f.x + f.facing * 48, y: f.y - 60, dir: f.facing, life: 22, maxLife: 22 });
+          api.spawnParticles(f.x + f.facing * 56, f.y - 60, '#f97316', 20, 7.0);
+          api.spawnParticles(f.x + f.facing * 120, f.y - 56, '#fef08a', 14, 6.4);
+          api.SFX.dash();
+        }
+      },
+      skill2: {
+        dur: 30, active: [5, 26], dmg: 6, reach: 248, lunge: 1.0, kbX: 1.6, kbY: -3.6,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🌪️ KAIFU: PHONG TRẢM!!',
+        onStart(f, opp, api) {
+          pushKaidoFx(f, { type: 'kaifuBlade', x: f.x + f.facing * 44, y: f.y - 54, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 56, f.y - 52, '#38bdf8', 16, 6.4);
+        }
+      },
+      ult: { dmg: 66, kbX: 28, kbY: -14, mpCost: 70, ultDuration: 132, hitFrames: [56, 70, 84, 98, 116] }
+    }
+  };
+
+  let kaidoDef = null;
+
+  function applyFormConfig(mode) {
+    if (!kaidoDef) return;
+    const cfg = mode === 'dragon' ? DRAGON_CONFIG : HYBRID_CONFIG;
+    kaidoDef.speed = cfg.speed;
+    kaidoDef.jumpForce = cfg.jumpForce;
+    kaidoDef.themeColor = cfg.themeColor;
+    kaidoDef.secondaryColor = cfg.secondaryColor;
+    replaceProps(kaidoDef.skillLabels, cfg.skillLabels);
+    replaceProps(kaidoDef.ultMeta, cfg.ultMeta);
+    ['attack1', 'attack2', 'attack3', 'skill1', 'skill2', 'ult'].forEach(k => {
+      replaceProps(kaidoDef.moves[k], cfg.moves[k]);
+    });
+  }
+
+  function switchKaidoForm(f, api) {
+    const nextMode = f.kaidoForm === 'dragon' ? 'hybrid' : 'dragon';
+    f.kaidoForm = nextMode;
+    f.formCd = 36;
+    f.guardHold = 0;
+    f.transformQueued = 0;
+    applyFormConfig(nextMode);
+
+    pushKaidoFx(f, { type: 'transform', x: f.x, y: f.y - 46, mode: nextMode, life: 22, maxLife: 22 });
+    if (nextMode === 'dragon') {
+      api.spawnParticles(f.x, f.y - 48, '#0284c7', 22, 7.2);
+      api.spawnParticles(f.x, f.y - 48, '#f97316', 18, 6.6);
+      api.addFloatText(f.x, f.y - 118, '🐉 HOÀN CHỈNH: THANH LONG!!', '#38bdf8', 14);
+    } else {
+      api.spawnParticles(f.x, f.y - 48, '#7c3aed', 22, 7.2);
+      api.spawnParticles(f.x, f.y - 48, '#ef4444', 18, 6.6);
+      api.addFloatText(f.x, f.y - 118, '👹 BÁN HOÀN CHỈNH: NHÂN THÚ!!', '#c084fc', 14);
+    }
+    api.SFX.dash();
+  }
+
+  kaidoDef = {
+    name: 'KAIDO V2 (SONG DẠNG)',
+    shortName: 'KAIDO V2',
+    role: 'Tứ Hoàng · Nhân Thú / Thanh Long',
+    themeColor: HYBRID_CONFIG.themeColor,
+    secondaryColor: HYBRID_CONFIG.secondaryColor,
+    speed: HYBRID_CONFIG.speed,
+    jumpForce: HYBRID_CONFIG.jumpForce,
+    maxHp: 150,
+    skillLabels: Object.assign({}, HYBRID_CONFIG.skillLabels),
+    ultMeta: Object.assign({}, HYBRID_CONFIG.ultMeta),
+
+    onTick(f, opp, api) {
+      if (!f.kaidoForm) f.kaidoForm = 'hybrid';
+      if (f.formCd > 0) f.formCd--;
+
+      // 1. Nhận tín hiệu đổi dạng qua phím [O] (có bộ đệm 24 tick nếu bấm giữa đòn!)
+      if (typeof window !== 'undefined' && window.__kaidoV2TransformAt > 0) {
+        if (Date.now() - window.__kaidoV2TransformAt < 380) {
+          window.__kaidoV2TransformAt = 0;
+          f.transformQueued = 24;
+        } else {
+          window.__kaidoV2TransformAt = 0;
+        }
+      }
+      if (f.transformQueued > 0) {
+        f.transformQueued--;
+        if (f.formCd <= 0 && TRANSFORM_STATES.indexOf(f.state) !== -1) {
+          switchKaidoForm(f, api);
+        }
+      }
+
+      // 2. Cách đổi dạng thứ 2: Nhấn giữ Thủ [S / ↓] khoảng 0.55 giây (~34 tick)!
+      if (f.state === 'guard' && f.formCd <= 0) {
+        f.guardHold = (f.guardHold || 0) + 1;
+        if (f.guardHold >= 34) {
+          switchKaidoForm(f, api);
+        }
+      } else {
+        f.guardHold = 0;
+      }
+
+      const isDragon = f.kaidoForm === 'dragon';
+
+      // 3. Khí thế quanh thân theo từng dạng!
+      if (f.animTick % 6 === 0) {
+        if (isDragon) {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 58,
+            f.y - 26 - Math.random() * 52,
+            Math.random() < 0.55 ? '#f97316' : '#38bdf8',
+            1, 2.0
+          );
+        } else if (f.mp >= 70 || f.animTick % 12 === 0) {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 44,
+            f.y - 30 - Math.random() * 58,
+            Math.random() < 0.55 ? '#ef4444' : '#a855f7',
+            f.mp >= 70 ? 2 : 1, 2.4
+          );
+        }
+      }
+
+      // 4. Lướt (L): Tàn ảnh sấm sét Nhân Thú / Diệm Vân Thanh Long
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushKaidoGhost(f, f.x, f.y, f.facing, f.kaidoForm);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 34, isDragon ? '#f97316' : '#a855f7', 3, 3.4);
+      }
+
+      // 5. Hiệu ứng theo chiêu của từng dạng
+      if (isDragon) {
+        // Dạng Hoàn Chỉnh — K (Boro Breath): Gắn Thiêu Đốt Diệm Vân tầm xa 340px!
+        if (f.state === 'skill1' && f.stateTick === 7) {
+          const dx = (opp.x - f.x) * f.facing;
+          if (dx > -10 && dx < 345 && opp.state !== 'guard') {
+            f.kaidoDebuff = { kind: 'burn', x: opp.x, y: opp.y - 44, life: 92 };
+            api.spawnParticles(opp.x, opp.y - 44, '#f97316', 20, 6.8);
+            api.addFloatText(opp.x, opp.y - 110, '🔥 NHIỆT TỨC BORO!!', '#fde047', 13);
+          }
+        }
+        // Dạng Hoàn Chỉnh — U (Kaifu): Bắn liên hoàn 5 lưỡi gió xanh-bạc cắt xé tầm xa!
+        if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 25 && f.stateTick % 5 === 0) {
+          pushKaidoFx(f, { type: 'kaifuBlade', x: f.x + f.facing * 44, y: f.y - 54 + (Math.random() - 0.5) * 18, dir: f.facing, life: 14, maxLife: 14 });
+          api.spawnParticles(f.x + f.facing * 72, f.y - 54, '#38bdf8', 5, 5.2);
+        }
+      } else {
+        // Dạng Bán Hoàn Chỉnh — U (Hắc Long Quyển): Lốc sét tím-đen hút chặt đối thủ vào giữa tâm!
+        if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+          const focusX = f.x + f.facing * 68;
+          const dx = opp.x - focusX;
+          if (Math.abs(dx) < 156 && opp.state !== 'guard') {
+            opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.2);
+            opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+          }
+          if (f.stateTick % 4 === 0) {
+            pushKaidoFx(f, { type: 'tatsumaki', x: focusX, y: api.GROUND_Y, dir: f.facing, life: 13, maxLife: 13 });
+            api.spawnParticles(focusX, f.y - 46, f.stateTick % 8 === 0 ? '#a855f7' : '#ef4444', 6, 5.8);
+          }
+        }
+      }
+
+      // 6. Nội tại debuff bám trên đối thủ (Ấn Bá Vương hoặc Thiêu Đốt Diệm Vân)
+      if (f.kaidoDebuff && f.kaidoDebuff.life > 0) {
+        f.kaidoDebuff.life--;
+        f.kaidoDebuff.x = opp.x;
+        f.kaidoDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.7;
+        if (f.kaidoDebuff.life % 8 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 28,
+            opp.y - 26 - Math.random() * 40,
+            f.kaidoDebuff.kind === 'burn' ? '#f97316' : '#ef4444',
+            2, 2.4
+          );
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng
+      if (f.kaidoGhosts && f.kaidoGhosts.length) {
+        for (let i = f.kaidoGhosts.length - 1; i >= 0; i--) {
+          f.kaidoGhosts[i].life--;
+          if (f.kaidoGhosts[i].life <= 0) f.kaidoGhosts.splice(i, 1);
+        }
+      }
+      if (f.kaidoV2Fx && f.kaidoV2Fx.length) {
+        for (let i = f.kaidoV2Fx.length - 1; i >= 0; i--) {
+          f.kaidoV2Fx[i].life--;
+          if (f.kaidoV2Fx[i].life <= 0) f.kaidoV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh lướt (khác nhau giữa Nhân Thú & Thanh Long!)
+      if (f.kaidoGhosts && f.kaidoGhosts.length) {
+        f.kaidoGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.5;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          if (g.form === 'dragon') {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath(); ctx.ellipse(-10, -48, 42, 22, -0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3; ctx.stroke();
+          } else {
+            ctx.fillStyle = '#581c87'; ctx.fillRect(-19, -86, 38, 84);
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5; ctx.strokeRect(-19, -86, 38, 84);
+          }
+          ctx.restore();
+        });
+      }
+
+      // 2. Vòng sạc khi nhấn giữ Thủ [S / ↓] để đổi dạng!
+      if (f.guardHold && f.guardHold >= 8) {
+        const pct = Math.min(1, (f.guardHold - 8) / 26);
+        const col = f.kaidoForm === 'dragon' ? '#a855f7' : '#38bdf8';
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 54, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 54, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center';
+        ctx.fillText(f.kaidoForm === 'dragon' ? 'ĐỔI NHÂN THÚ...' : 'HÓA THANH LONG...', f.x, f.y - 108);
+        ctx.restore();
+      }
+
+      // 3. Hiệu ứng Ấn Bá Vương / Thiêu Đốt Diệm Vân trên đối thủ
+      if (f.kaidoDebuff && f.kaidoDebuff.life > 0) {
+        const kd = f.kaidoDebuff;
+        const a = Math.min(1, kd.life / 16);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = kd.kind === 'burn' ? '#f97316' : '#ef4444';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.ellipse(kd.x, kd.y, 26, 38, 0, 0, Math.PI * 2); ctx.stroke();
+        if (kd.kind === 'haki' && f.animTick % 3 === 0) {
+          drawBolt(ctx, kd.x - 24, kd.y - 26, kd.x + 24, kd.y + 26, '#09090b', 4, 10);
+          drawBolt(ctx, kd.x - 24, kd.y - 26, kd.x + 24, kd.y + 26, '#ef4444', 2, 10);
+        }
+        ctx.restore();
+      }
+
+      // 4. Các hiệu ứng chiêu thức của cả 2 dạng + vụ nổ Đổi Dạng
+      if (!f.kaidoV2Fx || !f.kaidoV2Fx.length) return;
+      f.kaidoV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'transform') {
+          const isToDrag = fx.mode === 'dragon';
+          const r = 34 + prog * 115;
+          ctx.strokeStyle = isToDrag ? '#38bdf8' : '#a855f7';
+          ctx.lineWidth = 14 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = isToDrag ? '#f97316' : '#ef4444';
+          ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+          drawFlameCloud(ctx, fx.x - r * 0.5, fx.y + 22, 0.9, isToDrag ? '#f97316' : '#581c87', '#fef08a', a);
+          drawFlameCloud(ctx, fx.x + r * 0.5, fx.y + 22, 0.9, isToDrag ? '#0284c7' : '#ef4444', '#fde047', a);
+          drawBolt(ctx, fx.x - r, fx.y - 36, fx.x + r, fx.y + 36, isToDrag ? '#38bdf8' : '#ef4444', 4.5 * a, 18);
+        } else if (fx.type === 'clubArc') {
+          // Vệt quét chùy Bát Trai Giới bọc Haki (Hybrid J1/J2)
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 74 + prog * 18, -1.0, 0.95); ctx.stroke();
+          ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 74 + prog * 18, -0.92, 0.88); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.arc(4, 0, 74 + prog * 18, -0.8, 0.78); ctx.stroke();
+        } else if (fx.type === 'gundari') {
+          // Sóng sét Haki nện xuống đất (Hybrid J3)
+          ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 44 + prog * 68, 12 + prog * 18, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 28 + prog * 54, 8 + prog * 12, 0, 0, Math.PI * 2); ctx.stroke();
+          drawBolt(ctx, fx.x, GROUND_Y - 120 * (1 - prog * 0.2), fx.x, GROUND_Y, '#09090b', 10 * a, 18);
+          drawBolt(ctx, fx.x, GROUND_Y - 120 * (1 - prog * 0.2), fx.x, GROUND_Y, '#ef4444', 4.5 * a, 18);
+        } else if (fx.type === 'raimeiTrail') {
+          // Vệt sét tốc biến Lôi Minh Bát Quái (Hybrid K)
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 26 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 12 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          drawBolt(ctx, fx.x1, fx.y1, fx.x2 + fx.dir * 38, fx.y2, '#ef4444', 5 * a, 20);
+        } else if (fx.type === 'tatsumaki') {
+          // Hắc Long Quyển — Lốc sét đen-tím (Hybrid U)
+          const h = 136 + prog * 44;
+          const topW = 54 + prog * 28;
+          ctx.fillStyle = `rgba(88, 28, 135, ${a * 0.56})`;
+          ctx.beginPath();
+          ctx.moveTo(fx.x - 18, GROUND_Y + 2); ctx.lineTo(fx.x - topW, GROUND_Y - h);
+          ctx.lineTo(fx.x + topW, GROUND_Y - h); ctx.lineTo(fx.x + 18, GROUND_Y + 2);
+          ctx.closePath(); ctx.fill();
+          for (let k = 0; k < 4; k++) {
+            const wy = GROUND_Y - 18 - k * 32 - prog * 14;
+            ctx.strokeStyle = k % 2 ? '#ef4444' : '#c084fc'; ctx.lineWidth = 4.5 * a;
+            ctx.beginPath(); ctx.ellipse(fx.x, wy, 22 + k * 12, 9, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'fangSnap') {
+          // Vệt táp hàm Thanh Long xanh-cam (Dragon J1)
+          const cx = fx.x + fx.dir * (24 + prog * 48);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, 26 + prog * 22, -0.9, 0.9); ctx.stroke();
+          ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.arc(cx, fx.y, 20 + prog * 18, -0.8, 0.8); ctx.stroke();
+        } else if (fx.type === 'tailSweep') {
+          // Quất đuôi Diệm Vân (Dragon J2)
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 14 * a;
+          ctx.beginPath(); ctx.ellipse(26, 0, 56 + prog * 24, 24, -0.15, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.ellipse(26, 0, 48 + prog * 22, 16, -0.15, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'flameOrb') {
+          // Cầu lửa rồng nổ đẩy (Dragon J3)
+          const cx = fx.x + fx.dir * (36 + prog * 88);
+          const r = 24 + prog * 26;
+          const og = ctx.createRadialGradient(cx, fx.y, 4, cx, fx.y, r * 1.4);
+          og.addColorStop(0, '#ffffff'); og.addColorStop(0.45, '#fef08a');
+          og.addColorStop(0.8, '#f97316'); og.addColorStop(1, 'rgba(220,38,38,0)');
+          ctx.fillStyle = og; ctx.beginPath(); ctx.arc(cx, fx.y, r * 1.4, 0, Math.PI * 2); ctx.fill();
+        } else if (fx.type === 'boroBeam') {
+          // BORO BREATH — Chùm tia nhiệt tức siêu xa 340px xuyên ngang sân (Dragon K)!
+          const endX = fx.x + fx.dir * (320 * Math.min(1, prog * 3.2));
+          const thick = (36 - prog * 14) * Math.min(1, a * 1.5);
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = thick * 1.7; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#f97316'; ctx.lineWidth = thick * 1.15;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = thick * 0.65;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = thick * 0.32;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          // Quả nổ ở đầu tia nhiệt tức
+          const bg = ctx.createRadialGradient(endX, fx.y, 6, endX, fx.y, 52 + prog * 28);
+          bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#fef08a');
+          bg.addColorStop(0.8, '#f97316'); bg.addColorStop(1, 'rgba(220,38,38,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(endX, fx.y, 52 + prog * 28, 0, Math.PI * 2); ctx.fill();
+        } else if (fx.type === 'kaifuBlade') {
+          // KAIFU — Lưỡi liềm gió xanh-bạc cắt xé tầm xa (Dragon U)!
+          const bx = fx.x + fx.dir * (22 + prog * 215);
+          ctx.translate(bx, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 12 * a;
+          ctx.beginPath(); ctx.arc(-18, 0, 42, -1.0, 1.0); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(-12, 0, 40, -0.92, 0.92); ctx.stroke();
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      attack1: Object.assign({}, HYBRID_CONFIG.moves.attack1),
+      attack2: Object.assign({}, HYBRID_CONFIG.moves.attack2),
+      attack3: Object.assign({}, HYBRID_CONFIG.moves.attack3),
+      skill1: Object.assign({}, HYBRID_CONFIG.moves.skill1),
+      skill2: Object.assign({}, HYBRID_CONFIG.moves.skill2),
+      ult: Object.assign({}, HYBRID_CONFIG.moves.ult)
+    },
+
+    drawPortrait(ctx) {
+      // Khung chân dung chia đôi biểu trưng Song Dạng: Tím Nhân Thú / Xanh Thanh Long!
+      const bg = ctx.createLinearGradient(0, 0, 64, 64);
+      bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+
+      // Đôi sừng ngà cong lớn biểu tượng của Bách Thú Kaido!
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(16, 22); ctx.lineTo(4, 6); ctx.lineTo(22, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(48, 22); ctx.lineTo(60, 6); ctx.lineTo(42, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Bờm tóc đen dày
+      ctx.fillStyle = '#09090b'; ctx.fillRect(10, 12, 44, 18); ctx.fillRect(8, 22, 10, 26); ctx.fillRect(46, 22, 10, 26);
+
+      // Khuôn mặt Nhân Thú góc cạnh: nửa trái da tím-xanh vảy rồng, nửa phải xanh ngọc rồng!
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(16, 20, 16, 28);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(32, 20, 16, 28);
+
+      // Ánh mắt dữ tợn phát sáng đỏ / vàng
+      ctx.fillStyle = '#09090b'; ctx.fillRect(19, 25, 10, 5); ctx.fillRect(35, 25, 10, 5);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(22, 26, 4, 3);
+      ctx.fillStyle = '#fde047'; ctx.fillRect(38, 26, 4, 3);
+
+      // Nhe nanh cười ngạo nghễ & bộ ria dài đen-vàng
+      ctx.fillStyle = '#09090b'; ctx.fillRect(21, 36, 22, 6);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 37, 4, 4); ctx.fillRect(38, 37, 4, 4);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(20, 39); ctx.lineTo(6, 52); ctx.moveTo(44, 39); ctx.lineTo(58, 52); ctx.stroke();
+
+      // Áo choàng lông vũ tím-đen & dây lưng vàng
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(6, 49, 52, 15);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(20, 52, 24, 5);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      // NẾU ĐANG Ở DẠNG HOÀN CHỈNH (THANH LONG): Vẽ toàn thân Rồng Xanh Ngọc bay trên Diệm Vân!
+      if (f.kaidoForm === 'dragon') {
+        const openJaw = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+        drawEasternDragon(ctx, -4, 0, 1.05, 1, t, false, openJaw);
+        return;
+      }
+
+      // NẾU ĐANG Ở DẠNG BÁN HOÀN CHỈNH (NHÂN THÚ): Vẽ vóc dáng khổng lồ vảy tím & chùy Bát Trai Giới!
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.42) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.42) * 12) : 0;
+      const capeWave = Math.round(Math.sin(t * 0.22) * 6);
+      const hakiOn = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+
+      // Áo choàng lông vũ đen bay phấp phới sau lưng
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.moveTo(-14, -72 + bob); ctx.lineTo(-42 - capeWave, -10 + bob); ctx.lineTo(-8, -14 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-42 - capeWave, -10 + bob); ctx.lineTo(-8, -14 + bob); ctx.stroke();
+
+      // Chân vảy tím & quần đai thừng vàng (Shimenawa)
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-13 - leg, -28 + bob, 11, 28); ctx.fillRect(3 + leg, -28 + bob, 11, 28);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-17, -38 + bob, 34, 9); // đai thừng tím-vàng
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(-17, -42 + bob, 34, 5); // dây lưng đỏ
+
+      // Ngực trần cơ bắp phủ vảy rồng tím-xanh cực lực lưỡng + Vết sẹo chữ X!
+      ctx.fillStyle = '#581c87'; ctx.fillRect(-18, -74 + bob, 36, 33);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(-18, -74 + bob, 12, 33);
+      ctx.strokeStyle = '#fda4af'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-3, -64 + bob); ctx.lineTo(10, -50 + bob); ctx.moveTo(10, -64 + bob); ctx.lineTo(-3, -50 + bob); ctx.stroke();
+
+      // Đầu Nhân Thú + Tóc đen bờm + Đôi sừng ngà cong lớn!
+      ctx.fillStyle = '#6b21a8'; ctx.fillRect(-11, -92 + bob, 22, 19);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-17, -94 + bob, 26, 8); ctx.fillRect(-19, -87 + bob, 10, 22);
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-4, -90 + bob); ctx.lineTo(-18, -106 + bob); ctx.lineTo(-10, -90 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(6, -90 + bob); ctx.lineTo(22, -105 + bob); ctx.lineTo(14, -90 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(4, -84 + bob, 5, 3); // ánh mắt đỏ rực
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(5, -77 + bob, 5, 2.5); // răng nanh
+
+      // Đuôi rồng tím vẩy chóp lông đen
+      ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-14, -36 + bob); ctx.quadraticCurveTo(-36, -24 + Math.sin(t * 0.25) * 6, -42, -46); ctx.stroke();
+
+      // Chùy gai Bát Trai Giới (Hassaikai) bọc Haki Bá Vương!
+      if (f.state === 'skill2') {
+        drawHassaikai(ctx, 18, -56 + bob, Math.sin(t * 0.9) * 1.1, 1.15, true);
+      } else if (hakiOn) {
+        drawHassaikai(ctx, 22, -56 + bob, -0.1 + Math.sin(t * 0.5) * 0.3, 1.1, true);
+      } else {
+        drawHassaikai(ctx, -10, -64 + bob, -1.25, 1.0, f.mp >= 70);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // =========================================================================
+      // ULTI DẠNG 2 — HOÀN CHỈNH (THANH LONG): KAEN DAIKO — HỎA LONG ĐẠI CỰ!!
+      // =========================================================================
+      if (caster.kaidoForm === 'dragon') {
+        // CẢNH 1: Toàn thân Thanh Long cuộn bão Diệm Vân đỏ rực tụ dung nham!
+        if (p < 0.42) {
+          const cp = p / 0.42;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 480);
+          g.addColorStop(0, '#9a3412'); g.addColorStop(0.45, '#0c4a6e'); g.addColorStop(1, '#020617');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(249,115,22,0.5)', 38);
+
+          drawFlameCloud(ctx, W * 0.22, H * 0.32, 2.2, '#ea580c', '#fef08a', 0.72);
+          drawFlameCloud(ctx, W * 0.78, H * 0.28, 2.4, '#dc2626', '#fde047', 0.75);
+
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 128);
+          ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+          // Thanh Long khổng lồ há hàm tụ dung nham Hỏa Long Đại Cự!
+          drawEasternDragon(ctx, -12, 0, 2.65, 1, tick, cp > 0.65, true);
+          ctx.restore();
+
+          // Quả cầu dung nham rực cháy trước hàm rồng
+          const coreR = 26 + cp * 42 + Math.sin(tick * 1.1) * 5;
+          const cg = ctx.createRadialGradient(W / 2 + 110, H / 2 - 42, 6, W / 2 + 110, H / 2 - 42, coreR * 1.6);
+          cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.45, '#fef08a');
+          cg.addColorStop(0.8, '#f97316'); cg.addColorStop(1, 'rgba(220,38,38,0)');
+          ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(W / 2 + 110, H / 2 - 42, coreR * 1.6, 0, Math.PI * 2); ctx.fill();
+
+          ANIME_FX.banner(ctx, W, H, 'KAEN DAIKO: HỎA LONG ĐẠI CỰ!!', 'THANH LONG HOÀN CHỈNH · ĐỐT CHÁY CẢ BẦU TRỜI ONIGASHIMA!!', '#fde047', cp);
+          return;
+        }
+
+        // CẢNH 2: IMPACT FRAME CAM-ĐỎ-TRẮNG DUNG NHAM
+        if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#f97316', 'burst'); return; }
+
+        // CẢNH 3: HỎA LONG ĐẠI CỰ LAO XOẮN ỐC TỪ TRỜI CAO -> NÚI LỬA DIỆM VÂN NỔ TUNG SÂN!
+        const fp = (p - 0.50) / 0.50;
+        const tx = target.x, ty = target.y - 44;
+
+        if (fp < 0.46) {
+          const sp = fp / 0.46;
+          ctx.fillStyle = `rgba(124, 45, 18, ${0.42 + sp * 0.3})`;
+          ctx.fillRect(0, 0, W, H);
+          const diveX = tx - 260 * (1 - sp);
+          const diveY = 120 + sp * (ty - 40);
+          ctx.save();
+          ctx.translate(diveX, diveY); ctx.rotate(0.42);
+          drawEasternDragon(ctx, 0, 0, 2.35, 1, tick, true, true);
+          ctx.restore();
+          drawFlameCloud(ctx, diveX - 110, diveY - 40, 2.0, '#dc2626', '#fef08a', 0.85);
+          ANIME_FX.banner(ctx, W, H, 'SHORYU: KAEN HAKKE!!', 'RỒNG LỬA DUNG NHAM GIÁNG THẾ NGHIỀN NÁT ĐẤT TRỜI', '#fed7aa', sp);
+        } else {
+          const ep = (fp - 0.46) / 0.54;
+          const colW = 148 + ep * 125;
+          const cg = ctx.createLinearGradient(tx - colW, 0, tx + colW, 0);
+          cg.addColorStop(0, 'rgba(220,38,38,0)');
+          cg.addColorStop(0.24, `rgba(249,115,22,${(1 - ep * 0.25) * 0.92})`);
+          cg.addColorStop(0.5, '#ffffff');
+          cg.addColorStop(0.76, `rgba(254,240,138,${(1 - ep * 0.25) * 0.92})`);
+          cg.addColorStop(1, 'rgba(220,38,38,0)');
+          ctx.fillStyle = cg; ctx.fillRect(tx - colW, 0, colW * 2, 388);
+
+          const bg = ctx.createRadialGradient(tx, 238, 22, tx, 238, 170 + ep * 290);
+          bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.32, '#fef08a');
+          bg.addColorStop(0.64, '#f97316'); bg.addColorStop(0.88, '#991b1b');
+          bg.addColorStop(1, 'rgba(69,10,10,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 238, 170 + ep * 290, 0, Math.PI * 2); ctx.fill();
+
+          // Các vòng dung nham xoáy quanh cột lửa
+          for (let k = 0; k < 5; k++) {
+            ctx.strokeStyle = k % 2 ? '#fef08a' : '#ef4444'; ctx.lineWidth = 8 * (1 - ep * 0.4);
+            ctx.beginPath(); ctx.ellipse(tx, 360 - k * 64, 90 + ep * 210 + k * 24, 18, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.strokeStyle = `rgba(254,240,138,${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+          ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+          ANIME_FX.debris(ctx, tx, 380, ep, '#f97316', 34);
+          ANIME_FX.banner(ctx, W, H, 'THĂNG LONG HỎA DIỄM!!', 'UY LỰC TUYỆT ĐỐI CỦA SINH VẬT MẠNH NHẤT THẾ GIỚI', '#fef08a', 0.5);
+        }
+        return;
+      }
+
+      // =========================================================================
+      // ULTI DẠNG 1 — BÁN HOÀN CHỈNH (NHÂN THÚ): ĐẠI UY: LÔI MINH BÁT QUÁI!!
+      // =========================================================================
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#581c87'); g.addColorStop(0.5, '#1e1b4b'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(239,68,68,0.52)', 38);
+
+        for (let i = 0; i < 8; i++) {
+          const ex = i % 2 ? 12 : W - 12;
+          const ey = 28 + i * 50;
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#09090b', 8, 24);
+          drawBolt(ctx, W / 2, H / 2, ex, ey, i % 2 ? '#ef4444' : '#a855f7', 3.5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Bờ vai lông vũ đen khổng lồ & Hassaikai dựng chéo phía sau!
+        drawHassaikai(ctx, 30, 12, -0.78, 3.0, true);
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-188, 165); ctx.lineTo(-136, 36); ctx.lineTo(136, 36); ctx.lineTo(188, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đôi sừng ngà cong khổng lồ xuyên lên trên!
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-58, -44); ctx.quadraticCurveTo(-138, -110, -158, -156); ctx.quadraticCurveTo(-96, -114, -34, -56); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(58, -44); ctx.quadraticCurveTo(138, -110, 158, -156); ctx.quadraticCurveTo(96, -114, 34, -56); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Bờm tóc đen dữ dội & khuôn mặt Nhân Thú vảy tím!
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.roundRect(-102, -62, 204, 145, 24); ctx.fill();
+        ctx.fillStyle = '#6b21a8'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-66, -48); ctx.lineTo(66, -48); ctx.lineTo(56, 54); ctx.lineTo(0, 76); ctx.lineTo(-56, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đôi mắt đỏ rực ánh Bá Vương & nhe nanh cười điên cuồng!
+        [-28, 28].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -14, 16, 9, ex < 0 ? 0.2 : -0.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ex, -14, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex, -14, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(239,68,68,0.88)'; ctx.fillRect(-215, -16, 430, 4);
+
+        ctx.fillStyle = '#450a0a'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-42, 18); ctx.quadraticCurveTo(0, 56, 42, 18); ctx.quadraticCurveTo(0, 24, -42, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-34, 20, 10, 11); ctx.fillRect(24, 20, 10, 11); ctx.fillRect(-12, 21, 24, 8);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'ĐẠI UY: LÔI MINH BÁT QUÁI!!', 'WORORORO · DẠNG BÁN HOÀN CHỈNH — HAKI BÁ VƯƠNG TUYỆT ĐỐI!!', '#f87171', cp);
+        return;
+      }
+
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#a855f7', 'burst'); return; }
+
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = `rgba(30, 27, 75, ${0.46 + sp * 0.28})`; ctx.fillRect(0, 0, W, H);
+        // Vệt lao sấm sét chữ X tím-đỏ xuyên thẳng qua mục tiêu!
+        const x1 = tx - 280 + sp * 560;
+        drawBolt(ctx, 20, ty - 90, W - 20, ty + 70, '#09090b', 22, 24);
+        drawBolt(ctx, 20, ty - 90, W - 20, ty + 70, '#a855f7', 10, 24);
+        drawBolt(ctx, 20, ty - 90, W - 20, ty + 70, '#ef4444', 5, 24);
+        drawBolt(ctx, tx - 240, ty + 80, tx + 240, ty - 80, '#ef4444', 6, 22);
+        drawHassaikai(ctx, x1, ty, -0.25, 1.9, true);
+        ANIME_FX.banner(ctx, W, H, 'DESTROYER OF DEATH!!', 'TỐC ĐỘ CHỚP NHOÁNG — XÉ NÁT PHÒNG NGỰ BẰNG HAKI BÁ VƯƠNG', '#c084fc', sp);
+      } else {
+        const ep = (fp - 0.44) / 0.56;
+        const r = 160 + ep * 310;
+        const bg = ctx.createRadialGradient(tx, 248, 22, tx, 248, r);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.3, '#f5d0fe');
+        bg.addColorStop(0.58, 'rgba(168,85,247,0.88)'); bg.addColorStop(0.84, 'rgba(220,38,38,0.75)');
+        bg.addColorStop(1, 'rgba(15,23,42,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 248, r, 0, Math.PI * 2); ctx.fill();
+
+        for (let b = 0; b < 10; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 22 + b * 40;
+          drawBolt(ctx, tx, 248, bx, by, '#09090b', 9, 28);
+          drawBolt(ctx, tx, 248, bx, by, b % 2 ? '#ef4444' : '#c084fc', 4.5, 28);
+        }
+        ctx.strokeStyle = `rgba(239,68,68,${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#a855f7', 32);
+        ANIME_FX.banner(ctx, W, H, 'LÔI MINH BÁT QUÁI — ĐẠI UY!!', 'KẺ ĐỨNG ĐỈNH ĐẠI HẢI TRÌNH', '#fef08a', 0.5);
+      }
+    }
+  };
+
+  registerStrawHat('kaido_v2', kaidoDef);
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
