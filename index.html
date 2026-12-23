@@ -23443,6 +23443,1119 @@ registerStrawHat('katakuri', {
   resetMatch();
   requestAnimationFrame(loop);
 })();
+ // -------------------------------------------------------------------------
+// LOCAL MULTIPLAYER ENGINE: RAID & PVP 2–3 NGƯỜI CÙNG MÁY
+// Hỗ trợ: Tay cầm + Phím chữ | Tay cầm + Phím số | Phím chữ + Phím số | 3P
+// Đặt ở cuối PHẦN 4/4 (ngay trên thẻ </script> của script game chính)
+// -------------------------------------------------------------------------
+(function initLocalCoopPvp() {
+  if (window.__LOCAL_COOP_PVP_LOADED__) return;
+  window.__LOCAL_COOP_PVP_LOADED__ = true;
+
+  const W = 960;
+  const H = 520;
+  const GROUND_Y = 400;
+  const GRAVITY = 0.68;
+
+  const INPUT_OPTIONS = [
+    { id: 'OFF', label: '— Tắt —' },
+    { id: 'KB_LETTER', label: '⌨️ Phím chữ (WASD + J/K/U/I)' },
+    { id: 'KB_NUM', label: '🔢 Phím số (Mũi tên + Numpad/1-5)' },
+    { id: 'PAD_0', label: '🎮 Tay cầm #1' },
+    { id: 'PAD_1', label: '🎮 Tay cầm #2' },
+    { id: 'PAD_2', label: '🎮 Tay cầm #3' },
+    { id: 'PAD_3', label: '🎮 Tay cầm #4' },
+    { id: 'AI', label: '🤖 AI (Máy)' }
+  ];
+
+  const TEAM_COLORS = {
+    A: { main: '#38bdf8', bg: '#0c4a6e', label: 'ĐỘI XANH' },
+    B: { main: '#f43f5e', bg: '#881337', label: 'ĐỘI ĐỎ' },
+    C: { main: '#facc15', bg: '#713f12', label: 'ĐỘI VÀNG' }
+  };
+
+  const kbDown = new Set();
+  const prevBtn = {};
+  let rafId = 0;
+  let isOpen = false;
+  let phase = 'lobby'; // 'lobby' | 'fight' | 'end'
+  let mode = 'raid';   // 'raid' | 'pvp'
+  let pvpFormat = 'ffa'; // '1v1' | '2v1' | 'ffa'
+  let raidStyle = 'single'; // 'single' | 'rush'
+  let raidDiff = 1.2; // 0.9 = Dễ, 1.2 = Vừa, 1.55 = Ác mộng
+
+  let fighters = [];
+  let particles = [];
+  let floatTexts = [];
+  let hitstop = 0;
+  let shake = 0;
+  let ultState = null;
+  let waveIdx = 0;
+  let waveQueue = [];
+  let waveBannerTimer = 0;
+  let matchTick = 0;
+
+  // Cấu hình mặc định khi mở sảnh
+  const slotCfg = [
+    { input: 'KB_LETTER', hero: '', team: 'A' },
+    { input: 'KB_NUM', hero: '', team: 'B' },
+    { input: 'PAD_0', hero: '', team: 'C' }
+  ];
+  let bossHeroId = '';
+
+  function getRosterList() {
+    const map = window.__ROSTER_MAP__ || {};
+    const list = Object.keys(map).map(id => ({ id, def: map[id] }));
+    if (list.length > 0) return list;
+    // Fallback an toàn nếu quên dán Mảnh 1
+    return [{
+      id: 'demo_fighter',
+      def: {
+        name: 'CHIẾN BINH DEMO (Hãy dán Mảnh 1 để nạp đủ tướng)',
+        shortName: 'DEMO',
+        themeColor: '#38bdf8',
+        secondaryColor: '#f8fafc',
+        speed: 6, jumpForce: 14.2, maxHp: 150,
+        skillLabels: { k: 'K · ĐẤM MẠNH', u: 'U · LIÊN HOÀN', i: 'I · ULTI' },
+        moves: {
+          attack1: { dur: 11, active: [2, 7], dmg: 10, reach: 120, lunge: 2.8, kbX: 2, kbY: -1.5, mpGain: 10, hitstop: 3, shake: 3, next: 'attack2' },
+          attack2: { dur: 13, active: [3, 9], dmg: 12, reach: 132, lunge: 3.2, kbX: 2.5, kbY: -4.5, mpGain: 11, hitstop: 4, shake: 4, next: 'attack3' },
+          attack3: { dur: 18, active: [5, 13], dmg: 18, reach: 156, lunge: 4.6, kbX: 6.5, kbY: -5.2, mpGain: 14, hitstop: 6, shake: 7, next: null },
+          skill1: { dur: 18, active: [4, 13], dmg: 22, reach: 260, kbX: 3.8, kbY: -5.8, mpCost: 22, mpGain: 5, hitstop: 7, shake: 8, next: 'attack1' },
+          skill2: { dur: 26, active: [4, 24], dmg: 7, reach: 170, lunge: 4, kbX: 1, kbY: -3, mpCost: 30, hitstop: 2, shake: 6, multiHit: 5, next: 'attack1' },
+          ult: { dmg: 72, kbX: 25, kbY: -12, mpCost: 70, ultDuration: 90, hitFrames: [42, 56, 70] }
+        },
+        drawPortrait(ctx) {
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 64, 64);
+          ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(32, 32, 20, 0, Math.PI * 2); ctx.fill();
+        },
+        drawSprite(ctx) {
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(-14, -68, 28, 48);
+          ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(0, -76, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(-10, -20, 8, 20); ctx.fillRect(2, -20, 8, 20);
+        }
+      }
+    }];
+  }
+
+  function findDef(id) {
+    const list = getRosterList();
+    const hit = list.find(it => it.id === id);
+    return hit ? hit : list[0];
+  }
+
+  function spawnParticles(x, y, color, count, speed) {
+    const n = Math.min(28, count || 6);
+    const spd = speed || 4;
+    for (let i = 0; i < n; i++) {
+      if (particles.length > 260) particles.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const v = (0.35 + Math.random() * 0.85) * spd;
+      particles.push({
+        x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 1.2,
+        life: 16 + Math.floor(Math.random() * 14), maxLife: 30,
+        r: 2 + Math.random() * 3.5, color: color || '#fef08a'
+      });
+    }
+  }
+
+  function addFloatText(x, y, text, color, size) {
+    if (floatTexts.length > 40) floatTexts.shift();
+    floatTexts.push({
+      x, y, vy: -1.45, text: String(text),
+      color: color || '#fef08a', size: size || 13,
+      life: 44, maxLife: 44
+    });
+  }
+
+  const sharedApi = {
+    W, H, GROUND_Y,
+    spawnParticles, addFloatText,
+    SFX: (typeof window.SFX === 'object' && window.SFX) ? window.SFX : { dash() {} }
+  };
+
+  // --- ĐỌC INPUT: PHÍM CHỮ / PHÍM SỐ / TAY CẦM / AI ---
+  function btnPressed(gp, idx) {
+    const b = gp && gp.buttons && gp.buttons[idx];
+    return !!(b && (b.pressed || b.value > 0.45));
+  }
+
+  function getConnectedPads() {
+    if (!navigator.getGamepads) return [];
+    try { return Array.from(navigator.getGamepads()); } catch (_) { return []; }
+  }
+
+  function emptyCtrl() {
+    return { left: false, right: false, jump: false, guard: false, atk: false, skill1: false, skill2: false, ult: false, dash: false };
+  }
+
+  function readRawCtrl(type, fighter, enemies) {
+    const c = emptyCtrl();
+    if (type === 'OFF') return c;
+
+    if (type === 'KB_LETTER') {
+      c.left = kbDown.has('KeyA');
+      c.right = kbDown.has('KeyD');
+      c.jump = kbDown.has('KeyW');
+      c.guard = kbDown.has('KeyS');
+      c.atk = kbDown.has('KeyJ') || kbDown.has('KeyF');
+      c.skill1 = kbDown.has('KeyK') || kbDown.has('KeyG');
+      c.skill2 = kbDown.has('KeyU') || kbDown.has('KeyH');
+      c.ult = kbDown.has('KeyI') || kbDown.has('KeyR');
+      c.dash = kbDown.has('KeyL') || kbDown.has('KeyE') || kbDown.has('ShiftLeft');
+      return c;
+    }
+
+    if (type === 'KB_NUM') {
+      c.left = kbDown.has('ArrowLeft');
+      c.right = kbDown.has('ArrowRight');
+      c.jump = kbDown.has('ArrowUp');
+      c.guard = kbDown.has('ArrowDown');
+      c.atk = kbDown.has('Numpad1') || kbDown.has('Digit1');
+      c.skill1 = kbDown.has('Numpad2') || kbDown.has('Digit2');
+      c.skill2 = kbDown.has('Numpad3') || kbDown.has('Digit3');
+      c.ult = kbDown.has('Numpad0') || kbDown.has('Numpad4') || kbDown.has('Digit4') || kbDown.has('NumpadEnter');
+      c.dash = kbDown.has('Numpad5') || kbDown.has('Numpad6') || kbDown.has('Digit5') || kbDown.has('ShiftRight') || kbDown.has('ControlRight');
+      return c;
+    }
+
+    if (type.startsWith('PAD_')) {
+      const idx = parseInt(type.split('_')[1], 10) || 0;
+      const pads = getConnectedPads();
+      const gp = pads[idx];
+      if (!gp || !gp.connected) return c;
+      const ax = (gp.axes && gp.axes[0]) || 0;
+      const ay = (gp.axes && gp.axes[1]) || 0;
+      c.left = btnPressed(gp, 14) || ax < -0.28;
+      c.right = btnPressed(gp, 15) || ax > 0.28;
+      c.jump = btnPressed(gp, 0) || btnPressed(gp, 12) || ay < -0.55;
+      c.guard = btnPressed(gp, 4) || btnPressed(gp, 13) || ay > 0.55;
+      c.atk = btnPressed(gp, 2);                       // X / Square
+      c.skill1 = btnPressed(gp, 1);                    // B / Circle
+      c.skill2 = btnPressed(gp, 3);                    // Y / Triangle
+      c.ult = btnPressed(gp, 7) || btnPressed(gp, 5);  // RT / RB
+      c.dash = btnPressed(gp, 6) || btnPressed(gp, 10);// LT / L3
+      return c;
+    }
+
+    if (type === 'AI' && fighter && enemies.length > 0) {
+      const opp = nearestEnemy(fighter, enemies);
+      if (!opp) return c;
+      const dx = opp.x - fighter.x;
+      const adx = Math.abs(dx);
+      const aggr = fighter.isBoss ? Math.min(1.4, raidDiff * 0.85) : 0.72;
+      if (fighter.aiCd > 0) fighter.aiCd--;
+
+      if (adx > 110) {
+        if (dx < 0) c.left = true; else c.right = true;
+      }
+      if (adx > 260 && Math.random() < 0.03 * aggr) c.dash = true;
+      if (opp.y < fighter.y - 60 && Math.random() < 0.04) c.jump = true;
+
+      if (fighter.aiCd <= 0) {
+        if (fighter.mp >= 70 && adx < 340 && Math.random() < (fighter.isBoss ? 0.08 : 0.04) * aggr) {
+          c.ult = true; fighter.aiCd = 38;
+        } else if (adx < 175 && fighter.mp >= 30 && Math.random() < 0.055 * aggr) {
+          c.skill2 = true; fighter.aiCd = 30;
+        } else if (adx > 130 && adx < 310 && fighter.mp >= 22 && Math.random() < 0.06 * aggr) {
+          c.skill1 = true; fighter.aiCd = 26;
+        } else if (adx < 142 && Math.random() < 0.14 * aggr) {
+          c.atk = true; fighter.aiCd = fighter.isBoss ? 14 : 18;
+        } else if ((opp.state.startsWith('skill') || opp.state === 'attack3') && adx < 210 && Math.random() < 0.25) {
+          c.guard = true; fighter.aiCd = 16;
+        }
+      }
+      return c;
+    }
+    return c;
+  }
+
+  function readCtrlWithEdge(key, type, fighter, enemies) {
+    const raw = readRawCtrl(type, fighter, enemies);
+    const prev = prevBtn[key] || emptyCtrl();
+    const edge = {
+      jump: raw.jump && !prev.jump,
+      atk: raw.atk && !prev.atk,
+      skill1: raw.skill1 && !prev.skill1,
+      skill2: raw.skill2 && !prev.skill2,
+      ult: raw.ult && !prev.ult,
+      dash: raw.dash && !prev.dash
+    };
+    prevBtn[key] = raw;
+    return { raw, edge };
+  }
+
+  function getEnemies(f) {
+    return fighters.filter(o => o !== f && !o.ko && o.team !== f.team);
+  }
+
+  function nearestEnemy(f, list) {
+    const arr = list || getEnemies(f);
+    let best = null, bestD = Infinity;
+    for (let i = 0; i < arr.length; i++) {
+      const d = Math.abs(arr[i].x - f.x);
+      if (d < bestD) { bestD = d; best = arr[i]; }
+    }
+    return best;
+  }
+
+  function createFighter(entry, opts) {
+    const def = entry.def;
+    const baseHp = def.maxHp || 150;
+    const hp = opts.isBoss ? opts.bossHp : baseHp;
+    return {
+      id: entry.id, def,
+      label: opts.label,
+      team: opts.team,
+      isBoss: !!opts.isBoss,
+      inputType: opts.inputType,
+      slotKey: opts.slotKey,
+      x: opts.x, y: GROUND_Y, vx: 0, vy: 0,
+      facing: opts.facing || 1,
+      grounded: true,
+      hp, maxHp: hp,
+      mp: opts.isBoss ? 25 : 35, maxMp: 100,
+      state: 'idle', stateTick: 0, animTick: 0,
+      hitIds: new Set(), multiHitDone: 0,
+      queuedNext: false, invuln: 0, hitstun: 0,
+      dashCd: 0, aiCd: 0, ko: false,
+      bossEnraged: false
+    };
+  }
+
+  function startMove(f, moveName, enemies) {
+    const moves = f.def.moves || {};
+    const mv = moves[moveName];
+    if (!mv) return false;
+    const mpCost = mv.mpCost || 0;
+    if (f.mp < mpCost) return false;
+    f.mp = Math.max(0, f.mp - mpCost);
+    f.state = moveName;
+    f.stateTick = 0;
+    f.hitIds.clear();
+    f.multiHitDone = 0;
+    f.queuedNext = false;
+
+    const target = nearestEnemy(f, enemies);
+    if (moveName === 'ult') {
+      const dur = mv.ultDuration || 120;
+      const frames = Array.isArray(mv.hitFrames) && mv.hitFrames.length ? mv.hitFrames : [Math.floor(dur * 0.55)];
+      ultState = {
+        caster: f, target: target || f,
+        dur, hitFrames: frames, hitDone: new Set(),
+        totalDmg: (mv.dmg || 72) * (f.bossEnraged ? 1.15 : 1),
+        kbX: mv.kbX || 26, kbY: mv.kbY || -12
+      };
+      f.invuln = dur + 10;
+      addFloatText(f.x, f.y - 115, `👑 ${(f.def.ultMeta && f.def.ultMeta.shortTitle) || 'ULTI'}!!`, '#fef08a', 15);
+      return true;
+    }
+
+    if (mv.lunge) f.vx = f.facing * mv.lunge;
+    if (mv.label) addFloatText(f.x, f.y - 104, mv.label, f.def.themeColor || '#fef08a', 12);
+    if (typeof mv.onStart === 'function') {
+      try { mv.onStart(f, target, sharedApi); } catch (_) {}
+    }
+    return true;
+  }
+
+  function applyHit(atk, defF, dmg, kbX, kbY, hStop, sh, mpGain) {
+    if (!defF || defF.ko || defF.invuln > 0) return;
+    const actualDmg = Math.max(1, Math.round(dmg * (atk.bossEnraged ? 1.15 : 1)));
+    const kbMul = defF.isBoss ? 0.35 : 1.0;
+
+    if (defF.state === 'guard') {
+      const chip = Math.max(1, Math.round(actualDmg * 0.25));
+      defF.hp = Math.max(0, defF.hp - chip);
+      defF.vx = atk.facing * (kbX || 2) * 0.55 * kbMul;
+      defF.mp = Math.min(defF.maxMp, defF.mp + 4);
+      atk.mp = Math.min(atk.maxMp, atk.mp + Math.round((mpGain || 6) * 0.4));
+      spawnParticles(defF.x, defF.y - 46, '#38bdf8', 7, 4.2);
+      addFloatText(defF.x, defF.y - 84, `🛡️ -${chip}`, '#7dd3fc', 12);
+    } else {
+      defF.hp = Math.max(0, defF.hp - actualDmg);
+      defF.vx = atk.facing * (kbX || 3) * kbMul;
+      defF.vy = Math.min(defF.vy, (kbY || -2.5) * kbMul);
+      if (defF.vy < -1) defF.grounded = false;
+      defF.hitstun = defF.isBoss ? 6 : 12;
+      if (defF.state !== 'ult' && !defF.isBoss) defF.state = 'hit';
+      if (defF.state === 'hit') defF.stateTick = 0;
+      atk.mp = Math.min(atk.maxMp, atk.mp + (mpGain || 0));
+      defF.mp = Math.min(defF.maxMp, defF.mp + 3);
+      hitstop = Math.max(hitstop, hStop || 0);
+      shake = Math.max(shake, sh || 0);
+      spawnParticles(defF.x, defF.y - 46, atk.def.themeColor || '#fde047', 10, 5.4);
+      addFloatText(defF.x + (Math.random() - 0.5) * 16, defF.y - 92, `-${actualDmg}`, defF.isBoss ? '#fef08a' : '#fda4af', actualDmg >= 18 ? 15 : 13);
+    }
+
+    if (defF.hp <= 0 && !defF.ko) {
+      defF.ko = true;
+      defF.state = 'ko';
+      defF.vx = atk.facing * 9;
+      defF.vy = -8;
+      defF.grounded = false;
+      shake = Math.max(shake, 12);
+      spawnParticles(defF.x, defF.y - 44, '#f43f5e', 24, 7);
+      addFloatText(defF.x, defF.y - 110, '💥 KO!!', '#fef08a', 18);
+    }
+  }
+
+  function stepSimulation() {
+    if (phase !== 'fight') return;
+    matchTick++;
+
+    if (shake > 0) shake *= 0.84;
+    if (shake < 0.25) shake = 0;
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.2;
+      if (--p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const t = floatTexts[i];
+      t.y += t.vy; t.vy *= 0.96;
+      if (--t.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    if (waveBannerTimer > 0) waveBannerTimer--;
+
+    // Xử lý cutscene Ulti
+    if (ultState) {
+      const u = ultState;
+      const c = u.caster;
+      c.state = 'ult';
+      c.stateTick++;
+      c.animTick++;
+      if (typeof c.def.onTick === 'function') {
+        try { c.def.onTick(c, u.target, sharedApi); } catch (_) {}
+      }
+      u.hitFrames.forEach((hf, idx) => {
+        if (c.stateTick >= hf && !u.hitDone.has(idx)) {
+          u.hitDone.add(idx);
+          const perHit = u.totalDmg / u.hitFrames.length;
+          const isLast = idx === u.hitFrames.length - 1;
+          getEnemies(c).forEach(en => {
+            const mult = (en === u.target) ? 1.0 : 0.78;
+            applyHit(c, en, perHit * mult, isLast ? u.kbX * 0.42 : 2, isLast ? u.kbY * 0.6 : -2, 0, isLast ? 14 : 6, 0);
+          });
+        }
+      });
+      if (c.stateTick >= u.dur) {
+        c.state = 'idle'; c.stateTick = 0; c.invuln = 12;
+        ultState = null;
+      }
+      checkMatchEnd();
+      return;
+    }
+
+    if (hitstop > 0) { hitstop--; return; }
+
+    fighters.forEach(f => {
+      f.animTick++;
+      if (f.invuln > 0) f.invuln--;
+      if (f.dashCd > 0) f.dashCd--;
+
+      if (f.ko) {
+        f.vy += GRAVITY;
+        f.y += f.vy; f.x += f.vx; f.vx *= 0.88;
+        if (f.y >= GROUND_Y) { f.y = GROUND_Y; f.vy = 0; }
+        f.x = Math.max(46, Math.min(W - 46, f.x));
+        return;
+      }
+
+      if (f.isBoss && !f.bossEnraged && f.hp <= f.maxHp * 0.5) {
+        f.bossEnraged = true;
+        addFloatText(f.x, f.y - 122, '🔥 BOSS CUỒNG NỘ (+15% DMG)!', '#f97316', 15);
+        spawnParticles(f.x, f.y - 46, '#ef4444', 24, 7.5);
+      }
+
+      // Hồi nhẹ MP theo thời gian
+      f.mp = Math.min(f.maxMp, f.mp + (f.isBoss ? 0.14 : 0.09));
+
+      const enemies = getEnemies(f);
+      const opp = nearestEnemy(f, enemies);
+      const { raw, edge } = readCtrlWithEdge(f.slotKey, f.inputType, f, enemies);
+
+      if (f.hitstun > 0) {
+        f.hitstun--;
+        if (f.hitstun === 0 && f.state === 'hit') { f.state = 'idle'; f.stateTick = 0; }
+      }
+
+      const moves = f.def.moves || {};
+      const inMove = moves[f.state] && f.state !== 'ult';
+      const canAct = f.hitstun <= 0 && !inMove && f.state !== 'dash';
+
+      if (inMove) {
+        f.stateTick++;
+        const mv = moves[f.state];
+        const dur = mv.dur || 14;
+        if (edge.atk && mv.next) f.queuedNext = true;
+
+        const a0 = (mv.active && mv.active[0]) || 2;
+        const a1 = (mv.active && mv.active[1]) || dur - 1;
+        const reach = mv.reach || 130;
+        const hitsTotal = mv.multiHit || 1;
+
+        if (hitsTotal === 1) {
+          if (f.stateTick >= a0 && f.stateTick <= a1) {
+            enemies.forEach(en => {
+              if (f.hitIds.has(en)) return;
+              const dx = (en.x - f.x) * f.facing;
+              if (dx > -22 && dx <= reach && Math.abs(en.y - f.y) < 115) {
+                f.hitIds.add(en);
+                applyHit(f, en, mv.dmg || 10, mv.kbX, mv.kbY, mv.hitstop, mv.shake, mv.mpGain);
+              }
+            });
+          }
+        } else {
+          const step = Math.max(1, Math.floor((a1 - a0 + 1) / hitsTotal));
+          const subIdx = Math.floor((f.stateTick - a0) / step);
+          if (f.stateTick >= a0 && f.stateTick <= a1 && subIdx >= f.multiHitDone && subIdx < hitsTotal) {
+            f.multiHitDone = subIdx + 1;
+            enemies.forEach(en => {
+              const dx = (en.x - f.x) * f.facing;
+              if (dx > -26 && dx <= reach && Math.abs(en.y - f.y) < 120) {
+                applyHit(f, en, mv.dmg || 7, mv.kbX, mv.kbY, mv.hitstop, mv.shake, 3);
+              }
+            });
+          }
+        }
+
+        if (f.queuedNext && mv.next && f.stateTick >= Math.floor(dur * 0.68)) {
+          startMove(f, mv.next, enemies);
+        } else if (f.stateTick >= dur) {
+          f.state = 'idle'; f.stateTick = 0;
+        }
+      } else if (f.state === 'dash') {
+        f.stateTick++;
+        f.vx = f.facing * ((f.def.speed || 6) * 2.15);
+        if (f.stateTick >= 10) { f.state = 'idle'; f.stateTick = 0; }
+      } else if (canAct) {
+        const spd = (f.def.speed || 6) * (f.bossEnraged ? 1.12 : 1);
+        if (edge.ult && f.mp >= ((moves.ult && moves.ult.mpCost) || 70)) {
+          if (opp) f.facing = opp.x >= f.x ? 1 : -1;
+          startMove(f, 'ult', enemies);
+        } else if (edge.skill2 && startMove(f, 'skill2', enemies)) {
+          if (opp) f.facing = opp.x >= f.x ? 1 : -1;
+        } else if (edge.skill1 && startMove(f, 'skill1', enemies)) {
+          if (opp) f.facing = opp.x >= f.x ? 1 : -1;
+        } else if (edge.atk || (raw.atk && f.state === 'idle' && f.animTick % 9 === 0 && f.inputType === 'AI')) {
+          if (opp && Math.abs(opp.x - f.x) > 8) f.facing = opp.x >= f.x ? 1 : -1;
+          startMove(f, 'attack1', enemies);
+        } else if (edge.dash && f.dashCd <= 0) {
+          if (raw.left) f.facing = -1;
+          else if (raw.right) f.facing = 1;
+          f.state = 'dash'; f.stateTick = 0; f.dashCd = 22; f.invuln = 8;
+          spawnParticles(f.x, f.y - 32, f.def.themeColor || '#38bdf8', 6, 3.8);
+        } else if (raw.guard && f.grounded) {
+          f.state = 'guard'; f.vx *= 0.65;
+          if (opp) f.facing = opp.x >= f.x ? 1 : -1;
+        } else {
+          if (raw.left && !raw.right) { f.vx = -spd; f.facing = -1; f.state = f.grounded ? 'run' : 'jump'; }
+          else if (raw.right && !raw.left) { f.vx = spd; f.facing = 1; f.state = f.grounded ? 'run' : 'jump'; }
+          else {
+            f.vx *= 0.72;
+            f.state = f.grounded ? 'idle' : 'jump';
+            if (opp && Math.abs(opp.x - f.x) > 12) f.facing = opp.x >= f.x ? 1 : -1;
+          }
+          if (edge.jump && f.grounded) {
+            f.vy = -(f.def.jumpForce || 14.2);
+            f.grounded = false;
+            f.state = 'jump';
+          }
+        }
+      }
+
+      // Nội tại từng tướng (Doflamingo V2, Hancock V2, Crocodile V2, Kuma V2, Moria V2, Jinbe V2...)
+      if (opp && typeof f.def.onTick === 'function') {
+        try { f.def.onTick(f, opp, sharedApi); } catch (_) {}
+      }
+
+      // Vật lý
+      f.vy += GRAVITY;
+      f.x += f.vx;
+      f.y += f.vy;
+      if (inMove || f.hitstun > 0) f.vx *= 0.84;
+      if (f.y >= GROUND_Y) { f.y = GROUND_Y; f.vy = 0; f.grounded = true; }
+      f.x = Math.max(46, Math.min(W - 46, f.x));
+    });
+
+    checkMatchEnd();
+  }
+
+  function checkMatchEnd() {
+    if (phase !== 'fight' || ultState) return;
+    const aliveTeams = Array.from(new Set(fighters.filter(f => !f.ko).map(f => f.team)));
+    if (aliveTeams.length > 1) return;
+
+    if (mode === 'raid' && aliveTeams[0] === 'A' && raidStyle === 'rush' && waveIdx + 1 < waveQueue.length) {
+      waveIdx++;
+      spawnNextRaidWave();
+      return;
+    }
+
+    phase = 'end';
+    const winTeam = aliveTeams[0];
+    let msg = 'HÒA!';
+    if (mode === 'raid') {
+      msg = winTeam === 'A' ? '🏆 CHIẾN THẮNG RAID BOSS!!' : '💀 ĐỘI BẠN ĐÃ GỤC NGÃ...';
+    } else if (winTeam) {
+      const winners = fighters.filter(f => f.team === winTeam).map(f => f.label).join(' + ');
+      msg = `🏆 ${winners} CHIẾN THẮNG!!`;
+    }
+    showEndOverlay(msg);
+  }
+
+  function spawnNextRaidWave() {
+    const players = fighters.filter(f => f.team === 'A');
+    players.forEach(p => {
+      if (p.ko) { p.ko = false; p.hp = Math.round(p.maxHp * 0.4); p.state = 'idle'; }
+      else { p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.35)); }
+      p.mp = Math.max(p.mp, 40);
+      p.invuln = 30;
+    });
+    const entry = findDef(waveQueue[waveIdx]);
+    const bossHp = Math.round((entry.def.maxHp || 155) * raidDiff * (1 + players.length * 0.62));
+    const boss = createFighter(entry, {
+      label: `BOSS W${waveIdx + 1}`, team: 'B', isBoss: true, bossHp,
+      inputType: 'AI', slotKey: 'BOSS', x: W - 180, facing: -1
+    });
+    fighters = players.concat([boss]);
+    waveBannerTimer = 95;
+    addFloatText(W / 2, 160, `🔥 WAVE ${waveIdx + 1}/${waveQueue.length}: ${entry.def.shortName || entry.id}`, '#fde047', 20);
+  }
+
+  function renderArena() {
+    const ctx = arenaCanvas.getContext('2d');
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 2, (Math.random() - 0.5) * shake * 1.6);
+
+    // Nền đấu trường
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    if (mode === 'raid') {
+      sky.addColorStop(0, '#1e1b4b'); sky.addColorStop(0.65, '#4c0519'); sky.addColorStop(1, '#7f1d1d');
+    } else {
+      sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.65, '#1e3a5f'); sky.addColorStop(1, '#334155');
+    }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND_Y);
+
+    // Mặt sân
+    const fl = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    fl.addColorStop(0, '#334155'); fl.addColorStop(1, '#09090b');
+    ctx.fillStyle = fl; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.strokeStyle = mode === 'raid' ? '#f43f5e' : '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
+
+    // Lưới trang trí sàn
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1;
+    for (let gx = 60; gx < W; gx += 80) {
+      ctx.beginPath(); ctx.moveTo(gx, GROUND_Y); ctx.lineTo(gx + (gx - W / 2) * 0.25, H); ctx.stroke();
+    }
+
+    // Cutscene Ulti
+    if (ultState) {
+      const c = ultState.caster, p = ultState.caster.stateTick / ultState.dur;
+      if (typeof c.def.drawUltScene === 'function') {
+        try { c.def.drawUltScene(ctx, c, ultState.target, p, c.stateTick, W, H); }
+        catch (_) {
+          ctx.fillStyle = 'rgba(15,23,42,0.75)'; ctx.fillRect(0, 0, W, H);
+          ctx.fillStyle = '#fef08a'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('ULTIMATE!!', W / 2, H / 2);
+        }
+      }
+      ctx.restore();
+      return;
+    }
+
+    // Hiệu ứng kỹ năng trên sân (drawField)
+    fighters.forEach(f => {
+      if (f.ko || typeof f.def.drawField !== 'function') return;
+      ctx.save();
+      try { f.def.drawField(ctx, f, W, H, GROUND_Y); } catch (_) {}
+      ctx.restore();
+    });
+
+    // Vẽ bóng & nhân vật
+    fighters.forEach(f => {
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 3, f.isBoss ? 34 : 24, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.save();
+      ctx.translate(Math.round(f.x), Math.round(f.y));
+      if (f.isBoss) ctx.scale(f.facing * 1.18, 1.18);
+      else ctx.scale(f.facing, 1);
+      if (f.ko) { ctx.translate(0, -10); ctx.rotate(-Math.PI / 2); ctx.globalAlpha = 0.65; }
+      else if (f.invuln > 0 && Math.floor(f.animTick / 3) % 2 === 0) ctx.globalAlpha = 0.65;
+      try { f.def.drawSprite(ctx, f); }
+      catch (_) {
+        ctx.fillStyle = f.def.themeColor || '#38bdf8'; ctx.fillRect(-16, -68, 32, 68);
+      }
+      ctx.restore();
+
+      if (!f.ko && f.state === 'guard') {
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 44, f.isBoss ? 48 : 38, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Nhãn P1/P2/P3/BOSS + thanh máu nhỏ trên đầu
+      if (!f.ko) {
+        const tc = TEAM_COLORS[f.team] || TEAM_COLORS.A;
+        const bw = f.isBoss ? 68 : 48;
+        const by = f.y - (f.isBoss ? 128 : 108);
+        ctx.fillStyle = 'rgba(9,9,11,0.75)'; ctx.fillRect(f.x - bw / 2, by, bw, 6);
+        ctx.fillStyle = f.isBoss ? '#f43f5e' : tc.main;
+        ctx.fillRect(f.x - bw / 2 + 1, by + 1, (bw - 2) * Math.max(0, f.hp / f.maxHp), 4);
+        ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#09090b'; ctx.fillText(f.label, f.x + 1, by - 4);
+        ctx.fillStyle = f.isBoss ? '#fda4af' : tc.main; ctx.fillText(f.label, f.x, by - 5);
+      }
+    });
+
+    // Hạt hiệu ứng & số sát thương
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    floatTexts.forEach(t => {
+      ctx.globalAlpha = Math.min(1, (t.life / t.maxLife) * 1.5);
+      ctx.font = `bold ${t.size}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = '#09090b'; ctx.fillText(t.text, t.x + 1.5, t.y + 1.5);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+    });
+    ctx.globalAlpha = 1;
+
+    // HUD trên cùng
+    drawHud(ctx);
+    if (waveBannerTimer > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 185, W, 64);
+      ctx.fillStyle = '#fde047'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`WAVE ${waveIdx + 1} / ${waveQueue.length}`, W / 2, 227);
+    }
+
+    ctx.restore();
+  }
+
+  function drawHud(ctx) {
+    if (mode === 'raid') {
+      const boss = fighters.find(f => f.isBoss);
+      const players = fighters.filter(f => !f.isBoss);
+      if (boss) {
+        const bx = 170, by = 14, bw = W - 340, bh = 22;
+        ctx.fillStyle = 'rgba(9,9,11,0.82)'; ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = boss.bossEnraged ? '#f97316' : '#e11d48';
+        ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, Math.max(0, (bw - 4) * (boss.hp / boss.maxHp)), bh - 4, 6); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`👹 ${boss.def.shortName || boss.id}  ${Math.ceil(boss.hp)}/${boss.maxHp}  (MP ${Math.floor(boss.mp)})`, W / 2, by + 15);
+      }
+      players.forEach((p, idx) => {
+        const pw = 250, gap = 24;
+        const total = players.length * pw + (players.length - 1) * gap;
+        const px = (W - total) / 2 + idx * (pw + gap), py = H - 72;
+        ctx.fillStyle = 'rgba(9,9,11,0.84)'; ctx.strokeStyle = p.ko ? '#52525b' : '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, 54, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
+        ctx.fillText(`${p.label} · ${p.def.shortName || p.id}`, px + 8, py + 15);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(px + 8, py + 22, pw - 16, 10);
+        ctx.fillStyle = p.ko ? '#6b7280' : '#22c55e'; ctx.fillRect(px + 8, py + 22, (pw - 16) * (p.hp / p.maxHp), 10);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(px + 8, py + 36, pw - 16, 8);
+        ctx.fillStyle = p.mp >= 70 ? '#facc15' : '#38bdf8'; ctx.fillRect(px + 8, py + 36, (pw - 16) * (p.mp / p.maxMp), 8);
+      });
+    } else {
+      const pw = Math.min(285, Math.floor((W - 40 - (fighters.length - 1) * 16) / Math.max(1, fighters.length)));
+      const total = fighters.length * pw + (fighters.length - 1) * 16;
+      fighters.forEach((p, idx) => {
+        const tc = TEAM_COLORS[p.team] || TEAM_COLORS.A;
+        const px = (W - total) / 2 + idx * (pw + 16), py = 12;
+        ctx.fillStyle = 'rgba(9,9,11,0.84)'; ctx.strokeStyle = p.ko ? '#52525b' : tc.main; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(px, py, pw, 54, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = tc.main; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
+        ctx.fillText(`${p.label} [${tc.label}] · ${p.def.shortName || p.id}`, px + 8, py + 15);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(px + 8, py + 22, pw - 16, 11);
+        ctx.fillStyle = p.ko ? '#6b7280' : tc.main; ctx.fillRect(px + 8, py + 22, (pw - 16) * (p.hp / p.maxHp), 11);
+        ctx.fillStyle = '#1f2937'; ctx.fillRect(px + 8, py + 37, pw - 16, 8);
+        ctx.fillStyle = p.mp >= 70 ? '#facc15' : '#a855f7'; ctx.fillRect(px + 8, py + 37, (pw - 16) * (p.mp / p.maxMp), 8);
+      });
+    }
+  }
+
+  function loop() {
+    if (!isOpen) return;
+    if (phase === 'fight') {
+      stepSimulation();
+      renderArena();
+    } else if (phase === 'lobby') {
+      updatePadStatus();
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  // --- GIAO DIỆN HTML OVERLAY (KHÔNG ĐỤNG ĐẾN HTML GỐC) ---
+  const style = document.createElement('style');
+  style.textContent = `
+    #lc-launcher { position: fixed; right: 14px; bottom: 14px; z-index: 9990; padding: 10px 14px; border-radius: 12px; border: 2px solid #facc15; background: linear-gradient(135deg,#0f172a,#4c0519); color: #fef08a; font: 700 13px sans-serif; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+    #lc-overlay { position: fixed; inset: 0; z-index: 9995; background: rgba(9,9,11,.92); display: none; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; color: #f8fafc; padding: 12px; overflow: auto; }
+    #lc-overlay.open { display: flex; }
+    .lc-panel { width: 100%; max-width: 960px; background: #18181b; border: 2px solid #3f3f46; border-radius: 14px; padding: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+    .lc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .lc-btn { padding: 7px 12px; border-radius: 8px; border: 1px solid #52525b; background: #27272a; color: #f4f4f5; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .lc-btn.active, .lc-btn.primary { background: #e11d48; border-color: #fda4af; color: #fff; }
+    .lc-btn.gold { background: #ca8a04; border-color: #fef08a; color: #09090b; }
+    .lc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 10px 0; }
+    .lc-card { background: #09090b; border: 1px solid #3f3f46; border-radius: 10px; padding: 10px; display: flex; gap: 10px; align-items: flex-start; }
+    .lc-card canvas { width: 52px; height: 52px; border-radius: 8px; border: 1px solid #52525b; flex-shrink: 0; }
+    .lc-card select { width: 100%; padding: 5px; border-radius: 6px; background: #18181b; color: #fff; border: 1px solid #52525b; font-size: 12px; margin-top: 4px; }
+    #lc-arena-wrap { display: none; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 960px; }
+    #lc-canvas { width: 100%; max-width: 960px; height: auto; border-radius: 10px; border: 2px solid #facc15; background: #09090b; }
+    #lc-end-bar { display: none; gap: 8px; align-items: center; padding: 10px 14px; background: #18181b; border: 2px solid #facc15; border-radius: 10px; }
+    #lc-pad-info { font-size: 12px; color: #7dd3fc; background: #0c4a6e33; border: 1px solid #0284c7; border-radius: 8px; padding: 6px 10px; width: 100%; }
+  `;
+  document.head.appendChild(style);
+
+  const launcher = document.createElement('button');
+  launcher.id = 'lc-launcher';
+  launcher.textContent = '🎮 RAID / PVP CÙNG BẠN (F9)';
+  launcher.onclick = openOverlay;
+  document.body.appendChild(launcher);
+
+  const overlay = document.createElement('div');
+  overlay.id = 'lc-overlay';
+  overlay.innerHTML = `
+    <div id="lc-lobby" class="lc-panel">
+      <div class="lc-row" style="justify-content:space-between;">
+        <h2 style="margin:0;color:#fef08a;font-size:18px;">🎮 RAID & PVP CÙNG BẠN (2–3 NGƯỜI · 1 MÁY)</h2>
+        <button id="lc-close-lobby" class="lc-btn">✖ Đóng (Esc)</button>
+      </div>
+      <div class="lc-row">
+        <span style="font-size:12px;color:#a1a1aa;">Chế độ:</span>
+        <button class="lc-btn active" data-mode="raid">👹 RAID BOSS (Co-op)</button>
+        <button class="lc-btn" data-mode="pvp">⚔️ PVP CÙNG BẠN</button>
+        <span id="lc-subopts" style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:8px;"></span>
+      </div>
+      <div class="lc-row">
+        <span style="font-size:12px;color:#a1a1aa;">Chọn nhanh tổ hợp máy:</span>
+        <button class="lc-btn" data-preset="pad_letter">🎮 Tay cầm + ⌨️ Chữ</button>
+        <button class="lc-btn" data-preset="pad_num">🎮 Tay cầm + 🔢 Số</button>
+        <button class="lc-btn" data-preset="letter_num">⌨️ Chữ + 🔢 Số</button>
+        <button class="lc-btn gold" data-preset="all_3">🔥 3P: Chữ + Số + Tay cầm</button>
+      </div>
+      <div id="lc-pad-info">Đang dò tay cầm... (Bấm 1 nút bất kỳ trên tay cầm để trình duyệt nhận thiết bị)</div>
+      <div id="lc-cards" class="lc-cards"></div>
+      <div id="lc-boss-row" class="lc-row" style="background:#27111a;border:1px solid #881337;padding:8px;border-radius:8px;">
+        <b style="color:#fda4af;font-size:12px;">👹 Chọn Boss Raid:</b>
+        <select id="lc-boss-sel" style="padding:5px;border-radius:6px;background:#18181b;color:#fff;border:1px solid #881337;"></select>
+        <select id="lc-raid-style" style="padding:5px;border-radius:6px;background:#18181b;color:#fff;border:1px solid #881337;">
+          <option value="single">Đánh 1 Boss</option>
+          <option value="rush">Boss Rush (đánh chuỗi V2)</option>
+        </select>
+        <select id="lc-raid-diff" style="padding:5px;border-radius:6px;background:#18181b;color:#fff;border:1px solid #881337;">
+          <option value="0.9">Dễ</option>
+          <option value="1.2" selected>Vừa</option>
+          <option value="1.55">Ác mộng</option>
+        </select>
+      </div>
+      <div id="lc-warn" style="color:#fca5a5;font-size:12px;margin-bottom:8px;"></div>
+      <div class="lc-row" style="justify-content:space-between;margin-bottom:0;">
+        <span style="font-size:11px;color:#a1a1aa;">Chữ: WASD + J/K/U/I/L (hoặc F/G/H/R/Shift trái) · Số: Mũi tên + Numpad 1/2/3/0/5 (hoặc hàng số 1–5) · Tay cầm: D-Pad/Cần trái + A(nhảy) X(đánh) B(K) Y(U) LB(đỡ) LT(lướt) RT(Ulti)</span>
+        <button id="lc-start-btn" class="lc-btn primary" style="font-size:14px;padding:10px 20px;">▶ BẮT ĐẦU</button>
+      </div>
+    </div>
+    <div id="lc-arena-wrap">
+      <div class="lc-row" style="width:100%;justify-content:space-between;margin:0;">
+        <span id="lc-arena-title" style="font-weight:700;color:#fef08a;font-size:14px;"></span>
+        <div style="display:flex;gap:6px;">
+          <button id="lc-back-btn" class="lc-btn">🎛️ Về sảnh</button>
+          <button id="lc-restart-btn" class="lc-btn gold">🔄 Đấu lại</button>
+          <button id="lc-close-arena" class="lc-btn">✖ Đóng</button>
+        </div>
+      </div>
+      <canvas id="lc-canvas" width="${W}" height="${H}"></canvas>
+      <div id="lc-end-bar">
+        <span id="lc-end-msg" style="font-weight:700;color:#fef08a;font-size:15px;"></span>
+        <button id="lc-end-rematch" class="lc-btn primary">🔄 Đấu lại</button>
+        <button id="lc-end-lobby" class="lc-btn">🎛️ Về sảnh</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+
+  const lobbyEl = overlay.querySelector('#lc-lobby');
+  const arenaWrap = overlay.querySelector('#lc-arena-wrap');
+  const arenaCanvas = overlay.querySelector('#lc-canvas');
+  const cardsEl = overlay.querySelector('#lc-cards');
+  const bossRow = overlay.querySelector('#lc-boss-row');
+  const bossSel = overlay.querySelector('#lc-boss-sel');
+  const subOpts = overlay.querySelector('#lc-subopts');
+  const warnEl = overlay.querySelector('#lc-warn');
+  const padInfoEl = overlay.querySelector('#lc-pad-info');
+  const endBar = overlay.querySelector('#lc-end-bar');
+  const endMsg = overlay.querySelector('#lc-end-msg');
+
+  function updatePadStatus() {
+    const pads = getConnectedPads().filter(p => p && p.connected);
+    if (pads.length === 0) {
+      padInfoEl.textContent = '🎮 Chưa phát hiện tay cầm. Nếu đã cắm USB/Bluetooth, hãy bấm 1 nút bất kỳ trên tay cầm để trình duyệt nhận.';
+    } else {
+      const desc = pads.map(p => {
+        const hit = p.buttons.findIndex(b => b && b.pressed);
+        const ax = Math.abs(p.axes[0] || 0) > 0.35 ? ` [Cần X:${p.axes[0].toFixed(1)}]` : '';
+        return `#${p.index + 1} (${p.id.slice(0, 22)}${hit >= 0 ? ` · nút ${hit}` : ''}${ax})`;
+      }).join(' | ');
+      padInfoEl.textContent = `✅ Đã kết nối ${pads.length} tay cầm: ${desc}`;
+    }
+  }
+
+  function populateSubOpts() {
+    subOpts.innerHTML = '';
+    if (mode === 'pvp') {
+      [
+        { id: '1v1', label: '1 vs 1' },
+        { id: '2v1', label: '2 vs 1 (P1+P2 vs P3)' },
+        { id: 'ffa', label: 'Loạn chiến 3P (FFA)' }
+      ].forEach(opt => {
+        const b = document.createElement('button');
+        b.className = 'lc-btn' + (pvpFormat === opt.id ? ' gold' : '');
+        b.textContent = opt.label;
+        b.onclick = () => {
+          pvpFormat = opt.id;
+          if (opt.id === '1v1') { slotCfg[0].team = 'A'; slotCfg[1].team = 'B'; slotCfg[2].input = 'OFF'; }
+          if (opt.id === '2v1') { slotCfg[0].team = 'A'; slotCfg[1].team = 'A'; slotCfg[2].team = 'B'; if (slotCfg[2].input === 'OFF') slotCfg[2].input = 'PAD_0'; }
+          if (opt.id === 'ffa') { slotCfg[0].team = 'A'; slotCfg[1].team = 'B'; slotCfg[2].team = 'C'; if (slotCfg[2].input === 'OFF') slotCfg[2].input = 'PAD_0'; }
+          populateSubOpts(); renderLobbyCards();
+        };
+        subOpts.appendChild(b);
+      });
+    }
+    bossRow.style.display = mode === 'raid' ? 'flex' : 'none';
+  }
+
+  function renderLobbyCards() {
+    const roster = getRosterList();
+    if (!slotCfg[0].hero) slotCfg[0].hero = (roster[0] && roster[0].id) || '';
+    if (!slotCfg[1].hero) slotCfg[1].hero = (roster[1] && roster[1].id) || slotCfg[0].hero;
+    if (!slotCfg[2].hero) slotCfg[2].hero = (roster[2] && roster[2].id) || slotCfg[0].hero;
+    if (!bossHeroId) {
+      const v2 = roster.find(r => r.id.endsWith('_v2')) || roster[roster.length - 1];
+      bossHeroId = v2 ? v2.id : roster[0].id;
+    }
+
+    bossSel.innerHTML = '';
+    roster.forEach(r => {
+      const o = document.createElement('option');
+      o.value = r.id; o.textContent = r.def.name || r.id;
+      if (r.id === bossHeroId) o.selected = true;
+      bossSel.appendChild(o);
+    });
+    bossSel.onchange = () => { bossHeroId = bossSel.value; };
+
+    cardsEl.innerHTML = '';
+    const count = (mode === 'pvp' && pvpFormat === '1v1') ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      const cfg = slotCfg[i];
+      if (mode === 'raid') cfg.team = 'A';
+      const card = document.createElement('div');
+      card.className = 'lc-card';
+
+      const cv = document.createElement('canvas');
+      cv.width = 64; cv.height = 64;
+      const entry = findDef(cfg.hero);
+      const pCtx = cv.getContext('2d');
+      if (entry.def.drawPortrait) { try { entry.def.drawPortrait(pCtx); } catch (_) {} }
+      card.appendChild(cv);
+
+      const info = document.createElement('div');
+      info.style.flex = '1';
+      const title = document.createElement('div');
+      title.style.fontWeight = '700';
+      title.style.fontSize = '13px';
+      title.style.color = TEAM_COLORS[cfg.team].main;
+      title.textContent = `Người chơi P${i + 1}` + (mode === 'raid' ? ' (Đồng đội)' : ` · ${TEAM_COLORS[cfg.team].label}`);
+      info.appendChild(title);
+
+      const selInput = document.createElement('select');
+      INPUT_OPTIONS.forEach(opt => {
+        if (i < 2 && opt.id === 'OFF') return;
+        const o = document.createElement('option');
+        o.value = opt.id; o.textContent = opt.label;
+        if (opt.id === cfg.input) o.selected = true;
+        selInput.appendChild(o);
+      });
+      selInput.onchange = () => { cfg.input = selInput.value; validateInputs(); };
+      info.appendChild(selInput);
+
+      const selHero = document.createElement('select');
+      roster.forEach(r => {
+        const o = document.createElement('option');
+        o.value = r.id; o.textContent = r.def.shortName || r.def.name || r.id;
+        if (r.id === cfg.hero) o.selected = true;
+        selHero.appendChild(o);
+      });
+      selHero.onchange = () => {
+        cfg.hero = selHero.value;
+        const ctx2 = cv.getContext('2d');
+        ctx2.clearRect(0, 0, 64, 64);
+        try { findDef(cfg.hero).def.drawPortrait(ctx2); } catch (_) {}
+      };
+      info.appendChild(selHero);
+
+      card.appendChild(info);
+      cardsEl.appendChild(card);
+    }
+    validateInputs();
+  }
+
+  function validateInputs() {
+    const active = slotCfg.filter((c, i) => (mode !== 'pvp' || pvpFormat !== '1v1' || i < 2) && c.input !== 'OFF' && c.input !== 'AI');
+    const seen = new Set();
+    let dup = null;
+    for (const c of active) {
+      if (seen.has(c.input)) { dup = c.input; break; }
+      seen.add(c.input);
+    }
+    warnEl.textContent = dup ? `⚠️ Cảnh báo: Có 2 người đang chọn trùng thiết bị "${dup}" — hãy đổi 1 người sang phím/tay cầm khác.` : '';
+  }
+
+  function startMatch() {
+    if (document.activeElement) document.activeElement.blur();
+    particles = []; floatTexts = []; ultState = null; hitstop = 0; shake = 0; matchTick = 0;
+    Object.keys(prevBtn).forEach(k => delete prevBtn[k]);
+    raidStyle = overlay.querySelector('#lc-raid-style').value;
+    raidDiff = parseFloat(overlay.querySelector('#lc-raid-diff').value) || 1.2;
+
+    const maxSlots = (mode === 'pvp' && pvpFormat === '1v1') ? 2 : 3;
+    const chosen = slotCfg.slice(0, maxSlots).filter(c => c.input !== 'OFF');
+    if (chosen.length === 0) return;
+
+    fighters = [];
+    if (mode === 'raid') {
+      const roster = getRosterList();
+      const v2Ids = roster.filter(r => r.id.endsWith('_v2')).map(r => r.id);
+      waveQueue = raidStyle === 'rush'
+        ? (v2Ids.length >= 2 ? v2Ids : roster.slice(0, 4).map(r => r.id))
+        : [bossHeroId];
+      if (raidStyle === 'rush' && bossHeroId && !waveQueue.includes(bossHeroId)) waveQueue.unshift(bossHeroId);
+      waveIdx = 0;
+
+      chosen.forEach((c, idx) => {
+        fighters.push(createFighter(findDef(c.hero), {
+          label: `P${idx + 1}`, team: 'A', isBoss: false,
+          inputType: c.input, slotKey: `P${idx + 1}`,
+          x: 110 + idx * 92, facing: 1
+        }));
+      });
+      spawnNextRaidWave();
+      overlay.querySelector('#lc-arena-title').textContent = `👹 RAID ${raidStyle === 'rush' ? 'BOSS RUSH' : 'BOSS'} · ${chosen.length} NGƯỜI`;
+    } else {
+      const positions = chosen.length === 2 ? [210, W - 210] : [160, W / 2, W - 160];
+      chosen.forEach((c, idx) => {
+        fighters.push(createFighter(findDef(c.hero), {
+          label: `P${idx + 1}`, team: c.team, isBoss: false,
+          inputType: c.input, slotKey: `P${idx + 1}`,
+          x: positions[idx] || 200, facing: idx === chosen.length - 1 ? -1 : 1
+        }));
+      });
+      overlay.querySelector('#lc-arena-title').textContent = `⚔️ PVP ${pvpFormat.toUpperCase()} · ${chosen.length} NGƯỜI`;
+    }
+
+    endBar.style.display = 'none';
+    lobbyEl.style.display = 'none';
+    arenaWrap.style.display = 'flex';
+    phase = 'fight';
+  }
+
+  function backToLobby() {
+    phase = 'lobby';
+    ultState = null;
+    arenaWrap.style.display = 'none';
+    endBar.style.display = 'none';
+    lobbyEl.style.display = 'block';
+    renderLobbyCards();
+  }
+
+  function showEndOverlay(msg) {
+    endMsg.textContent = msg;
+    endBar.style.display = 'flex';
+    renderArena();
+  }
+
+  function openOverlay() {
+    if (isOpen) return;
+    isOpen = true;
+    kbDown.clear();
+    overlay.classList.add('open');
+    backToLobby();
+    loop();
+  }
+
+  function closeOverlay() {
+    isOpen = false;
+    phase = 'lobby';
+    kbDown.clear();
+    overlay.classList.remove('open');
+    if (rafId) cancelAnimationFrame(rafId);
+  }
+
+  // Nút chế độ & preset nhanh
+  overlay.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.onclick = () => {
+      mode = btn.dataset.mode;
+      overlay.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b === btn));
+      populateSubOpts(); renderLobbyCards();
+    };
+  });
+
+  overlay.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.onclick = () => {
+      const p = btn.dataset.preset;
+      if (p === 'pad_letter') { slotCfg[0].input = 'PAD_0'; slotCfg[1].input = 'KB_LETTER'; slotCfg[2].input = 'OFF'; if (mode === 'pvp') pvpFormat = '1v1'; }
+      if (p === 'pad_num')    { slotCfg[0].input = 'PAD_0'; slotCfg[1].input = 'KB_NUM'; slotCfg[2].input = 'OFF'; if (mode === 'pvp') pvpFormat = '1v1'; }
+      if (p === 'letter_num') { slotCfg[0].input = 'KB_LETTER'; slotCfg[1].input = 'KB_NUM'; slotCfg[2].input = 'OFF'; if (mode === 'pvp') pvpFormat = '1v1'; }
+      if (p === 'all_3')      { slotCfg[0].input = 'KB_LETTER'; slotCfg[1].input = 'KB_NUM'; slotCfg[2].input = 'PAD_0'; if (mode === 'pvp' && pvpFormat === '1v1') { pvpFormat = 'ffa'; slotCfg[0].team = 'A'; slotCfg[1].team = 'B'; slotCfg[2].team = 'C'; } }
+      populateSubOpts(); renderLobbyCards();
+    };
+  });
+
+  overlay.querySelector('#lc-start-btn').onclick = startMatch;
+  overlay.querySelector('#lc-close-lobby').onclick = closeOverlay;
+  overlay.querySelector('#lc-close-arena').onclick = closeOverlay;
+  overlay.querySelector('#lc-back-btn').onclick = backToLobby;
+  overlay.querySelector('#lc-restart-btn').onclick = startMatch;
+  overlay.querySelector('#lc-end-rematch').onclick = startMatch;
+  overlay.querySelector('#lc-end-lobby').onclick = backToLobby;
+
+  // Bắt phím ở capture phase để không điều khiển nhầm game 1P phía sau
+  window.addEventListener('keydown', e => {
+    if (e.code === 'F9') {
+      e.preventDefault();
+      if (isOpen) closeOverlay(); else openOverlay();
+      return;
+    }
+    if (!isOpen) return;
+    if (e.code === 'Escape') { closeOverlay(); return; }
+    if (phase === 'fight') {
+      kbDown.add(e.code);
+      if (e.code.startsWith('Arrow') || e.code === 'Space' || e.code === 'NumpadEnter') e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  window.addEventListener('keyup', e => {
+    if (!isOpen) return;
+    kbDown.delete(e.code);
+    if (phase === 'fight') e.stopPropagation();
+  }, true);
+
+  window.addEventListener('blur', () => kbDown.clear());
+  window.addEventListener('gamepadconnected', updatePadStatus);
+  window.addEventListener('gamepaddisconnected', updatePadStatus);
+
+  populateSubOpts();
+})();
 </script>
 </body>
 </html>
