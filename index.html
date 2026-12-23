@@ -6489,6 +6489,442 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 30. NAMI V2 (ZEUS THẦN SẤM) — SORCERY CLIMA-TACT & MÂY BÃO ZEUS
+// -------------------------------------------------------------------------
+(function registerNamiV2() {
+  function pushStormFx(f, fx) {
+    if (!f.namiFx) f.namiFx = [];
+    f.namiFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushMirage(f, x, y, facing) {
+    if (!f.mirages) f.mirages = [];
+    f.mirages.push({ x, y, facing, life: 15, maxLife: 15 });
+  }
+
+  // Hàm vẽ đám mây Zeus (vui vẻ màu trắng kem lúc thường, hóa đen bão lúc tung chiêu!)
+  function drawZeusCloud(ctx, x, y, scale, angry, tick) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    // Thân mây bồng bềnh của Zeus
+    ctx.fillStyle = angry ? '#334155' : '#f8fafc';
+    ctx.strokeStyle = angry ? '#facc15' : '#38bdf8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-14, 2, 11, 0, Math.PI * 2);
+    ctx.arc(0, -5, 14, 0, Math.PI * 2);
+    ctx.arc(14, 2, 11, 0, Math.PI * 2);
+    ctx.arc(6, 7, 10, 0, Math.PI * 2);
+    ctx.arc(-7, 7, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Mũ lưỡi trai cam-đỏ đặc trưng của Zeus
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath(); ctx.arc(0, -14, 9, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-10, -15, 22, 3);
+
+    // Khuôn mặt Homie Zeus
+    if (angry) {
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-8, -4, 6, 4); ctx.fillRect(3, -4, 6, 4);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.ellipse(0, 6, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+      if (tick % 3 === 0) {
+        drawBolt(ctx, -12, 8, -22, 22, '#facc15', 2, 6);
+        drawBolt(ctx, 12, 8, 22, 22, '#38bdf8', 2, 6);
+      }
+    } else {
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-5, -2, 2.2, 0, Math.PI * 2); ctx.arc(5, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 3, 4.5, 0.1, Math.PI - 0.1); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('nami_v2', {
+    name: 'NAMI V2 (ZEUS STORM)',
+    shortName: 'NAMI V2',
+    role: 'Hoa Tiêu · Thần Sấm Zeus',
+    themeColor: '#f59e0b',
+    secondaryColor: '#38bdf8',
+    speed: 6.1, jumpForce: 14.4, maxHp: 118,
+    skillLabels: { k: '⚡ ZEUS BOLT', u: '🌩️ THUNDER BREED', i: '⛈️ ZEUS BREEZE' },
+    ultMeta: {
+      title: 'ZEUS BREEZE TEMPO: LÔI QUANG!!',
+      shortTitle: 'Bão Sét Zeus Tối Thượng',
+      subtitle: 'HOA TIÊU BĂNG MŨ RƠM · THIÊN LÔI NGHIỀN NÁT BẦU TRỜI',
+      bg1: '#1e1b4b', bg2: '#facc15'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Tia điện vàng-xanh lách tách nhẹ quanh gậy Sorcery Clima-Tact
+      if (f.animTick % 8 === 0) {
+        api.spawnParticles(
+          f.x - f.facing * 20 + (Math.random() - 0.5) * 18,
+          f.y - 68 + (Math.random() - 0.5) * 14,
+          Math.random() < 0.65 ? '#facc15' : '#38bdf8',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Mirage Tempo để lại ảo ảnh sương mù xanh-cam
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushMirage(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 8, f.y - 34, '#7dd3fc', 3, 2.8);
+      }
+
+      // 3. Chiêu K (Zeus Bolt): Giật tê làm khựng đối thủ ngay nhịp sét đánh xuống!
+      if (f.state === 'skill1' && f.stateTick === 7) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 250 && opp.state !== 'guard') {
+          opp.vx *= 0.18;
+          f.shockDebuff = { x: opp.x, y: opp.y, life: 42 };
+          api.spawnParticles(opp.x, opp.y - 42, '#fef08a', 14, 5.5);
+          api.addFloatText(opp.x, opp.y - 104, '⚡ TÊ GIẬT!', '#fde047', 13);
+        }
+      }
+
+      // 4. Chiêu U (Thunder Breed Tempo): Zeus bay trên đầu quét sét 5 hit hút nhẹ mục tiêu!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 64;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 135 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.24, 6.5);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushStormFx(f, {
+            type: 'miniBolt',
+            x: focusX + (Math.random() - 0.5) * 44,
+            y: api.GROUND_Y,
+            life: 10, maxLife: 10
+          });
+          api.spawnParticles(focusX, f.y - 40, f.stateTick % 8 === 0 ? '#facc15' : '#38bdf8', 4, 4.5);
+        }
+      }
+
+      // Cập nhật hiệu ứng tê giật, ảo ảnh Mirage & các hiệu ứng bão sét
+      if (f.shockDebuff && f.shockDebuff.life > 0) {
+        f.shockDebuff.life--;
+        f.shockDebuff.x = opp.x;
+        f.shockDebuff.y = opp.y;
+        if (opp.state !== 'guard') opp.vx *= 0.72;
+      }
+      if (f.mirages && f.mirages.length) {
+        for (let i = f.mirages.length - 1; i >= 0; i--) {
+          f.mirages[i].life--;
+          if (f.mirages[i].life <= 0) f.mirages.splice(i, 1);
+        }
+      }
+      if (f.namiFx && f.namiFx.length) {
+        for (let i = f.namiFx.length - 1; i >= 0; i--) {
+          f.namiFx[i].life--;
+          if (f.namiFx[i].life <= 0) f.namiFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ Mây Zeus đồng hành, Ảo ảnh Mirage Tempo, Cột Sét Zeus & Sóng gió điện trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Ảo ảnh Mirage Tempo
+      if (f.mirages && f.mirages.length) {
+        f.mirages.forEach(m => {
+          ctx.save();
+          ctx.globalAlpha = (m.life / m.maxLife) * 0.48;
+          ctx.translate(Math.round(m.x), Math.round(m.y));
+          ctx.scale(m.facing, 1);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-10, -70, 20, 68);
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(-12, -80, 24, 16);
+          ctx.restore();
+        });
+      }
+
+      // 2. Đồng đội Mây Sấm ZEUS luôn lơ lửng phía sau vai Nami (trừ lúc đang đánh J3 hoặc Chiêu U)
+      if (f.state !== 'attack3' && f.state !== 'skill2') {
+        const zx = f.x - f.facing * 28;
+        const zy = f.y - 78 + Math.sin(f.animTick * 0.14) * 5;
+        const angry = f.state === 'skill1' || f.state === 'attack2' || f.mp >= 70;
+        drawZeusCloud(ctx, zx, zy, 0.82, angry, f.animTick);
+      }
+
+      // 3. Tia điện tê giật bám quanh đối thủ vừa dính Thunderbolt
+      if (f.shockDebuff && f.shockDebuff.life > 0 && f.shockDebuff.life % 2 === 0) {
+        const sd = f.shockDebuff;
+        drawBolt(ctx, sd.x - 18, sd.y - 68, sd.x + 18, sd.y - 12, '#facc15', 3, 12);
+        drawBolt(ctx, sd.x + 16, sd.y - 60, sd.x - 16, sd.y - 20, '#38bdf8', 2.5, 10);
+      }
+
+      // 4. Các hiệu ứng bão sét, gió Gust Sword & Zeus Mace
+      if (!f.namiFx || !f.namiFx.length) return;
+      f.namiFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'thunderPillar') {
+          // Mây bão Zeus trên cao + Cột Thiên Lôi giáng thẳng xuống mục tiêu!
+          drawZeusCloud(ctx, fx.x, GROUND_Y - 195, 1.35, true, f.animTick);
+          // Cột sáng sét vàng-trắng
+          ctx.fillStyle = `rgba(250, 204, 21, ${a * 0.65})`;
+          ctx.fillRect(fx.x - 24 * a, GROUND_Y - 182, 48 * a, 184);
+          ctx.fillStyle = `rgba(255, 255, 255, ${a * 0.9})`;
+          ctx.fillRect(fx.x - 9 * a, GROUND_Y - 182, 18 * a, 184);
+          drawBolt(ctx, fx.x, GROUND_Y - 182, fx.x, GROUND_Y, '#facc15', 6, 22);
+          drawBolt(ctx, fx.x, GROUND_Y - 182, fx.x, GROUND_Y, '#ffffff', 3, 12);
+          // Vòng sóng điện nổ mặt đất
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 24 + prog * 68, 10 + prog * 14, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'miniBolt') {
+          // Mây Zeus bão điện trong chiêu U bắn sét liên hoàn!
+          drawZeusCloud(ctx, fx.x, GROUND_Y - 128, 1.1, true, f.animTick);
+          drawBolt(ctx, fx.x, GROUND_Y - 115, fx.x + (Math.random() - 0.5) * 16, GROUND_Y, '#facc15', 4.5, 16);
+          drawBolt(ctx, fx.x, GROUND_Y - 115, fx.x, GROUND_Y, '#7dd3fc', 2.5, 10);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 18 + prog * 34, 8, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'gust') {
+          // Lưỡi gió điện Gust Sword (J2)
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 10 * a;
+          ctx.beginPath();
+          ctx.arc(fx.x, fx.y, 44 + prog * 38, fx.dir === 1 ? -0.9 : Math.PI - 0.9, fx.dir === 1 ? 0.9 : Math.PI + 0.9);
+          ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.stroke();
+        } else if (fx.type === 'maceSlam') {
+          // Sóng nổ Chùy Sét Zeus Mace (J3)!
+          const r = 24 + prog * 78;
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 8 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, r, r * 0.28, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, r * 0.65, r * 0.18, 0, 0, Math.PI * 2); ctx.stroke();
+          drawBolt(ctx, fx.x - r * 0.6, GROUND_Y - 6, fx.x + r * 0.6, GROUND_Y - 26, '#38bdf8', 3, 12);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Vung gậy Sorcery Clima-Tact phát tia điện nhanh
+      attack1: { dur: 13, active: [3, 8], dmg: 7, reach: 94, lunge: 2.5, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2' },
+      // J2: GUST SWORD — Quét lưỡi gió điện xanh-vàng hất nhẹ mục tiêu
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 108, lunge: 3.2, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushStormFx(f, { type: 'gust', x: f.x + f.facing * 26, y: f.y - 44, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: ZEUS MACE — Kéo dài gậy biến Zeus thành chùy gai sấm sét đập xuống tạo sóng nổ!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 15, reach: 132, lunge: 6.2, kbX: 6.8, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushStormFx(f, { type: 'maceSlam', x: f.x + f.facing * 76, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 72, api.GROUND_Y - 12, '#facc15', 14, 6);
+        }
+      },
+
+      // K: THUNDERBOLT TEMPO — Giáng cột sét Zeus thẳng xuống đầu địch (tầm 245px) hất tung & nối thẳng J1!
+      skill1: {
+        dur: 20, active: [6, 15], dmg: 16, reach: 245, kbX: 0.8, kbY: -7.5, mpCost: 20, mpGain: 6,
+        hitstop: 5, shake: 7, next: 'attack1',
+        label: '⚡ THUNDERBOLT TEMPO!!',
+        onStart(f, opp, api) {
+          const dx = (opp.x - f.x) * f.facing;
+          const strikeX = (dx > 0 && dx < 245)
+            ? opp.x
+            : Math.max(54, Math.min(api.W - 54, f.x + f.facing * 145));
+          pushStormFx(f, { type: 'thunderPillar', x: strikeX, life: 24, maxLife: 24 });
+          api.spawnParticles(strikeX, api.GROUND_Y - 14, '#fef08a', 16, 6);
+        }
+      },
+
+      // U: THUNDER BREED TEMPO — Thả bão sét Zeus quét liên hoàn 5 hit giữ mục tiêu, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 145, lunge: 6.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🌩️ THUNDER BREED TEMPO!!',
+        onStart(f, opp, api) {
+          pushStormFx(f, { type: 'miniBolt', x: f.x + f.facing * 56, life: 12, maxLife: 12 });
+          api.spawnParticles(f.x + f.facing * 45, f.y - 46, '#38bdf8', 14, 6);
+        }
+      },
+
+      // I: ZEUS BREEZE TEMPO: LÔI QUANG THẦN SẤM!
+      ult: { dmg: 54, kbX: 23, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 72, 84, 96, 110] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang sấm sét vàng rực phía sau
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mái tóc dài gợn sóng màu cam rực đặc trưng của Nami Post-TS!
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(6, 6, 52, 48);
+      ctx.fillStyle = '#fb923c'; ctx.fillRect(10, 4, 44, 22);
+      // Khuôn mặt tươi sáng sắc sảo + Đôi mắt nâu-vàng lóe tia sét
+      ctx.fillStyle = '#fde2c8'; ctx.fillRect(17, 18, 30, 28);
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath(); ctx.moveTo(15, 16); ctx.lineTo(49, 16); ctx.lineTo(36, 24); ctx.lineTo(15, 22); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9a3412'; ctx.fillRect(20, 27, 7, 5); ctx.fillRect(37, 27, 7, 5);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(22, 28, 3, 3); ctx.fillRect(39, 28, 3, 3);
+      // Trang phục xanh biển & vàng nổi bật + Khuyên tai vòng vàng
+      ctx.fillStyle = '#facc15'; ctx.fillRect(13, 34, 3, 6); ctx.fillRect(48, 34, 3, 6);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(14, 48, 36, 16);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(18, 52, 28, 5);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.46) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.46) * 12) : 0;
+      const hairWave = Math.round(Math.sin(t * 0.25) * 4);
+
+      // Tóc cam dài bay phấp phới phía sau lưng
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.moveTo(-10, -72 + bob); ctx.lineTo(-26 - hairWave, -30 + bob); ctx.lineTo(-8, -36 + bob);
+      ctx.closePath(); ctx.fill();
+
+      // Quần jeans xanh đậm + Áo xanh ngọc họa tiết biển + Log Pose trên cổ tay!
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-9 - leg, -30 + bob, 8, 30); ctx.fillRect(2 + leg, -30 + bob, 8, 30);
+      ctx.fillStyle = '#fde2c8'; ctx.fillRect(-10, -56 + bob, 20, 27);
+      ctx.fillStyle = '#0ea5e9'; ctx.fillRect(-11, -55 + bob, 22, 13);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-11, -31 + bob, 22, 4); // thắt lưng vàng
+      // Đầu + Mái tóc cam gợn sóng
+      ctx.fillStyle = '#fde2c8'; ctx.fillRect(-8, -74 + bob, 17, 17);
+      ctx.fillStyle = '#fb923c'; ctx.fillRect(-11, -81 + bob, 22, 11);
+      ctx.fillStyle = '#9a3412'; ctx.fillRect(4, -67 + bob, 4, 3);
+
+      // Gậy SORCERY CLIMA-TACT màu cam viền xanh — biến thành CHÙY SÉT ZEUS ở J3!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      const staffLen = f.state === 'attack3' ? 68 : (atk ? 56 : 44);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(8, -48 + bob, staffLen, 5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(16, -49 + bob, 5, 7);
+      ctx.fillRect(staffLen + 2, -49 + bob, 6, 7);
+
+      if (f.state === 'attack3') {
+        // Đầu gậy phồng to thành Chùy Gai Mây Sấm Zeus cực ngầu!
+        drawZeusCloud(ctx, staffLen + 14, -46 + bob, 1.05, true, t);
+      } else if (atk) {
+        // Đầu gậy lóe điện vàng-xanh
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(staffLen + 8, -46 + bob, 7, 0, Math.PI * 2); ctx.fill();
+        if (t % 2 === 0) drawBolt(ctx, 14, -46 + bob, staffLen + 12, -46 + bob, '#38bdf8', 2.5, 8);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt NAMI V2 mắt rực điện + MÂY BÃO ZEUS KHỔNG LỒ phía sau!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#312e81'); g.addColorStop(0.55, '#0f172a'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.48)', 34);
+
+        // Sấm sét vàng-xanh xé rách bầu trời phía sau Nami
+        for (let i = 0; i < 8; i++) {
+          drawBolt(ctx, W / 2, H / 2 - 40, (i % 2 ? 20 : W - 20), 30 + i * 52, i % 2 ? '#facc15' : '#38bdf8', 5, 24);
+        }
+
+        // Bóng Mây Bão ZEUS khổng lồ hóa giận dữ phía sau lưng Nami!
+        drawZeusCloud(ctx, W / 2 - 190, H / 2 - 60, 2.7, true, tick);
+        drawZeusCloud(ctx, W / 2 + 195, H / 2 - 55, 2.4, true, tick);
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 26); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+        // Mái tóc cam dài tung bay đầy uy lực
+        ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, -16, 98, Math.PI * 0.85, Math.PI * 2.15);
+        ctx.lineTo(128, 165); ctx.lineTo(-128, 165); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Vai & Áo xanh biển
+        ctx.fillStyle = '#fde2c8';
+        ctx.beginPath(); ctx.moveTo(-98, 165); ctx.lineTo(-76, 62); ctx.lineTo(76, 62); ctx.lineTo(98, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(-68, 92, 136, 74); ctx.strokeRect(-68, 92, 136, 74);
+
+        // Khuôn mặt sắc sảo cel-shaded + Mái tóc che nhẹ trán
+        ctx.fillStyle = '#fde2c8';
+        ctx.beginPath(); ctx.moveTo(-54, -38); ctx.lineTo(54, -38); ctx.lineTo(42, 48); ctx.lineTo(0, 68); ctx.lineTo(-42, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath(); ctx.moveTo(-64, -36); ctx.quadraticCurveTo(0, -86, 64, -36); ctx.lineTo(42, -16); ctx.lineTo(6, -34); ctx.lineTo(-34, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đôi mắt lóe ánh sấm sét vàng rực đầy tự tin!
+        [-24, 24].forEach(ex => {
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(ex, -6, 15, 9, ex < 0 ? 0.12 : -0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(ex, -6, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex, -6, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(250,204,21,0.82)'; ctx.fillRect(-185, -8, 370, 4);
+        // Nụ cười tự tin của Hoa Tiêu
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 26, 18, 0.15, Math.PI - 0.15); ctx.stroke();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'ZEUS BREEZE TEMPO!!', 'NAMI V2 · TRIỆU HỒI THIÊN LÔI TỐI THƯỢNG', '#facc15', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-VÀNG SẤM SÉT
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#facc15', 'burst'); return; }
+
+      // CẢNH 3: BẦU TRỜI BÃO TỐ ZEUS KHỔNG LỒ GIÁNG MƯA SÉT + SIÊU CỘT LÔI QUANG CHẺ ĐÔI SÂN ĐẤU!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+
+      // Mây bão đen kịt bao trùm toàn bộ bầu trời phía trên
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.fillRect(0, 0, W, H);
+      for (let i = 0; i < 6; i++) {
+        drawZeusCloud(ctx, 75 + i * 145, 58 + (i % 2) * 14, 2.2, true, tick);
+      }
+
+      if (fp < 0.52) {
+        // Mưa sét Zeus giáng dồn dập khắp xung quanh khóa chặt đối thủ!
+        for (let i = 0; i < 6; i++) {
+          const bx = tx + Math.sin(i * 1.9 + tick * 0.25) * 180;
+          drawBolt(ctx, bx, 72, bx + (Math.random() - 0.5) * 40, 382, i % 2 ? '#facc15' : '#38bdf8', 7, 26);
+          drawBolt(ctx, bx, 72, bx, 382, '#ffffff', 3, 14);
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+          ctx.beginPath(); ctx.ellipse(bx, 382, 34, 10, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // SIÊU CỘT SÉT ZEUS BREEZE KHỔNG LỒ NỔ TUNG TOÀN MÀN HÌNH!
+        const ep = (fp - 0.52) / 0.48;
+        const beamW = 115 + ep * 120;
+
+        ctx.fillStyle = `rgba(56, 189, 248, ${(1 - ep * 0.35) * 0.72})`;
+        ctx.fillRect(tx - beamW * 0.7, 50, beamW * 1.4, 336);
+        ctx.fillStyle = `rgba(250, 204, 21, ${(1 - ep * 0.25) * 0.9})`;
+        ctx.fillRect(tx - beamW * 0.45, 50, beamW * 0.9, 336);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(tx - beamW * 0.2, 50, beamW * 0.4, 336);
+
+        for (let b = 0; b < 8; b++) {
+          drawBolt(ctx, tx + (Math.random() - 0.5) * 70, 55, tx + (Math.random() - 0.5) * 280, 382, b % 2 ? '#facc15' : '#7dd3fc', 6, 30);
+        }
+
+        // Sóng điện nổ tung mặt đất
+        ctx.strokeStyle = `rgba(254,240,138,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 80 + ep * 430, 24 + ep * 70, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#facc15', 24);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'LÔI QUANG THẦN SẤM ZEUS!!', 'CƠN BÃO THIÊN LÔI QUÉT SẠCH CHIẾN TRƯỜNG', '#fde047', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
