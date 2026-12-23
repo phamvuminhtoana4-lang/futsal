@@ -10354,6 +10354,602 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 38. BUGGY V2 (CROSS GUILD EMPEROR) — TỨ HOÀNG HỘI THẬP TỰ, MIHAWK & CROCODILE ASSIST
+// -------------------------------------------------------------------------
+(function registerBuggyV2() {
+  function pushGuildFx(f, fx) {
+    if (!f.buggyV2Fx) f.buggyV2Fx = [];
+    f.buggyV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushCarGhost(f, x, y, facing) {
+    if (!f.carGhosts) f.carGhosts = [];
+    f.carGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ bàn tay găng trắng cầm 3 lưỡi dao Hoàng Kim của Tứ Hoàng Buggy V2
+  function drawGoldKnifeHand(ctx, x, y, dir, rot, scale, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.rotate(rot);
+    ctx.globalAlpha = a;
+
+    for (let i = -1; i <= 1; i++) {
+      const oy = i * 7.5;
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#b45309';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(6, oy - 2.8);
+      ctx.lineTo(34 - Math.abs(i) * 4, oy);
+      ctx.lineTo(6, oy + 2.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-8, -9, 16, 18, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-12, -8, 5, 16);
+    ctx.restore();
+  }
+
+  // Vẽ Siêu Đạn Giga Muggy Vàng-Đỏ có biểu tượng Đầu Lâu Vương Miện Mũi Đỏ
+  function drawGigaMuggy(ctx, x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Đường chữ thập Cross Guild trên vỏ bom
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.72, -r * 0.72); ctx.lineTo(r * 0.72, r * 0.72);
+    ctx.moveTo(r * 0.72, -r * 0.72); ctx.lineTo(-r * 0.72, r * 0.72);
+    ctx.stroke();
+
+    // Đầu lâu Hề đội vương miện + Mũi đỏ
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(-r * 0.16, -r * 0.08, r * 0.1, 0, Math.PI * 2);
+    ctx.arc(r * 0.16, -r * 0.08, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, r * 0.08, r * 0.16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  registerStrawHat('buggy_v2', {
+    name: 'BUGGY V2 (CROSS GUILD)',
+    shortName: 'BUGGY V2',
+    role: 'Tứ Hoàng · Hội Thập Tự',
+    themeColor: '#facc15',
+    secondaryColor: '#dc2626',
+    speed: 6.3, jumpForce: 14.7, maxHp: 130,
+    skillLabels: { k: '⚔️ YORU SLASH', u: '👑 AWAKEN CIRCUS', i: '💥 CROSS GUILD' },
+    ultMeta: {
+      title: 'CROSS GUILD EMPEROR: TAM ĐẠI HỦY DIỆT!!',
+      shortTitle: 'Hội Thập Tự Tối Thượng',
+      subtitle: 'TỨ HOÀNG BUGGY · MIHAWK & CROCODILE ĐỒNG LOẠT XUẤT KÍCH',
+      bg1: '#450a0a', bg2: '#facc15'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Hào quang Tứ Hoàng vàng kim & đốm sáng chữ thập lấp lánh quanh Buggy V2
+      if (f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 38,
+          f.y - 26 - Math.random() * 54,
+          Math.random() < 0.65 ? '#facc15' : '#ef4444',
+          1, 2.1
+        );
+      }
+
+      // 2. Lướt (L): Bara Bara Car — Vệt lốp lửa đỏ-vàng & tàn ảnh xe hề tốc độ!
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushCarGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 12, '#f97316', 3, 3.4);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 24, '#facc15', 2, 2.8);
+      }
+
+      // 3. Chiêu K (Yoru Slash): Đóng dấu Truy Nã 3 Sao Cross Guild & hất tung mục tiêu!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 255 && opp.state !== 'guard') {
+          opp.vx *= 0.18;
+          f.bountyMark = { x: opp.x, y: opp.y - 84, life: 95 };
+          api.spawnParticles(opp.x, opp.y - 44, '#22c55e', 16, 6.2);
+          api.addFloatText(opp.x, opp.y - 108, '★★★ TRUY NÃ 3 TỶ!!', '#facc15', 13);
+        }
+      }
+
+      // 4. Chiêu U (Awakened Circus): Bão dao vàng & tiểu bom Muggy xoay 5 hit hút mục tiêu vào tâm!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 64;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 146 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.27, 7.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushGuildFx(f, { type: 'awakenStorm', x: focusX, y: f.y - 44, dir: f.facing, life: 12, maxLife: 12 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#facc15' : '#ef4444', 5, 5.5);
+        }
+      }
+
+      // 5. Nội tại Dấu Truy Nã Cross Guild (★★★): Làm chậm nhẹ đối thủ & tóe tia vàng khi bị dính!
+      if (f.bountyMark && f.bountyMark.life > 0) {
+        f.bountyMark.life--;
+        f.bountyMark.x = opp.x;
+        f.bountyMark.y = opp.y - 86;
+        if (opp.state !== 'guard') opp.vx *= 0.74;
+        if (f.bountyMark.life % 10 === 0) {
+          api.spawnParticles(opp.x, opp.y - 52, '#facc15', 2, 2.4);
+        }
+      }
+
+      // Cập nhật tàn ảnh xe hề & hiệu ứng Hội Thập Tự
+      if (f.carGhosts && f.carGhosts.length) {
+        for (let i = f.carGhosts.length - 1; i >= 0; i--) {
+          f.carGhosts[i].life--;
+          if (f.carGhosts[i].life <= 0) f.carGhosts.splice(i, 1);
+        }
+      }
+      if (f.buggyV2Fx && f.buggyV2Fx.length) {
+        for (let i = f.buggyV2Fx.length - 1; i >= 0; i--) {
+          f.buggyV2Fx[i].life--;
+          if (f.buggyV2Fx[i].life <= 0) f.buggyV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ tàn ảnh Bara Bara Car, Dấu Truy Nã 3 Sao, Lốc Cát Crocodile & Kiếm Khí Yoru của Mihawk!
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh Bara Bara Car khi lướt (L)
+      if (f.carGhosts && f.carGhosts.length) {
+        f.carGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.55;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-24, -26, 48, 16);
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(-14, -8, 8, 0, Math.PI * 2); ctx.arc(14, -8, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 2. Biển Truy Nã 3 Sao Vàng Cross Guild (★★★) lơ lửng trên đầu mục tiêu!
+      if (f.bountyMark && f.bountyMark.life > 0) {
+        const bm = f.bountyMark;
+        const a = Math.min(1, bm.life / 16);
+        const pulse = Math.sin(f.animTick * 0.25) * 3;
+        ctx.save();
+        ctx.globalAlpha = a * 0.92;
+        ctx.translate(bm.x, bm.y + pulse);
+        // Khung truy nã vàng-đỏ nhỏ gọn
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.85)';
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(-26, -12, 52, 20, 5); ctx.fill(); ctx.stroke();
+        // 3 Ngôi sao vàng (3 Tỷ Beri)
+        ctx.fillStyle = '#fef08a';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('★ ★ ★', 0, 2);
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng chiến đấu Cross Guild
+      if (!f.buggyV2Fx || !f.buggyV2Fx.length) return;
+      f.buggyV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'pincer') {
+          // Song thủ dao vàng kẹp từ trên và dưới (J2)!
+          const hx = fx.x + fx.dir * (26 + prog * 86);
+          drawGoldKnifeHand(ctx, hx, fx.y - 22 + prog * 18, fx.dir, 0.35, 1.1, a);
+          drawGoldKnifeHand(ctx, hx, fx.y + 22 - prog * 18, fx.dir, -0.35, 1.1, a);
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(hx + fx.dir * 12, fx.y, 20 + prog * 28, -0.9, 0.9); ctx.stroke();
+        } else if (fx.type === 'sables') {
+          // CROCODILE ASSIST: Cơn Lốc Cát Sables vàng rực quét tiến về phía trước (J3)!
+          const cx = fx.x + fx.dir * (38 + prog * 84);
+          const h = 115 + prog * 36;
+          const topW = 46 + prog * 22;
+          ctx.fillStyle = `rgba(217, 119, 6, ${a * 0.58})`;
+          ctx.beginPath();
+          ctx.moveTo(cx - 14, GROUND_Y + 2);
+          ctx.lineTo(cx - topW, GROUND_Y - h);
+          ctx.lineTo(cx + topW, GROUND_Y - h);
+          ctx.lineTo(cx + 14, GROUND_Y + 2);
+          ctx.closePath(); ctx.fill();
+          // Các vòng gió cát xoáy sắc lẹm
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4 * a;
+          for (let k = 0; k < 4; k++) {
+            const wy = GROUND_Y - 20 - k * 28 - prog * 14;
+            ctx.beginPath(); ctx.ellipse(cx, wy, 18 + k * 10, 8, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'yoruWave') {
+          // MIHAWK ASSIST: Kiếm Khí Hắc Kiếm YORU xanh lục bảo khổng lồ chẻ ngang 250px (Chiêu K)!
+          const cx = fx.x + fx.dir * (30 + prog * 215);
+          ctx.translate(cx, fx.y);
+          ctx.scale(fx.dir, 1);
+          // Vầng kiếm khí lục bảo cực bén
+          ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 22 * a;
+          ctx.beginPath(); ctx.arc(-18, 0, 74 + prog * 18, -1.18, 1.18); ctx.stroke();
+          ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 13 * a;
+          ctx.beginPath(); ctx.arc(-14, 0, 74 + prog * 18, -1.12, 1.12); ctx.stroke();
+          ctx.strokeStyle = '#dcfce7'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(-8, 0, 74 + prog * 18, -1.0, 1.0); ctx.stroke();
+          // Vệt xé mặt đất xanh lục
+          ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.moveTo(-80, 44); ctx.lineTo(35, 44); ctx.stroke();
+        } else if (fx.type === 'awakenStorm') {
+          // Bão Rạp Xiếc Thức Tỉnh: Dao vàng + Tiểu đạn Muggy + Sét Tứ Hoàng xoay quanh tâm (Chiêu U)!
+          const spin = f.animTick * 0.52;
+          const r = 62 + Math.sin(prog * Math.PI) * 18;
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r, r * 0.54, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.78, r * 0.42, -0.35, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 4; i++) {
+            const ang = spin + (i * Math.PI) / 2;
+            const px = fx.x + Math.cos(ang) * r;
+            const py = fx.y + Math.sin(ang) * r * 0.54;
+            if (i % 2 === 0) drawGoldKnifeHand(ctx, px, py, fx.dir, ang, 1.0, a);
+            else drawGigaMuggy(ctx, px, py, 10);
+          }
+          if (f.animTick % 3 === 0) drawBolt(ctx, fx.x - r, fx.y, fx.x + r, fx.y - 24, '#facc15', 3, 14);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Quét 4 lưỡi dao Hoàng Kim nhanh giữ sát mục tiêu
+      attack1: { dur: 12, active: [3, 8], dmg: 8, reach: 96, lunge: 2.8, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2' },
+      // J2: BARA BARA PINCER — Phóng song thủ dao vàng kẹp hai tầng hất nhẹ lên không
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 10, reach: 118, lunge: 3.2, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushGuildFx(f, { type: 'pincer', x: f.x + f.facing * 14, y: f.y - 46, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: CROCODILE ASSIST: SABLES — Gọi lốc cát vàng quét đẩy vừa tầm nối K hoặc U & gắn dấu ★★★!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 16, reach: 140, lunge: 4.2, kbX: 6.6, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushGuildFx(f, { type: 'sables', x: f.x, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 68, api.GROUND_Y - 16, '#f59e0b', 16, 6.2);
+          if (Math.abs(opp.x - f.x) < 175 && opp.state !== 'guard') {
+            f.bountyMark = { x: opp.x, y: opp.y - 86, life: 90 };
+          }
+        }
+      },
+
+      // K: MIHAWK ASSIST: YORU SLASH — Kiếm khí lục bảo chẻ ngang 250px gắn dấu Truy Nã ★★★ & hất tung, nối thẳng J1!
+      skill1: {
+        dur: 19, active: [5, 14], dmg: 17, reach: 250, kbX: 1.0, kbY: -7.6, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '⚔️ LỆNH TỨ HOÀNG: YORU SLASH!!',
+        onStart(f, opp, api) {
+          pushGuildFx(f, { type: 'yoruWave', x: f.x + f.facing * 18, y: f.y - 46, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 36, f.y - 46, '#22c55e', 16, 6.5);
+          api.SFX.dash();
+        }
+      },
+
+      // U: AWAKENED CIRCUS — Bão dao vàng & tiểu đạn Muggy xoay 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 5, reach: 152, lunge: 5.8, kbX: 1.2, kbY: -3.4,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '👑 AWAKENED CIRCUS!!',
+        onStart(f, opp, api) {
+          pushGuildFx(f, { type: 'awakenStorm', x: f.x + f.facing * 62, y: f.y - 44, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 50, f.y - 44, '#facc15', 16, 6.4);
+        }
+      },
+
+      // I: CROSS GUILD EMPEROR: TAM ĐẠI HỦY DIỆT!
+      ult: { dmg: 60, kbX: 26, kbY: -12, mpCost: 70, ultDuration: 126, hitFrames: [60, 72, 84, 96, 114] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#450a0a'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Tứ Hoàng Vàng Kim rực rỡ
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Vương Miện Tứ Hoàng vàng chóe đội trên đỉnh Mũ Thuyền Trưởng đỏ-đen!
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(20, 9); ctx.lineTo(23, 2); ctx.lineTo(28, 7); ctx.lineTo(32, 1); ctx.lineTo(36, 7); ctx.lineTo(41, 2); ctx.lineTo(44, 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(6, 9, 52, 13);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(6, 19, 52, 3);
+      // Mái tóc xanh dương dài bồng bềnh hai bên
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(4, 21, 13, 28); ctx.fillRect(47, 21, 13, 28);
+      // Khuôn mặt hề trắng + Kẻ mắt xanh chữ X + Mũi đỏ lấp lánh + Nụ cười ngông cuồng
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(17, 21, 30, 27);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(21, 24, 5, 11); ctx.fillRect(38, 24, 5, 11);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(21, 28, 5, 4); ctx.fillRect(38, 28, 5, 4); // ánh mắt "bá khí" vàng rực!
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(32, 35, 6.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(21, 41, 22, 5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(24, 42, 16, 3);
+      // Cổ lông trắng Hoàng Gia + Áo choàng Cross Guild đỏ-vàng!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(6, 47, 52, 6);
+      ctx.fillStyle = '#b91c1c'; ctx.fillRect(6, 53, 52, 11);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(24, 53, 16, 11);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.46) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.46) * 12) : 0;
+      const cloakWave = Math.round(Math.sin(t * 0.25) * 7);
+
+      // 1. Khi Lướt (L): Biến thành XE BARA BARA CAR lăn bánh cực hài & cực ngầu!
+      if (f.state === 'dash') {
+        ctx.fillStyle = '#b91c1c'; ctx.fillRect(-26, -28, 52, 18);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5; ctx.strokeRect(-26, -28, 52, 18);
+        // Đầu Buggy nhô lên lái xe + Mũi đỏ!
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-7, -44, 18, 16);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(11, -35, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-10, -50, 22, 6);
+        // 2 bánh xe quay tít
+        [-15, 15].forEach(wx => {
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(wx, -9, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(wx, -9, 5, 0, Math.PI * 2); ctx.stroke();
+        });
+        return;
+      }
+
+      // 2. Khi Chiêu U (Awakened Circus): Phân tách bay lơ lửng trong vòng hào quang Tứ Hoàng!
+      if (f.state === 'skill2') {
+        ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-10, -24, 8, 24); ctx.fillRect(3, -24, 8, 24);
+        const hy = -72 + Math.sin(t * 0.65) * 7;
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, hy + 10, 24, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-9, hy, 18, 16);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(9, hy + 9, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-10, hy - 14, 20, 6); // vương miện
+        ctx.fillStyle = '#991b1b'; ctx.fillRect(-18, hy - 8, 36, 9);
+        return;
+      }
+
+      // 3. Áo Choàng Tứ Hoàng Cross Guild đồ sộ viền lông trắng & tua rua vàng kim!
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.moveTo(-16, -66 + bob);
+      ctx.lineTo(-40 - cloakWave, -6 + bob);
+      ctx.lineTo(16, -10 + bob);
+      ctx.lineTo(16, -66 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.stroke();
+
+      // Cổ lông trắng Hoàng Gia cực oai (nhận diện ngay Buggy V2!)
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.roundRect(-20, -68 + bob, 40, 10, 5); ctx.fill();
+
+      // Thân áo Cross Guild sọc đỏ-trắng + Dây đeo vàng chéo chữ X!
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-9 - leg, -26 + bob, 8, 26); ctx.fillRect(2 + leg, -26 + bob, 8, 26);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-13, -58 + bob, 26, 32);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-13, -54 + bob, 26, 4); ctx.fillRect(-13, -44 + bob, 26, 4); ctx.fillRect(-13, -34 + bob, 26, 4);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-11, -56 + bob); ctx.lineTo(11, -30 + bob); ctx.moveTo(11, -56 + bob); ctx.lineTo(-11, -30 + bob); ctx.stroke();
+
+      // Đầu hề trắng + Tóc xanh dương + Mũ Thuyền Trưởng + VƯƠNG MIỆN VÀNG TỨ HOÀNG!
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(-16, -74 + bob, 8, 24);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-9, -76 + bob, 19, 17);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(3, -73 + bob, 4, 7);
+      ctx.fillStyle = '#991b1b'; ctx.fillRect(-19, -86 + bob, 38, 12);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-19, -77 + bob, 38, 3);
+      // Vương miện vàng sáng chói trên đỉnh mũ
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.moveTo(-8, -86 + bob); ctx.lineTo(-6, -94 + bob); ctx.lineTo(0, -89 + bob); ctx.lineTo(6, -94 + bob); ctx.lineTo(8, -86 + bob); ctx.closePath(); ctx.fill();
+      // Mũi đỏ phát sáng
+      ctx.fillStyle = t % 8 < 4 ? '#ef4444' : '#f87171';
+      ctx.beginPath(); ctx.arc(10, -67 + bob, 4.6, 0, Math.PI * 2); ctx.fill();
+
+      // Bàn tay dao Hoàng Kim (vươn chỉ lệnh khi dùng Chiêu K / J3!)
+      const atk = f.state.startsWith('attack') || f.state === 'skill1';
+      if (f.state === 'skill1' || f.state === 'attack3') {
+        // Chỉ tay ra lệnh cho Mihawk / Crocodile cực ngầu!
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(12, -52 + bob, 28, 7);
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(42, -49 + bob, 6, 0, Math.PI * 2); ctx.fill();
+      } else if (atk) {
+        drawGoldKnifeHand(ctx, 42, -48 + bob, 1, 0, 1.05, 1);
+      } else {
+        drawGoldKnifeHand(ctx, 18, -45 + bob, 1, 0.25, 0.88, 1);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt TỨ HOÀNG BUGGY V2 + BÓNG MIHAWK & CROCODILE ĐỨNG HỘ GIÁ HAI BÊN (CROSS GUILD)!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 18, W / 2, H / 2, 480);
+        g.addColorStop(0, '#991b1b'); g.addColorStop(0.5, '#450a0a'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.52)', 38);
+
+        // Chữ thập Hoàng Kim Cross Guild khổng lồ phía sau
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)'; ctx.lineWidth = 28;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 220, 40); ctx.lineTo(W / 2 + 220, H - 40);
+        ctx.moveTo(W / 2 + 220, 40); ctx.lineTo(W / 2 - 220, H - 40);
+        ctx.stroke();
+        ctx.restore();
+
+        // Bóng MIHAWK (Trái: Mũ vành rộng + Mắt Diều Hâu vàng + Kiếm Yoru)
+        ctx.save();
+        ctx.translate(W / 2 - 235, H / 2 + 30);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.84)';
+        ctx.beginPath(); ctx.ellipse(0, -54, 72, 16, -0.1, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, -18, 42, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-58, 22, 116, 130);
+        // Đôi mắt Diều Hâu vàng rực sắc lạnh + Tia kiếm khí lục bảo!
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-24, -22, 16, 6); ctx.fillRect(8, -22, 16, 6);
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-65, -105); ctx.lineTo(65, 115); ctx.stroke();
+        ctx.restore();
+
+        // Bóng CROCODILE (Phải: Áo lông đen + Khói xì gà + Móc vàng & Bão cát!)
+        ctx.save();
+        ctx.translate(W / 2 + 235, H / 2 + 30);
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.84)';
+        ctx.beginPath(); ctx.arc(0, -24, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-68, 18, 136, 135);
+        // Mắt sắc lạnh + Vệt sẹo ngang mũi + Móc vàng sáng chói!
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-24, -26, 16, 6); ctx.fillRect(8, -26, 16, 6);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(-44, 88, 24, 0.4, Math.PI * 1.6); ctx.stroke();
+        ctx.restore();
+
+        // Cận mặt TỨ HOÀNG BUGGY V2 ở trung tâm với Vương Miện & Áo Choàng Lông Trắng!
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+
+        // Cổ lông trắng Hoàng Gia & Áo choàng Cross Guild đỏ-vàng
+        ctx.fillStyle = '#991b1b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-175, 165); ctx.lineTo(-132, 42); ctx.lineTo(132, 42); ctx.lineTo(175, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.ellipse(0, 52, 135, 34, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Tóc xanh dương dài hai bên
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.roundRect(-106, -32, 42, 116, 16); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(64, -32, 42, 116, 16); ctx.fill(); ctx.stroke();
+
+        // Mũ Thuyền Trưởng & VƯƠNG MIỆN VÀNG TỨ HOÀNG rực sáng!
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath(); ctx.moveTo(-150, -40); ctx.quadraticCurveTo(0, -145, 150, -40); ctx.quadraticCurveTo(0, -16, -150, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-54, -92); ctx.lineTo(-42, -146); ctx.lineTo(-16, -110); ctx.lineTo(0, -156);
+        ctx.lineTo(16, -110); ctx.lineTo(42, -146); ctx.lineTo(54, -92); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt hề cel-shaded + Ánh mắt "Bá Khí" vàng rực + MŨI ĐỎ HUYỀN THOẠI!
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(-58, -36); ctx.lineTo(58, -36); ctx.lineTo(48, 52); ctx.lineTo(0, 74); ctx.lineTo(-48, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 6;
+        [-26, 26].forEach(ex => {
+          ctx.beginPath(); ctx.moveTo(ex, -28); ctx.lineTo(ex, 12); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -8, 16, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(ex, -8, 6, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(250,204,21,0.85)'; ctx.fillRect(-215, -10, 430, 4);
+        ANIME_FX.inkCircle(ctx, 0, 12, 18, '#ef4444', 4);
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-42, 32); ctx.quadraticCurveTo(0, 68, 42, 32); ctx.quadraticCurveTo(0, 42, -42, 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-26, 36, 52, 12);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'CROSS GUILD EMPEROR!!', 'TỨ HOÀNG BUGGY V2 · LỆNH HỘI THẬP TỰ XUẤT KÍCH!!', '#facc15', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME VÀNG-ĐỎ-LỤC BẢO CROSS GUILD
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#facc15', 'slash'); return; }
+
+      // CẢNH 3: TAM ĐẠI HỦY DIỆT — BÃO CÁT CROCODILE -> CHÉM CHỮ THẬP MIHAWK -> GIGA MUGGY BALL BUGGY!!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.30) {
+        // GIAI ĐOẠN 1: Siêu Bão Cát Sables Pesado của Crocodile khóa cứng đối thủ!
+        const sp = fp / 0.30;
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(tx - 38, 386); ctx.lineTo(tx - 155, 20); ctx.lineTo(tx + 155, 20); ctx.lineTo(tx + 38, 386);
+        ctx.closePath(); ctx.fill();
+        for (let k = 0; k < 5; k++) {
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.ellipse(tx, 360 - k * 72, 55 + k * 24, 16, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ANIME_FX.banner(ctx, W, H, 'SABLES PESADO!!', 'CROCODILE · CƠN BÃO CÁT NGHIỀN NÁT', '#f59e0b', sp);
+      } else if (fp < 0.56) {
+        // GIAI ĐOẠN 2: Nhát Chém Chữ Thập Hắc Kiếm YORU xanh lục bảo của Mihawk chẻ đôi sân đấu!
+        const mp = (fp - 0.30) / 0.26;
+        ctx.fillStyle = 'rgba(6, 78, 59, 0.45)'; ctx.fillRect(0, 0, W, H);
+        const slashes = [
+          { x1: 0, y1: 30, x2: W, y2: H - 20 },
+          { x1: W, y1: 30, x2: 0, y2: H - 20 }
+        ];
+        slashes.forEach((s, i) => {
+          if (mp >= i * 0.28) {
+            ctx.strokeStyle = '#064e3b'; ctx.lineWidth = 44;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 22;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+          }
+        });
+        ANIME_FX.banner(ctx, W, H, 'HẮC KIẾM YORU: THẬP TỰ TRẢM!!', 'MIHAWK · ĐỆ NHẤT KIẾM SĨ HỘI THẬP TỰ', '#4ade80', mp);
+      } else {
+        // GIAI ĐOẠN 3: SIÊU ĐẠN GIGA GOLDEN MUGGY BALL CỦA TỨ HOÀNG BUGGY NỔ TUNG CHIẾN TRƯỜNG!!
+        const ep = (fp - 0.56) / 0.44;
+        if (ep < 0.32) {
+          const drop = ep / 0.32;
+          const by = 40 + drop * (ty - 25);
+          drawGigaMuggy(ctx, tx, by, 44 + drop * 16);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(tx, by, 68 + Math.sin(tick * 1.2) * 8, 0, Math.PI * 2); ctx.stroke();
+        } else {
+          const bp = (ep - 0.32) / 0.68;
+          const r = 140 + bp * 280;
+          const bg = ctx.createRadialGradient(tx, 235, 22, tx, 235, r);
+          bg.addColorStop(0, '#ffffff');
+          bg.addColorStop(0.32, '#fef08a');
+          bg.addColorStop(0.65, '#f59e0b');
+          bg.addColorStop(0.88, '#dc2626');
+          bg.addColorStop(1, 'rgba(69,10,10,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 235, r, 0, Math.PI * 2); ctx.fill();
+
+          // Biểu tượng Đầu Lâu Vương Miện Mũi Đỏ Cross Guild rực sáng giữa vụ nổ!
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, (1 - bp) * 0.9);
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(tx - 110, 120); ctx.lineTo(tx + 110, 310);
+          ctx.moveTo(tx + 110, 120); ctx.lineTo(tx - 110, 310);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(tx, 210, 54, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.arc(tx - 19, 202, 11, 0, Math.PI * 2); ctx.arc(tx + 19, 202, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(tx, 218, 17, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          for (let b = 0; b < 8; b++) {
+            drawBolt(ctx, tx, 220, (b % 2 ? 0 : W), 30 + b * 44, b % 2 ? '#facc15' : '#22c55e', 6, 26);
+          }
+          ctx.strokeStyle = `rgba(250,204,21,${1 - bp})`; ctx.lineWidth = 18 * (1 - bp) + 3;
+          ctx.beginPath(); ctx.ellipse(tx, 382, 95 + bp * 465, 28 + bp * 76, 0, 0, Math.PI * 2); ctx.stroke();
+          ANIME_FX.debris(ctx, tx, 380, bp, '#facc15', 30);
+        }
+
+        ANIME_FX.banner(ctx, W, H, 'TIẾN TỚI ONE PIECE — CROSS GUILD MUÔN NĂM!!', 'GIGA GOLDEN MUGGY BALL · UY LỰC TỨ HOÀNG HỀ ĐỎ', '#fde047', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
