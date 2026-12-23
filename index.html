@@ -8382,6 +8382,480 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 34. JINBE V2 (HẢI HIỆP) — KHÔNG THỦ ĐẠO NGƯỜI CÁ & HAKI VŨ TRANG ONIGASHIMA
+// -------------------------------------------------------------------------
+(function registerJinbeV2() {
+  function pushWaterFx(f, fx) {
+    if (!f.jinbeFx) f.jinbeFx = [];
+    f.jinbeFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushWaveGhost(f, x, y, facing) {
+    if (!f.waveGhosts) f.waveGhosts = [];
+    f.waveGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  registerStrawHat('jinbe_v2', {
+    name: 'JINBE V2 (HẢI HIỆP)',
+    shortName: 'JINBE V2',
+    role: 'Lái Tàu · Không Thủ Đạo',
+    themeColor: '#0284c7',
+    secondaryColor: '#f59e0b',
+    speed: 5.8, jumpForce: 13.8, maxHp: 136,
+    skillLabels: { k: '🌊 BURAINGUN', u: '🦈 HẢI LƯU', i: '💥 QUỶ NGÕA QUYỀN' },
+    ultMeta: {
+      title: 'GYOJIN KARATE OGI: ONIGAWARA SEIKEN!!',
+      shortTitle: 'Quỷ Ngõa Chính Quyền',
+      subtitle: 'HẢI HIỆP JINBE · ĐỈNH CAO KHÔNG THỦ ĐẠO NGƯỜI CÁ',
+      bg1: '#0c4a6e', bg2: '#38bdf8'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Giọt nước biển & khí Haki Vũ Trang lơ lửng quanh Hải Hiệp Jinbe
+      if (f.animTick % 7 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 34,
+          f.y - 26 - Math.random() * 44,
+          Math.random() < 0.7 ? '#38bdf8' : '#e0f2fe',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Kairyu Dash cưỡi sóng nước để lại bóng mờ & bọt biển
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushWaveGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 24, '#38bdf8', 3, 3.2);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 18, '#f0f9ff', 2, 2.5);
+      }
+
+      // 3. Chiêu K (Buraingun): Làm chậm & gắn hiệu ứng Ngấm Hải Lưu ngay khi mũi thương nước xuyên tới!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 250 && opp.state !== 'guard') {
+          opp.vx *= 0.2;
+          f.soakedDebuff = { x: opp.x, y: opp.y, life: 60 };
+          api.spawnParticles(opp.x, opp.y - 40, '#7dd3fc', 16, 6);
+          api.addFloatText(opp.x, opp.y - 104, '🌊 NGẤM HẢI LƯU!', '#38bdf8', 13);
+        }
+      }
+
+      // 4. Chiêu U (Kairyu Ipponzeoi): Cột sóng xoáy Cá Mập cuốn 5 hit hút nhẹ mục tiêu vào giữa!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 64;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 138 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.25, 6.8);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushWaterFx(f, { type: 'vortex', x: focusX, y: api.GROUND_Y, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#0284c7' : '#bae6fd', 5, 5.2);
+        }
+        if (f.stateTick === 12 && Math.abs(opp.x - focusX) < 135 && opp.state !== 'guard') {
+          f.soakedDebuff = { x: opp.x, y: opp.y, life: 55 };
+        }
+      }
+
+      // 5. Cập nhật trạng thái Ngấm Hải Lưu làm chậm nhẹ đối thủ
+      if (f.soakedDebuff && f.soakedDebuff.life > 0) {
+        f.soakedDebuff.life--;
+        f.soakedDebuff.x = opp.x;
+        f.soakedDebuff.y = opp.y;
+        if (opp.state !== 'guard') opp.vx *= 0.7;
+        if (f.soakedDebuff.life % 10 === 0) {
+          api.spawnParticles(opp.x, opp.y - 26, '#7dd3fc', 2, 2.2);
+        }
+      }
+
+      // Cập nhật bóng sóng & hiệu ứng thủy lưu
+      if (f.waveGhosts && f.waveGhosts.length) {
+        for (let i = f.waveGhosts.length - 1; i >= 0; i--) {
+          f.waveGhosts[i].life--;
+          if (f.waveGhosts[i].life <= 0) f.waveGhosts.splice(i, 1);
+        }
+      }
+      if (f.jinbeFx && f.jinbeFx.length) {
+        for (let i = f.jinbeFx.length - 1; i >= 0; i--) {
+          f.jinbeFx[i].life--;
+          if (f.jinbeFx[i].life <= 0) f.jinbeFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng lướt sóng, vòng nước Ngấm Hải Lưu, Mũi Thương Nước & Xoáy Hải Lưu trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng mờ Kairyu Dash xanh biển
+      if (f.waveGhosts && f.waveGhosts.length) {
+        f.waveGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.52;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(-16, -72, 32, 70);
+          ctx.fillStyle = '#bae6fd';
+          ctx.beginPath(); ctx.ellipse(0, -4, 28, 9, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 2. Vòng nước Ngấm Hải Lưu xoay quanh chân đối thủ
+      if (f.soakedDebuff && f.soakedDebuff.life > 0) {
+        const sd = f.soakedDebuff;
+        const a = Math.min(1, sd.life / 14);
+        ctx.save();
+        ctx.globalAlpha = a * 0.85;
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(sd.x, sd.y - 6, 30, 10, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(sd.x, sd.y - 24, 24, 8, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng Không Thủ Đạo Người Cá
+      if (!f.jinbeFx || !f.jinbeFx.length) return;
+      f.jinbeFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.35);
+
+        if (fx.type === 'shockwave') {
+          // Sóng chưởng Không Thủ Đạo Người Cá (J1 / J2)
+          const cx = fx.x + fx.dir * (20 + prog * 48);
+          const ry = 20 + prog * 44;
+          ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, ry * 0.36, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, ry * 0.22, ry * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'hakiFist') {
+          // Sóng nổ Sa Ngõa Chính Quyền bọc Haki đen-tím + nước biển (J3)!
+          const cx = fx.x + fx.dir * (24 + prog * 64);
+          const ry = 28 + prog * 62;
+          ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = 12 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, ry * 0.38, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, ry * 0.32, ry * 0.88, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, ry * 0.18, ry * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+          if (a > 0.35) drawBolt(ctx, fx.x, fx.y, cx + fx.dir * 26, fx.y + (Math.random() - 0.5) * 34, '#a855f7', 3, 14);
+        } else if (fx.type === 'buraingun') {
+          // Mũi Thương Nước BURAINGUN xuyên thẳng 235px có vòng xoáy nước cực sắc!
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, 1);
+          const len = 70 + Math.min(1, prog * 2.2) * 175;
+          // Lõi giáo nước xanh biển - trắng
+          ctx.fillStyle = `rgba(2, 132, 199, ${a * 0.8})`;
+          ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(len, 0); ctx.lineTo(0, 18); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = `rgba(224, 242, 254, ${a * 0.92})`;
+          ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(len * 0.94, 0); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+          // 3 vòng xoáy áp suất nước bao quanh mũi thương
+          for (let i = 1; i <= 3; i++) {
+            const rx = (len / 3.4) * i;
+            const ry = 18 + (3 - i) * 9 + prog * 14;
+            ctx.strokeStyle = i % 2 ? '#38bdf8' : '#ffffff';
+            ctx.lineWidth = 4 * a;
+            ctx.beginPath(); ctx.ellipse(rx, 0, 10, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'vortex') {
+          // Cột Hải Lưu Xoáy Cá Mập (Kairyu Ipponzeoi - Chiêu U)!
+          const h = 110 + prog * 45;
+          const w = 44 + prog * 28;
+          ctx.fillStyle = `rgba(2, 132, 199, ${a * 0.52})`;
+          ctx.beginPath();
+          ctx.moveTo(fx.x - w * 0.45, GROUND_Y + 2);
+          ctx.quadraticCurveTo(fx.x - w, GROUND_Y - h * 0.55, fx.x - w * 0.75, GROUND_Y - h);
+          ctx.lineTo(fx.x + w * 0.75, GROUND_Y - h);
+          ctx.quadraticCurveTo(fx.x + w, GROUND_Y - h * 0.55, fx.x + w * 0.45, GROUND_Y + 2);
+          ctx.closePath(); ctx.fill();
+          // Các vòng sóng bọt trắng cuộn từ dưới lên
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 4 * a;
+          for (let k = 0; k < 3; k++) {
+            const wy = GROUND_Y - 22 - k * 34 - prog * 18;
+            ctx.beginPath(); ctx.ellipse(fx.x, wy, w * (0.55 + k * 0.14), 10, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Ngũ Thiên Mai Ngõa Chính Quyền — Đấm chắc tay, đẩy cực nhẹ giữ sát
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 8, reach: 96, lunge: 2.6, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushWaterFx(f, { type: 'shockwave', x: f.x + f.facing * 24, y: f.y - 44, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Đường Thảo Ngõa Chính Quyền — Chưởng sóng nước hất nhẹ mục tiêu lên không
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 10, reach: 110, lunge: 3.6, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushWaterFx(f, { type: 'shockwave', x: f.x + f.facing * 28, y: f.y - 48, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: SAMEGAWARA SEIKEN (Sa Ngõa Chính Quyền Haki) — Đấm sóng nước + Haki Vũ Trang đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 16, reach: 134, lunge: 6.5, kbX: 6.8, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushWaveGhost(f, f.x, f.y, f.facing);
+          pushWaterFx(f, { type: 'hakiFist', x: f.x + f.facing * 28, y: f.y - 46, dir: f.facing, life: 17, maxLife: 17 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#38bdf8', 14, 6);
+        }
+      },
+
+      // K: BURAINGUN (Mũi Thương Nước) — Bắn ngọn giáo nước xuyên thẳng 245px hất tung & gắn Ngấm Hải Lưu, nối thẳng J1!
+      skill1: {
+        dur: 19, active: [5, 14], dmg: 17, reach: 245, lunge: 4.5, kbX: 1.2, kbY: -7.2, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '🌊 BURAINGUN!!',
+        onStart(f, opp, api) {
+          pushWaterFx(f, { type: 'buraingun', x: f.x + f.facing * 26, y: f.y - 46, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 50, f.y - 46, '#7dd3fc', 16, 6.2);
+          api.SFX.dash();
+        }
+      },
+
+      // U: KAIRYU IPPONZEOI (Hải Lưu Quá Kiên Bạt) — Quật cột xoáy nước 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 146, lunge: 5.0, kbX: 1.2, kbY: -3.4,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🦈 KAIRYU IPPONZEOI!!',
+        onStart(f, opp, api) {
+          pushWaterFx(f, { type: 'vortex', x: f.x + f.facing * 64, y: api.GROUND_Y, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 42, '#0284c7', 16, 6.2);
+        }
+      },
+
+      // I: GYOJIN KARATE OGI: ONIGAWARA SEIKEN (QUỶ NGÕA CHÍNH QUYỀN)!
+      ult: { dmg: 58, kbX: 26, kbY: -12, mpCost: 70, ultDuration: 124, hitFrames: [60, 72, 84, 98, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#0c4a6e'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang sóng biển xanh-vàng Hải Hiệp
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Búi tóc võ sĩ đạo (Chonmage) đen tuyền trên đỉnh đầu
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(26, 3, 12, 11); ctx.fillRect(14, 12, 36, 9);
+      // Khuôn mặt Người Cá Mập Voi xanh lam uy nghi + Tóc mai râu quai nón xoắn!
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(14, 18, 36, 30);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(10, 24, 7, 22); ctx.fillRect(47, 24, 7, 22); // tóc mai dày
+      ctx.fillRect(18, 43, 28, 6); // râu quai nón
+      // Đôi chân mày dày sắc lẹm + Vết sẹo tia chớp bên mắt trái!
+      ctx.fillStyle = '#facc15'; ctx.fillRect(17, 22, 11, 4); ctx.fillRect(36, 22, 11, 4);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(19, 27, 7, 4); ctx.fillRect(38, 27, 7, 4);
+      ctx.fillStyle = '#e0f2fe'; ctx.fillRect(21, 28, 3, 2); ctx.fillRect(40, 28, 3, 2);
+      ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(18, 20); ctx.lineTo(15, 29); ctx.lineTo(20, 35); ctx.stroke();
+      // Cặp răng nanh hàm dưới đặc trưng của Jinbe
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 38, 4, 5); ctx.fillRect(38, 38, 4, 5);
+      // Áo Kimono Onigashima vàng-cam họa tiết sóng biển & đai đỏ!
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(22, 48, 20, 16);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(26, 52, 12, 12);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.42) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.42) * 11) : 0;
+      const capeWave = Math.round(Math.sin(t * 0.2) * 4);
+      const hakiOn = f.state === 'attack3' || f.state === 'skill1' || f.state === 'skill2';
+
+      // 1. Áo khoác Haori xanh đậm-đỏ bay nhẹ sau lưng đầy khí chất Hải Hiệp
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.moveTo(-12, -62 + bob); ctx.lineTo(-30 - capeWave, -14 + bob); ctx.lineTo(-10, -18 + bob);
+      ctx.closePath(); ctx.fill();
+
+      // 2. Dáng vóc to lớn vạm vỡ chuẩn Người Cá Mập Voi!
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-13 - leg, -24 + bob, 11, 24); ctx.fillRect(3 + leg, -24 + bob, 11, 24); // quần & guốc gỗ Geta
+      ctx.fillStyle = '#a16207'; ctx.fillRect(-14 - leg, -5 + bob, 13, 5); ctx.fillRect(2 + leg, -5 + bob, 13, 5);
+
+      // Kimono vàng-cam Onigashima + Đai thắt lưng đỏ buộc chắc
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-18, -62 + bob, 36, 40);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-8, -62 + bob, 16, 14); // cổ ngực xanh biển
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-18, -36 + bob, 36, 8); // đai Obi đỏ
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(-16, -48 + bob, 8, 4); ctx.fillRect(8, -48 + bob, 8, 4); // hoa văn Kimono
+
+      // 3. Đầu tròn uy nghi + Búi tóc Chonmage + Chân mày vàng + Răng nanh trắng
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -82 + bob, 24, 21);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-14, -85 + bob, 26, 7); // tóc đen
+      ctx.fillRect(-5, -93 + bob, 10, 9);  // búi tóc võ sĩ đạo
+      ctx.fillRect(-13, -72 + bob, 6, 12); // râu quai nón
+      ctx.fillStyle = '#facc15'; ctx.fillRect(1, -78 + bob, 10, 3); // chân mày vàng
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(5, -74 + bob, 4, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(7, -66 + bob, 3, 4); // răng nanh dưới
+
+      // 4. Đôi tay to lớn bọc HAKI VŨ TRANG ĐEN-TÍM + VÒNG NƯỚC BIỂN khi tung đòn!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      if (atk) {
+        const reach = f.state === 'skill1' ? 50 : 40;
+        ctx.fillStyle = hakiOn ? '#18181b' : '#38bdf8';
+        ctx.fillRect(12, -54 + bob, reach, 14);
+        if (hakiOn) {
+          ctx.strokeStyle = '#a855f7'; ctx.lineWidth = 2.5; ctx.strokeRect(12, -54 + bob, reach, 14);
+        }
+        // Quầng sóng nước cuộn trên nắm đấm
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.arc(12 + reach, -47 + bob, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(12 + reach, -47 + bob, 14, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(12, -52 + bob, 12, 16);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt HẢI HIỆP JINBE BẬT HAKI VŨ TRANG TOÀN THÂN ĐEN BÓNG trước CƠN SÓNG THẦN!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#0369a1'); g.addColorStop(0.55, '#0c4a6e'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(56,189,248,0.5)', 36);
+
+        // Con Sóng Thần Khổng Lồ (Great Wave) uốn vòm sau lưng Jinbe!
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(0, H); ctx.quadraticCurveTo(W * 0.25, 45, W * 0.52, 95);
+        ctx.quadraticCurveTo(W * 0.78, 35, W, H); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(40, H - 40); ctx.quadraticCurveTo(W * 0.25, 62, W * 0.5, 108);
+        ctx.quadraticCurveTo(W * 0.75, 52, W - 40, H - 40); ctx.stroke();
+        ctx.restore();
+
+        // Tia sét Haki Vũ Trang tím-xanh bùng phát quanh vai Jinbe
+        for (let i = 0; i < 8; i++) {
+          drawBolt(ctx, W / 2, H / 2 + 20, (i % 2 ? 20 : W - 20), 40 + i * 50, i % 2 ? '#a855f7' : '#38bdf8', 5, 22);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 30); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Vai vạm vỡ phủ HAKI VŨ TRANG ĐEN ÁNH TÍM + Kimono Onigashima vàng-đỏ!
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-165, 165); ctx.lineTo(-125, 44); ctx.lineTo(125, 44); ctx.lineTo(165, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#18181b'; // ngực phủ Haki Vũ Trang toàn thân Onigashima!
+        ctx.beginPath(); ctx.moveTo(-72, 46); ctx.lineTo(72, 46); ctx.lineTo(54, 165); ctx.lineTo(-54, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Búi tóc võ sĩ đạo Chonmage + Râu quai nón xoắn đầy uy nghi
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.roundRect(-24, -142, 48, 56, 12); ctx.fill(); ctx.stroke();
+        ANIME_FX.inkCircle(ctx, 0, -2, 86, '#0f172a', 5);
+
+        // Khuôn mặt Jinbe cel-shaded phủ ánh Haki + Sẹo tia chớp + Nanh trắng!
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath(); ctx.arc(0, -10, 72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Mảng bóng Haki tím-đen sắc nét ở nửa dưới mặt tạo cảm giác cực ngầu
+        ctx.fillStyle = 'rgba(24, 24, 27, 0.42)';
+        ctx.beginPath(); ctx.arc(0, -10, 70, 0, Math.PI); ctx.fill();
+
+        // Chân mày vàng rực + Đôi mắt kiên định rực sáng xanh biển!
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.moveTo(-64, -46); ctx.lineTo(-12, -28); ctx.lineTo(-16, -16); ctx.lineTo(-68, -32); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(64, -46); ctx.lineTo(12, -28); ctx.lineTo(16, -16); ctx.lineTo(68, -32); ctx.closePath(); ctx.fill(); ctx.stroke();
+        [-30, 30].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, -14, 15, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0ea5e9'; ctx.beginPath(); ctx.arc(ex, -14, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(ex, -14, 2.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(56,189,248,0.82)'; ctx.fillRect(-195, -16, 390, 4);
+
+        // Miệng gầm vang + 2 chiếc răng nanh Người Cá Mập Voi + Nắm đấm Haki tụ xoáy nước!
+       
+        ctx.fillStyle = '#450a0a'; ctx.beginPath(); ctx.roundRect(-34, 18, 68, 28, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.moveTo(-26, 46); ctx.lineTo(-18, 22); ctx.lineTo(-10, 46); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(10, 46); ctx.lineTo(18, 22); ctx.lineTo(26, 46); ctx.closePath(); ctx.fill();
+
+        const orbR = 30 + cp * 26 + Math.sin(tick * 0.9) * 4;
+        ANIME_FX.inkCircle(ctx, 0, 108, orbR + 10, '#18181b', 5);
+        ANIME_FX.inkCircle(ctx, 0, 108, orbR, '#0284c7', 4);
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.arc(0, 108, orbR * 0.52, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'GYOJIN KARATE OGI: ONIGAWARA SEIKEN!!', 'HẢI HIỆP JINBE V2 · HAKI VŨ TRANG & BÍ KỸ BIỂN CẢ', '#38bdf8', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-XANH BIỂN SÓNG THẦN
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#0284c7', 'burst'); return; }
+
+      // CẢNH 3: THỦY LONG HẢI LƯU KHÓA MỤC TIÊU -> GIÁNG SIÊU ĐÒN QUỶ NGÕA CHÍNH QUYỀN NỔ TUNG TOÀN SÂN!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.48) {
+        // Cơn Sóng Thần & Thủy Long Khổng Lồ cuộn xoáy nhấn chìm mục tiêu!
+        const sp = fp / 0.48;
+        const waveH = 120 + sp * 220;
+        ctx.fillStyle = 'rgba(2, 132, 199, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(tx - 165, 386);
+        ctx.quadraticCurveTo(tx - 195, 386 - waveH * 0.6, tx - 90, 386 - waveH);
+        ctx.lineTo(tx + 90, 386 - waveH);
+        ctx.quadraticCurveTo(tx + 195, 386 - waveH * 0.6, tx + 165, 386);
+        ctx.closePath(); ctx.fill();
+
+        // Đầu Cá Mập Nước khổng lồ há hàm lao vào đối thủ!
+        ctx.fillStyle = '#0369a1'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(tx, ty - 140 + sp * 130, 82, Math.PI, 0);
+        ctx.lineTo(tx + 55, ty - 85 + sp * 130); ctx.lineTo(tx - 55, ty - 85 + sp * 130); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(tx - 38, ty - 165 + sp * 130, 18, 8); ctx.fillRect(tx + 20, ty - 165 + sp * 130, 18, 8);
+
+        for (let k = 0; k < 4; k++) {
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.ellipse(tx, 370 - k * 58, 120 + k * 20, 18, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else {
+        // KẾT LIỄU QUỶ NGÕA CHÍNH QUYỀN (DEMON BRICK FIST) — Siêu Sóng Xung Kích Nước & Haki Đen-Tím chẻ đôi sân đấu!
+        const ep = (fp - 0.48) / 0.52;
+        const dir = caster.facing;
+        const startX = tx - dir * 145;
+        const beamH = 155 + ep * 115;
+
+        // Luồng sóng xung kích Thủy Lưu + Haki ngang toàn màn hình
+        ctx.fillStyle = `rgba(30, 27, 75, ${(1 - ep * 0.35) * 0.72})`;
+        ctx.fillRect(0, ty - beamH * 0.62, W, beamH * 1.24);
+        ctx.fillStyle = `rgba(2, 132, 199, ${(1 - ep * 0.25) * 0.88})`;
+        ctx.fillRect(0, ty - beamH * 0.46, W, beamH * 0.92);
+        ctx.fillStyle = `rgba(186, 230, 253, ${(1 - ep * 0.2) * 0.92})`;
+        ctx.fillRect(0, ty - beamH * 0.22, W, beamH * 0.44);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, ty - beamH * 0.09, W, beamH * 0.18);
+
+        // 6 vòng sóng áp suất Không Thủ Đạo Người Cá nối tiếp nhau bùng nổ!
+        for (let i = 0; i < 6; i++) {
+          const rx = startX + dir * (i * 90 + ep * 195);
+          const ry = 50 + i * 24 + ep * 48;
+          ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#a855f7';
+          ctx.lineWidth = Math.max(3, 14 * (1 - ep * 0.5));
+          ctx.beginPath(); ctx.ellipse(rx, ty, ry * 0.3, ry, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+
+        // Bão sét Haki tím-xanh & sóng thần nứt sàn đấu
+        for (let b = 0; b < 8; b++) {
+          drawBolt(ctx, tx, ty, tx + (Math.random() - 0.5) * 440, 30 + Math.random() * 350, b % 2 ? '#38bdf8' : '#a855f7', 5.5, 26);
+        }
+        ctx.strokeStyle = `rgba(56,189,248,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 85 + ep * 450, 24 + ep * 74, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#38bdf8', 26);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'QUỶ NGÕA CHÍNH QUYỀN!!', 'CHẤN ĐỘNG ĐẠI DƯƠNG XUYÊN THỦNG MỌI PHÒNG THỦ', '#7dd3fc', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
