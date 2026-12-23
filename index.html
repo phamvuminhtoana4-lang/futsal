@@ -6925,6 +6925,452 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 31. ROBIN V2 (DEMONIO FLEUR) — QUỶ NỮ HOA NỞ & BÀN TAY KHỔNG LỒ
+// -------------------------------------------------------------------------
+(function registerRobinV2() {
+  function pushHanaFx(f, fx) {
+    if (!f.robinFx) f.robinFx = [];
+    f.robinFx.push(Object.assign({ life: 20, maxLife: 20 }, fx));
+  }
+
+  function pushWingGhost(f, x, y, facing) {
+    if (!f.petalGhosts) f.petalGhosts = [];
+    f.petalGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ bàn tay khổng lồ (Gigantesco Mano / Demonio Hand)
+  function drawGiantHand(ctx, x, y, scale, flipX, demonic) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flipX * scale, scale);
+
+    ctx.fillStyle = demonic ? '#9f1239' : '#f4c7a1';
+    ctx.strokeStyle = demonic ? '#09090b' : '#9d174d';
+    ctx.lineWidth = 3;
+
+    // Lòng bàn tay + Cổ tay
+    ctx.beginPath();
+    ctx.roundRect(-20, -18, 40, 38, 10);
+    ctx.fill(); ctx.stroke();
+
+    // 4 ngón tay chĩa lên/vào + ngón cái
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.roundRect(-19 + i * 10, -40 + (i === 0 || i === 3 ? 5 : 0), 8.5, 25, 4);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.roundRect(16, -6, 15, 9, 4);
+    ctx.fill(); ctx.stroke();
+
+    // Viền hào quang cánh hoa hồng quanh cổ tay
+    ctx.fillStyle = demonic ? '#fb7185' : '#f9a8d4';
+    ctx.beginPath();
+    ctx.arc(-14, 18, 5, 0, Math.PI * 2);
+    ctx.arc(0, 21, 6, 0, Math.PI * 2);
+    ctx.arc(14, 18, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  registerStrawHat('robin_v2', {
+    name: 'ROBIN V2 (DEMONIO FLEUR)',
+    shortName: 'ROBIN V2',
+    role: 'Khảo Cổ · Quỷ Nữ Hoa Nở',
+    themeColor: '#a855f7',
+    secondaryColor: '#f43f5e',
+    speed: 5.9, jumpForce: 14.3, maxHp: 122,
+    skillLabels: { k: '🌸 CLUTCH', u: '✋ GIGANTESCO', i: '😈 DEMONIO' },
+    ultMeta: {
+      title: 'DEMONIO FLEUR: GRAND JACUZZI CLUTCH!!',
+      shortTitle: 'Quỷ Nữ Demonio Fleur',
+      subtitle: 'ĐỨA CON CỦA QUỶ · HANA HANA NO MI THỨC TỈNH',
+      bg1: '#3b0764', bg2: '#e11d48'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Cánh hoa hồng-tím rơi lất phất quanh Robin V2
+      if (f.animTick % 7 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 32,
+          f.y - 26 - Math.random() * 48,
+          Math.random() < 0.65 ? '#f9a8d4' : '#c084fc',
+          1, 1.7
+        );
+      }
+
+      // 2. Lướt (L): Cien Fleur Wing — Đôi cánh hoa để lại bóng mờ tím-hồng
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushWingGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 10, f.y - 42, '#f472b6', 3, 2.8);
+      }
+
+      // 3. Chiêu K (Clutch): Khóa nhẹ đối thủ ngay tại chỗ trước khi bẻ hất tung!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 250 && opp.state !== 'guard') {
+          opp.vx *= 0.15;
+          f.clutchBind = { x: opp.x, y: opp.y, life: 42 };
+          api.spawnParticles(opp.x, opp.y - 40, '#f472b6', 16, 5.5);
+          api.addFloatText(opp.x, opp.y - 104, '🌸 CLUTCH!', '#f9a8d4', 14);
+        }
+      }
+
+      // 4. Chiêu U (Gigantesco Clap): Cặp bàn tay khổng lồ vỗ liên hoàn 5 hit hút mục tiêu vào tâm!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 72;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 135 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.25, 6.8);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 5 === 0) {
+          pushHanaFx(f, { type: 'clap', x: focusX, y: f.y - 44, life: 12, maxLife: 12 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 10 === 0 ? '#f43f5e' : '#f9a8d4', 5, 5);
+        }
+      }
+
+      // Cập nhật khóa Clutch, bóng cánh hoa & các hiệu ứng bàn tay
+      if (f.clutchBind && f.clutchBind.life > 0) {
+        f.clutchBind.life--;
+        f.clutchBind.x = opp.x;
+        f.clutchBind.y = opp.y;
+        if (opp.state !== 'guard') opp.vx *= 0.65;
+      }
+      if (f.petalGhosts && f.petalGhosts.length) {
+        for (let i = f.petalGhosts.length - 1; i >= 0; i--) {
+          f.petalGhosts[i].life--;
+          if (f.petalGhosts[i].life <= 0) f.petalGhosts.splice(i, 1);
+        }
+      }
+      if (f.robinFx && f.robinFx.length) {
+        for (let i = f.robinFx.length - 1; i >= 0; i--) {
+          f.robinFx[i].life--;
+          if (f.robinFx[i].life <= 0) f.robinFx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng cánh hoa, tay khóa Clutch, Không Thủ Đạo & Cặp Bàn Tay Khổng Lồ trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng mờ Cien Fleur Wing
+      if (f.petalGhosts && f.petalGhosts.length) {
+        f.petalGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.5;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#c084fc';
+          ctx.fillRect(-10, -72, 20, 70);
+          // Đôi cánh hoa mở rộng
+          ctx.fillStyle = '#f9a8d4';
+          ctx.beginPath();
+          ctx.moveTo(-6, -54); ctx.quadraticCurveTo(-48, -86, -42, -32); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(6, -54); ctx.quadraticCurveTo(32, -82, 28, -36); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 2. Các bàn tay mọc ra khóa vai đối thủ khi dính Clutch
+      if (f.clutchBind && f.clutchBind.life > 0) {
+        const cb = f.clutchBind;
+        const a = Math.min(1, cb.life / 12);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        drawGiantHand(ctx, cb.x - 20, cb.y - 48, 0.52, 1, false);
+        drawGiantHand(ctx, cb.x + 20, cb.y - 48, 0.52, -1, false);
+        ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(cb.x, cb.y - 44, 30, 12, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng Hana Hana no Mi
+      if (!f.robinFx || !f.robinFx.length) return;
+      f.robinFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'palm') {
+          // Sóng chưởng Không Thủ Đạo Người Cá (Fish-Man Karate) màu xanh-hồng!
+          const r = 16 + prog * 54;
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 7 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x + fx.dir * (18 + prog * 36), fx.y, r * 0.4, r, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#f9a8d4'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x + fx.dir * (18 + prog * 36), fx.y, r * 0.25, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'slamHand') {
+          // Bàn tay khổng lồ Gigantesco Mano từ trên giáng xuống đập đất (J3)!
+          const hy = GROUND_Y - 115 + Math.min(1, prog * 2.4) * 95;
+          drawGiantHand(ctx, fx.x, hy, 1.35, fx.dir, false);
+          if (prog > 0.32) {
+            const sr = 26 + (prog - 0.32) * 110;
+            ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 7 * a;
+            ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, sr, sr * 0.26, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'clutchBloom') {
+          // Hai cánh tay lớn mọc từ mặt đất xoắn bẻ mục tiêu trong vòng xoáy cánh hoa!
+          const rise = Math.min(1, prog * 2.8);
+          drawGiantHand(ctx, fx.x - 32 + rise * 14, GROUND_Y - 12 - rise * 48, 0.92, 1, true);
+          drawGiantHand(ctx, fx.x + 32 - rise * 14, GROUND_Y - 12 - rise * 48, 0.92, -1, true);
+          ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y - 46, 22 + prog * 48, 12 + prog * 22, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'clap') {
+          // Cặp Bàn Tay Khổng Lồ ép từ 2 bên vỗ nát mục tiêu (Chiêu U)!
+          const spread = Math.max(10, (1 - prog * 1.6) * 58);
+          drawGiantHand(ctx, fx.x - spread, fx.y, 1.12, 1, true);
+          drawGiantHand(ctx, fx.x + spread, fx.y, 1.12, -1, true);
+          if (prog > 0.45) {
+            ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 6 * a;
+            ctx.beginPath(); ctx.arc(fx.x, fx.y, 20 + prog * 48, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Mọc tay tát nhanh tầm trung giữ sát mục tiêu
+      attack1: { dur: 13, active: [3, 8], dmg: 7, reach: 94, lunge: 2.2, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2' },
+      // J2: KHÔNG THỦ ĐẠO NGƯỜI CÁ (Fish-Man Karate Palm) — Chưởng sóng hất nhẹ!
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 108, lunge: 3.4, kbX: 2.2, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushHanaFx(f, { type: 'palm', x: f.x + f.facing * 24, y: f.y - 44, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: GIGANTESCO MANO: SPANK — Bàn tay khổng lồ giáng xuống nổ sóng hoa đẩy vừa tầm nối K hoặc U!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 15, reach: 136, lunge: 4.5, kbX: 6.5, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushHanaFx(f, { type: 'slamHand', x: f.x + f.facing * 78, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 78, api.GROUND_Y - 12, '#f9a8d4', 14, 6);
+        }
+      },
+
+      // K: MIL FLEUR: CLUTCH — Mọc tay khóa & bẻ hất tung ngay vị trí đối thủ (tầm 245px), nối thẳng J1!
+      skill1: {
+        dur: 20, active: [6, 15], dmg: 16, reach: 245, kbX: 0.8, kbY: -7.5, mpCost: 20, mpGain: 6,
+        hitstop: 5, shake: 6, next: 'attack1',
+        label: '🌸 MIL FLEUR: CLUTCH!!',
+        onStart(f, opp, api) {
+          const dx = (opp.x - f.x) * f.facing;
+          const targetX = (dx > 0 && dx < 245)
+            ? opp.x
+            : Math.max(54, Math.min(api.W - 54, f.x + f.facing * 145));
+          pushHanaFx(f, { type: 'clutchBloom', x: targetX, life: 24, maxLife: 24 });
+          api.spawnParticles(targetX, api.GROUND_Y - 20, '#f472b6', 16, 6);
+        }
+      },
+
+      // U: GIGANTESCO MANO: CLAP BARRAGE — Cặp bàn tay Quỷ Nữ vỗ liên hoàn 5 hit hút mục tiêu vào tâm, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 150, lunge: 3.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '✋ GIGANTESCO CLAP!!',
+        onStart(f, opp, api) {
+          pushHanaFx(f, { type: 'clap', x: f.x + f.facing * 74, y: f.y - 44, life: 14, maxLife: 14 });
+          api.spawnParticles(f.x + f.facing * 72, f.y - 44, '#e11d48', 14, 6);
+        }
+      },
+
+      // I: DEMONIO FLEUR: GRAND JACUZZI CLUTCH!
+      ult: { dmg: 55, kbX: 23, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [60, 74, 88, 108] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang cánh hoa đỏ-tím Demonio
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mái tóc đen dài mượt Post-TS + Kính râm cam cài trên trán!
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(6, 4, 52, 50);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(15, 10, 12, 6); ctx.fillRect(37, 10, 12, 6);
+      // Khuôn mặt thanh tú + Đôi mắt xanh lam sắc sảo điềm tĩnh
+      ctx.fillStyle = '#fce7d6'; ctx.fillRect(18, 18, 28, 28);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(21, 27, 6, 4); ctx.fillRect(37, 27, 6, 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 28, 2, 2); ctx.fillRect(38, 28, 2, 2);
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(28, 39, 8, 2); // môi đỏ thanh lịch
+      // Trang phục Wano/Onigashima tím đậm & viền đỏ hồng!
+      ctx.fillStyle = '#6b21a8'; ctx.fillRect(10, 48, 44, 16);
+      ctx.fillStyle = '#f43f5e'; ctx.fillRect(20, 48, 24, 6);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.42) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.42) * 12) : 0;
+      const hairWave = Math.round(Math.sin(t * 0.2) * 3);
+
+      // Khi Lướt (L): Mọc đôi cánh Cien Fleur Wing hồng-trắng tuyệt đẹp sau lưng!
+      if (f.state === 'dash') {
+        ctx.fillStyle = '#f9a8d4';
+        ctx.beginPath();
+        ctx.moveTo(-4, -52 + bob); ctx.quadraticCurveTo(-48, -94 + bob, -44, -26 + bob); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath();
+        ctx.moveTo(4, -52 + bob); ctx.quadraticCurveTo(36, -86 + bob, 32, -32 + bob); ctx.closePath(); ctx.fill();
+      }
+
+      // Mái tóc đen dài mượt bay nhẹ sau lưng
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-10, -76 + bob); ctx.lineTo(-22 - hairWave, -28 + bob); ctx.lineTo(-6, -34 + bob);
+      ctx.closePath(); ctx.fill();
+
+      // Dáng cao ráo thanh lịch + Váy xẻ tím-đỏ Onigashima
+      ctx.fillStyle = '#fce7d6'; ctx.fillRect(-9 - leg, -32 + bob, 7, 32); ctx.fillRect(2 + leg, -32 + bob, 7, 32);
+      ctx.fillStyle = '#581c87'; ctx.fillRect(-10 - leg, -10 + bob, 8, 10); ctx.fillRect(2 + leg, -10 + bob, 8, 10); // bốt cao gót
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(-12, -58 + bob, 24, 32); // áo dài tím
+      ctx.fillStyle = '#f43f5e'; ctx.fillRect(-12, -36 + bob, 24, 5); // thắt lưng đỏ
+      // Đầu + Tóc đen + Kính râm cam cài trên đầu
+      ctx.fillStyle = '#fce7d6'; ctx.fillRect(-8, -77 + bob, 17, 18);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-11, -83 + bob, 22, 10);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(-4, -82 + bob, 12, 4);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(4, -70 + bob, 4, 3);
+
+      // Tư thế tay biểu tượng: Khoanh tay chữ X phát sáng cánh hoa khi dùng chiêu K hoặc U!
+      if (f.state === 'skill1' || f.state === 'skill2') {
+        ctx.strokeStyle = '#fce7d6'; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-6, -50 + bob); ctx.lineTo(12, -36 + bob);
+        ctx.moveTo(12, -50 + bob); ctx.lineTo(-6, -36 + bob);
+        ctx.stroke();
+        ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(3, -43 + bob, 16 + Math.sin(t * 0.6) * 2, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.state === 'attack1' || f.state === 'attack2') {
+        // Mọc thêm cánh tay vươn dài tung chưởng/tát kèm hoa hồng
+        ctx.fillStyle = '#fce7d6'; ctx.fillRect(10, -52 + bob, 42, 8);
+        ctx.fillStyle = '#f9a8d4'; ctx.beginPath(); ctx.arc(52, -48 + bob, 8, 0, Math.PI * 2); ctx.fill();
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt ROBIN HÓA THÂN QUỶ NỮ DEMONIO FLEUR (Sừng quỷ, Cánh dơi, Hào quang đỏ-đen)!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#9f1239'); g.addColorStop(0.55, '#3b0764'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(251,113,133,0.48)', 34);
+
+        // Cánh hoa hồng-đỏ xoáy cuộn dữ dội quanh màn hình
+        for (let i = 0; i < 14; i++) {
+          const a = tick * 0.08 + i * 0.45;
+          const px = W / 2 + Math.cos(a) * (155 + (i % 3) * 85);
+          const py = H / 2 + Math.sin(a) * (95 + (i % 2) * 75);
+          ctx.fillStyle = i % 2 ? '#fb7185' : '#f472b6';
+          ctx.beginPath(); ctx.ellipse(px, py, 11, 5, a, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.15, 1 + cp * 0.15);
+
+        // Đôi cánh dơi Quỷ Nữ Demonio Fleur khổng lồ xòe rộng phía sau!
+        ctx.fillStyle = '#4c0519'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        [-1, 1].forEach(s => {
+          ctx.beginPath();
+          ctx.moveTo(s * 55, 24);
+          ctx.lineTo(s * 240, -95);
+          ctx.quadraticCurveTo(s * 215, 15, s * 225, 95);
+          ctx.quadraticCurveTo(s * 145, 55, s * 115, 118);
+          ctx.quadraticCurveTo(s * 80, 62, s * 45, 85);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+
+        // Cặp sừng Quỷ Nữ uốn cong đỏ thẫm
+        ctx.fillStyle = '#881337';
+        [-1, 1].forEach(s => {
+          ctx.beginPath();
+          ctx.moveTo(s * 34, -54); ctx.quadraticCurveTo(s * 96, -82, s * 84, -148);
+          ctx.quadraticCurveTo(s * 58, -94, s * 18, -68); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+
+        // Tóc đen dài bay rực ánh đỏ + Khuôn mặt Quỷ Nữ Demonio Fleur đỏ thẫm cel-shaded!
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(0, -14, 94, Math.PI * 0.85, Math.PI * 2.15); ctx.lineTo(118, 165); ctx.lineTo(-118, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#be123c';
+        ctx.beginPath(); ctx.moveTo(-58, -40); ctx.lineTo(58, -40); ctx.lineTo(46, 52); ctx.lineTo(0, 74); ctx.lineTo(-46, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đôi mắt Quỷ Nữ phát sáng vàng rực sắc lạnh + Tia lóe đỏ ngang mặt!
+        [-25, 25].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -8, 17, 9, ex < 0 ? 0.18 : -0.18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.ellipse(ex, -8, 11, 5.5, ex < 0 ? 0.18 : -0.18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#dc2626'; ctx.fillRect(ex - 2, -13, 4, 10);
+        });
+        ctx.fillStyle = 'rgba(251,113,133,0.82)'; ctx.fillRect(-195, -10, 390, 4);
+
+        // Nụ cười nanh Quỷ Nữ đầy uy lực
+        ctx.fillStyle = '#450a0a'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(-28, 28); ctx.quadraticCurveTo(0, 46, 28, 28); ctx.quadraticCurveTo(0, 34, -28, 28); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-20, 29, 6, 8); ctx.fillRect(14, 29, 6, 8);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'DEMONIO FLEUR — QUỶ NỮ THỨC TỈNH!!', 'NICO ROBIN V2 · ĐỨA CON CỦA QUỶ', '#fb7185', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-ĐỎ HỒNG
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#e11d48', 'burst'); return; }
+
+      // CẢNH 3: BÓNG QUỶ NỮ DEMONIO FLEUR KHỔNG LỒ MỌC 4 TAY SIẾT GRAND JACUZZI CLUTCH & KÍCH NỔ!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 46;
+
+      // Bóng Quỷ Nữ Demonio Fleur khổng lồ sừng sững phía sau sân đấu với đôi cánh dơi & mắt vàng!
+      ctx.save();
+      ctx.fillStyle = 'rgba(76, 5, 25, 0.78)';
+      ctx.beginPath();
+      ctx.moveTo(tx, 145); ctx.lineTo(tx - 290, 50); ctx.lineTo(tx - 210, 295); ctx.lineTo(tx, 235);
+      ctx.lineTo(tx + 210, 295); ctx.lineTo(tx + 290, 50); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(tx, 145, 78, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(tx - 32, 134, 20, 7); ctx.fillRect(tx + 12, 134, 20, 7);
+      ctx.restore();
+
+      if (fp < 0.58) {
+        // 4 cánh tay Quỷ Nữ khổng lồ khép chặt siết khóa đối thủ (Grand Jacuzzi Clutch)!
+        const squeeze = Math.min(1, fp / 0.58);
+        const offset = 155 * (1 - squeeze * 0.78);
+        drawGiantHand(ctx, tx - offset, ty - 26, 1.55, 1, true);
+        drawGiantHand(ctx, tx + offset, ty - 26, 1.55, -1, true);
+        drawGiantHand(ctx, tx - offset * 0.85, ty + 28, 1.45, 1, true);
+        drawGiantHand(ctx, tx + offset * 0.85, ty + 28, 1.45, -1, true);
+
+        // Vòng xoáy cánh hoa & tia năng lượng đỏ-tím siết quanh mục tiêu
+        ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(tx, ty, 135 * (1 - squeeze * 0.65), 0, Math.PI * 2); ctx.stroke();
+        if (tick % 2 === 0) drawBolt(ctx, tx - 90, ty - 50, tx + 90, ty + 50, '#f43f5e', 4, 18);
+      } else {
+        // KÍCH NỔ GRAND JACUZZI CLUTCH — BÃO CÁNH HOA QUỶ ĐỎ-HỒNG & NỨT SÂN ĐẤU!
+        const ep = (fp - 0.58) / 0.42;
+        const r = 115 + ep * 245;
+        const bg = ctx.createRadialGradient(tx, 275, 18, tx, 275, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.35, '#fda4af');
+        bg.addColorStop(0.7, '#be123c');
+        bg.addColorStop(1, 'rgba(59,7,100,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 275, r, 0, Math.PI * 2); ctx.fill();
+
+        // Tia chữ X đỏ rực bẻ gãy trung tâm
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10 * (1 - ep * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(tx - 160, 140); ctx.lineTo(tx + 160, 380);
+        ctx.moveTo(tx + 160, 140); ctx.lineTo(tx - 160, 380);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(251,113,133,${1 - ep})`; ctx.lineWidth = 15 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 75 + ep * 430, 22 + ep * 68, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#f472b6', 26);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'GRAND JACUZZI CLUTCH!!', 'BẺ GÃY MỌI KẺ THÙ TRONG CƠN BÃO HOA QUỶ', '#fda4af', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
