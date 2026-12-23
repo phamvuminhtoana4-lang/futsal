@@ -12025,6 +12025,589 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 41. RÂU TRẮNG V2 (PRIME EMPEROR) — GURA GURA NO MI, MURAKUMOGIRI & HAKI BÁ VƯƠNG
+// -------------------------------------------------------------------------
+(function registerWhitebeardV2() {
+  function pushQuakeFx(f, fx) {
+    if (!f.wbV2Fx) f.wbV2Fx = [];
+    f.wbV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushQuakeGhost(f, x, y, facing) {
+    if (!f.wbGhosts) f.wbGhosts = [];
+    f.wbGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ mạng lưới vết nứt không gian như kính vỡ đặc trưng của trái Gura Gura no Mi!
+  function drawQuakeCracks(ctx, cx, cy, r, spokes, a) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = a;
+
+    // Hào quang chấn động trắng-xanh lam phía sau vết nứt
+    const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.15);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    g.addColorStop(0.45, 'rgba(186, 230, 253, 0.35)');
+    g.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
+
+    // Các đường nứt tia gấp khúc sắc lẹm (deterministic theo index i để không nháy loạn)
+    for (let i = 0; i < spokes; i++) {
+      const ang = (i * Math.PI * 2) / spokes + (i % 2 === 0 ? 0.12 : -0.1);
+      const len = r * (0.72 + ((i * 37) % 10) * 0.032);
+      const midR = len * 0.48;
+      const kink = (i % 2 === 0 ? 0.22 : -0.2);
+
+      const x1 = Math.cos(ang + kink) * midR;
+      const y1 = Math.sin(ang + kink) * midR;
+      const x2 = Math.cos(ang) * len;
+      const y2 = Math.sin(ang) * len;
+
+      // Viền bóng tối giúp vết nứt trắng nổi bật trên mọi nền sân
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.lineWidth = 4.8 * a + 1.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      // Lõi nứt không gian trắng tinh khiết
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4 * a + 0.8;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      // Nhánh phụ rạn kính
+      const branchAng = ang + (i % 2 === 0 ? -0.45 : 0.45);
+      ctx.lineWidth = 1.4 * a + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + Math.cos(branchAng) * r * 0.34, y1 + Math.sin(branchAng) * r * 0.34);
+      ctx.stroke();
+    }
+
+    // Vòng nứt đồng tâm ở lõi
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.2 * a + 0.6;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ quả cầu chấn động trắng-xanh (Shima Yurashi / Gura Orb) bọc quanh nắm đấm
+  function drawTremorOrb(ctx, x, y, r, tick) {
+    ctx.save();
+    ctx.translate(x, y);
+    const og = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.25);
+    og.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+    og.addColorStop(0.55, 'rgba(186, 230, 253, 0.68)');
+    og.addColorStop(0.82, 'rgba(56, 189, 248, 0.35)');
+    og.addColorStop(1, 'rgba(2, 132, 199, 0)');
+    ctx.fillStyle = og;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, r * (0.94 + Math.sin(tick * 0.7) * 0.05), 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ đại đao Cực Phẩm Murakumogiri (Tùng Vân Thiết)
+  function drawMurakumogiri(ctx, x, y, angle, scale, hakiOn) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Cán trường đao dài sọc đỏ-đen
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(-46, -2.5, 62, 5);
+    ctx.fillStyle = '#dc2626';
+    for (let sx = -38; sx < 10; sx += 12) ctx.fillRect(sx, -2.5, 5, 5);
+
+    // Vòng chắn vàng & tua đỏ
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(14, -7, 6, 14);
+
+    // Lưỡi đao cong lớn Murakumogiri
+    ctx.fillStyle = hakiOn ? '#18181b' : '#f1f5f9';
+    ctx.strokeStyle = hakiOn ? '#ef4444' : '#334155';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(20, -4);
+    ctx.quadraticCurveTo(44, -14, 58, 0);
+    ctx.quadraticCurveTo(44, 12, 20, 4);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    if (hakiOn) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(24, -2); ctx.quadraticCurveTo(42, -8, 54, 0); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  registerStrawHat('whitebeard_v2', {
+    name: 'RÂU TRẮNG V2 (ĐỈNH CAO)',
+    shortName: 'WB V2',
+    role: 'Tứ Hoàng · Địa Chấn & Haki',
+    themeColor: '#f8fafc',
+    secondaryColor: '#dc2626',
+    speed: 5.5, jumpForce: 13.6, maxHp: 145,
+    skillLabels: { k: '💥 KAISHIN', u: '⚡ HAKI TRẢM', i: '🌍 ĐỊA CHẤN' },
+    ultMeta: {
+      title: 'GURA GURA OGI: TENCHI MEIDO!!',
+      shortTitle: 'Thiên Địa Minh Động',
+      subtitle: 'NGƯỜI ĐÀN ÔNG MẠNH NHẤT THẾ GIỚI · HAKI BÁ VƯƠNG & ĐỊA CHẤN',
+      bg1: '#0f172a', bg2: '#ef4444'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Khí thế Râu Trắng V2: tia sáng nứt không gian & sét Haki Bá Vương đen-đỏ khi đủ MP!
+      if (f.mp >= 70 && f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 48,
+          f.y - 32 - Math.random() * 62,
+          Math.random() < 0.5 ? '#ef4444' : '#ffffff',
+          2, 2.5
+        );
+      } else if (f.animTick % 8 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 40,
+          f.y - 34 - Math.random() * 48,
+          Math.random() < 0.6 ? '#e0f2fe' : '#facc15',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Quake Step — Bước chân chấn động để lại bóng mờ & tia Haki đỏ-trắng!
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushQuakeGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 10, '#e0f2fe', 3, 3.6);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 34, '#ef4444', 2, 3.0);
+      }
+
+      // 3. Chiêu K (Kaishin): Bóp nứt không gian 260px gắn Rạn Nứt Địa Chấn & hất tung!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 265 && opp.state !== 'guard') {
+          opp.vx *= 0.15;
+          f.quakeDebuff = { x: opp.x, y: opp.y - 44, life: 92 };
+          api.spawnParticles(opp.x, opp.y - 44, '#e0f2fe', 18, 6.8);
+          api.addFloatText(opp.x, opp.y - 112, '💥 NỨT KHÔNG GIAN!', '#bae6fd', 13);
+        }
+      }
+
+      // 4. Chiêu U (Haki Murakumogiri): Chấn động xoay 5 hit kéo nhẹ mục tiêu vào giữa tâm!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 70;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 156 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.27, 7.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushQuakeFx(f, { type: 'hakiStorm', x: focusX, y: f.y - 46, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 46, f.stateTick % 8 === 0 ? '#ef4444' : '#e0f2fe', 6, 5.8);
+        }
+      }
+
+      // 5. Nội tại Rạn Nứt Địa Chấn (Quake Shatter): Làm chậm nhẹ đối thủ & rơi mảnh kính ánh sáng!
+      if (f.quakeDebuff && f.quakeDebuff.life > 0) {
+        f.quakeDebuff.life--;
+        f.quakeDebuff.x = opp.x;
+        f.quakeDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.7;
+        if (f.quakeDebuff.life % 9 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 30,
+            opp.y - 26 - Math.random() * 44,
+            Math.random() < 0.55 ? '#ffffff' : '#7dd3fc',
+            2, 2.6
+          );
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng địa chấn
+      if (f.wbGhosts && f.wbGhosts.length) {
+        for (let i = f.wbGhosts.length - 1; i >= 0; i--) {
+          f.wbGhosts[i].life--;
+          if (f.wbGhosts[i].life <= 0) f.wbGhosts.splice(i, 1);
+        }
+      }
+      if (f.wbV2Fx && f.wbV2Fx.length) {
+        for (let i = f.wbV2Fx.length - 1; i >= 0; i--) {
+          f.wbV2Fx[i].life--;
+          if (f.wbV2Fx[i].life <= 0) f.wbV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ, mạng lưới nứt kính Rạn Nứt Địa Chấn, sóng Haki Bá Vương & Kaishin!
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh bước chân chấn động khi lướt (L)
+      if (f.wbGhosts && f.wbGhosts.length) {
+        f.wbGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.5;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(-20, -84, 40, 82);
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-22, -74, 12, 58); // dải áo choàng Tứ Hoàng đỏ
+          ctx.restore();
+        });
+      }
+
+      // 2. Vết nứt kính không gian bám quanh đối thủ dính Rạn Nứt Địa Chấn
+      if (f.quakeDebuff && f.quakeDebuff.life > 0) {
+        const qd = f.quakeDebuff;
+        const a = Math.min(1, qd.life / 16);
+        drawQuakeCracks(ctx, qd.x, qd.y, 38, 7, a * 0.85);
+      }
+
+      // 3. Các hiệu ứng Gura Gura & Haki Bá Vương trên sân đấu
+      if (!f.wbV2Fx || !f.wbV2Fx.length) return;
+      f.wbV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'bisentoArc') {
+          // Vệt quét đại đao Murakumogiri bọc Haki Bá Vương (J1/J2)
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 18 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 74 + prog * 18, -1.0, 0.95); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 74 + prog * 18, -0.95, 0.9); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.arc(4, 0, 74 + prog * 18, -0.82, 0.8); ctx.stroke();
+          if (a > 0.35) drawBolt(ctx, 18, -46, 86, 28, '#ef4444', 3.5, 14);
+        } else if (fx.type === 'guraPunch') {
+          // GURA PUNCH (J3): Vết nứt kính không gian bùng nổ đẩy vừa tầm nối chiêu!
+          const cx = fx.x + fx.dir * (56 + prog * 44);
+          drawQuakeCracks(ctx, cx, fx.y, 44 + prog * 54, 10, a);
+          drawTremorOrb(ctx, fx.x + fx.dir * 38, fx.y, 26 + prog * 16, f.animTick);
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(cx, GROUND_Y, 46 + prog * 68, 12 + prog * 16, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'kaishin') {
+          // KAISHIN (Chiêu K): Cú đấm nứt không gian xuyên ngang 260px như kính vỡ!
+          const cx = fx.x + fx.dir * (48 + prog * 175);
+          drawQuakeCracks(ctx, fx.x + fx.dir * 42, fx.y, 48 + prog * 36, 9, a);
+          drawQuakeCracks(ctx, cx, fx.y, 58 + prog * 56, 12, a);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 22 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(cx + fx.dir * 30, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(cx + fx.dir * 30, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(cx + fx.dir * 30, fx.y); ctx.stroke();
+          if (a > 0.3) {
+            drawBolt(ctx, fx.x, fx.y - 12, cx, fx.y + 18, '#ef4444', 4, 18);
+          }
+        } else if (fx.type === 'hakiStorm') {
+          // HAKI MURAKUMOGIRI (Chiêu U): Bão đại đao chấn động + sét Bá Vương đen-đỏ!
+          const r = 64 + prog * 34;
+          drawQuakeCracks(ctx, fx.x, fx.y, r * 0.92, 9, a * 0.85);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 11 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r, r * 0.48, -0.15, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.9, r * 0.42, 0.2, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, fx.y, r * 0.72, r * 0.34, 0, 0, Math.PI * 2); ctx.stroke();
+          if (f.animTick % 2 === 0) {
+            drawBolt(ctx, fx.x - r, fx.y - 24, fx.x + r, fx.y + 24, '#09090b', 5.5, 16);
+            drawBolt(ctx, fx.x - r, fx.y - 24, fx.x + r, fx.y + 24, '#ef4444', 2.8, 16);
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Quét ngang đại đao Murakumogiri bọc Haki tầm rộng giữ sát mục tiêu
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 9, reach: 116, lunge: 2.4, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushQuakeFx(f, { type: 'bisentoArc', x: f.x + f.facing * 18, y: f.y - 48, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      // J2: Hất chéo Murakumogiri tia sét Haki Bá Vương nâng nhẹ lên không
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 11, reach: 126, lunge: 3.4, kbX: 2.0, kbY: -4.5, mpGain: 10, hitstop: 4, shake: 5, next: 'attack3',
+        onStart(f) {
+          pushQuakeFx(f, { type: 'bisentoArc', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      // J3: GURA PUNCH — Đấm quả cầu chấn động làm nứt không gian, đẩy vừa tầm nối K/U & gắn Rạn Nứt!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 17, reach: 146, lunge: 5.5, kbX: 6.6, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 8, next: null,
+        onStart(f, opp, api) {
+          pushQuakeFx(f, { type: 'guraPunch', x: f.x, y: f.y - 48, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 68, f.y - 48, '#e0f2fe', 18, 6.4);
+          if (Math.abs(opp.x - f.x) < 175 && opp.state !== 'guard') {
+            f.quakeDebuff = { x: opp.x, y: opp.y - 44, life: 88 };
+          }
+        }
+      },
+
+      // K: KAISHIN (Đấm Nứt Không Gian) — Phóng chấn động kính vỡ xuyên 260px, gắn Rạn Nứt & hất tung, nối thẳng J1!
+      skill1: {
+        dur: 20, active: [5, 14], dmg: 19, reach: 260, kbX: 1.2, kbY: -7.2, mpCost: 20, mpGain: 6,
+        hitstop: 7, shake: 8, next: 'attack1',
+        label: '💥 KAISHIN: ĐỊA CHẤN!!',
+        onStart(f, opp, api) {
+          pushQuakeFx(f, { type: 'kaishin', x: f.x + f.facing * 22, y: f.y - 48, dir: f.facing, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 44, f.y - 48, '#e0f2fe', 20, 6.8);
+          api.SFX.dash();
+        }
+      },
+
+      // U: HAKI MURAKUMOGIRI (Bá Vương Trảm) — Đại đao chấn động & sét Haki đỏ-đen 5 hit hút chặt đối thủ!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 6, reach: 158, lunge: 4.8, kbX: 1.1, kbY: -3.4,
+        mpCost: 34, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '⚡ HAKI MURAKUMOGIRI!!',
+        onStart(f, opp, api) {
+          pushQuakeFx(f, { type: 'hakiStorm', x: f.x + f.facing * 70, y: f.y - 46, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 68, f.y - 46, '#ef4444', 18, 6.6);
+        }
+      },
+
+      // I: GURA GURA OGI: TENCHI MEIDO (Thiên Địa Minh Động)!
+      ult: { dmg: 62, kbX: 27, kbY: -13, mpCost: 70, ultDuration: 128, hitFrames: [60, 72, 84, 96, 114] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang chấn động trắng-đỏ Tứ Hoàng
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+      // Mái tóc vàng bồng bềnh thời ĐỈNH CAO (Prime Whitebeard V2!)
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(10, 6, 44, 16);
+      ctx.fillRect(8, 16, 10, 22);
+      ctx.fillRect(46, 16, 10, 22);
+      // Khuôn mặt góc cạnh uy nghi + Hàm vuông khỏe khoắn
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(16, 18, 32, 28);
+      // Đôi chân mày vàng & ánh mắt sắc lẹm đầy bá khí
+      ctx.fillStyle = '#ca8a04'; ctx.fillRect(18, 22, 11, 3.5); ctx.fillRect(35, 22, 11, 3.5);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(20, 27, 7, 4); ctx.fillRect(37, 27, 7, 4);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 28, 3, 2); ctx.fillRect(39, 28, 3, 2);
+      // BỘ RÂU LƯỠI LIỀM TRẮNG HUYỀN THOẠI VƯỢT RA NGOÀI KHUNG MẶT!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(4, 29);
+      ctx.quadraticCurveTo(32, 46, 60, 29);
+      ctx.quadraticCurveTo(46, 49, 32, 42);
+      ctx.quadraticCurveTo(18, 49, 4, 29);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Áo choàng Tứ Hoàng trắng viền đỏ & cầu vai vàng đồ sộ!
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 47, 56, 17);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(4, 47, 14, 17); ctx.fillRect(46, 47, 14, 17);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(4, 46, 14, 5); ctx.fillRect(46, 46, 14, 5);
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(22, 47, 20, 17);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.13) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.4) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.4) * 12) : 0;
+      const capeWave = Math.round(Math.sin(t * 0.2) * 6);
+      const hakiOn = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+
+      // 1. Áo choàng Tứ Hoàng trắng khổng lồ lót đỏ bay sau vai!
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(-14, -74 + bob);
+      ctx.lineTo(-38 - capeWave, -10 + bob);
+      ctx.lineTo(-8, -14 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-38 - capeWave, -10 + bob); ctx.lineTo(-8, -14 + bob); ctx.stroke();
+
+      // 2. Dáng vóc khổng lồ cao lớn vạm vỡ nhất game (tới -96px)!
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-13 - leg, -28 + bob, 11, 28); ctx.fillRect(3 + leg, -28 + bob, 11, 28);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-15, -36 + bob, 30, 10); // đai lưng đỏ Tứ Hoàng
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(-17, -72 + bob, 34, 36); // ngực trần cơ bắp đồ sộ
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-20, -76 + bob, 11, 7); ctx.fillRect(9, -76 + bob, 11, 7); // cầu vai vàng
+
+      // 3. Đầu uy nghi + TÓC VÀNG ĐỈNH CAO + RÂU LƯỠI LIỀM TRẮNG VĨ ĐẠI!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(-11, -92 + bob, 22, 20);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-16, -96 + bob, 28, 8);  // tóc vàng đỉnh cao
+      ctx.fillRect(-17, -89 + bob, 10, 18); // đuôi tóc vàng sau gáy
+      ctx.fillStyle = '#09090b'; ctx.fillRect(4, -84 + bob, 5, 3); // ánh mắt sắc lẹm
+
+      // Bộ râu lưỡi liềm trắng đặc trưng nhô ngang uy phong!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -76 + bob);
+      ctx.quadraticCurveTo(10, -73 + bob, 24, -82 + bob);
+      ctx.quadraticCurveTo(14, -69 + bob, -4, -74 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // 4. Vũ khí: Đại đao Murakumogiri & Quả cầu chấn động trắng-xanh khi tung đòn!
+      if (f.state === 'skill1' || f.state === 'attack3') {
+        drawMurakumogiri(ctx, -18, -56 + bob, -1.05, 1.05, true);
+        // Nắm đấm bọc quả cầu chấn động Gura Gura
+        ctx.fillStyle = '#f1c29b'; ctx.fillRect(12, -62 + bob, 28, 12);
+        drawTremorOrb(ctx, 44, -56 + bob, 15, t);
+      } else if (f.state === 'skill2') {
+        drawMurakumogiri(ctx, 18, -54 + bob, Math.sin(t * 0.9) * 0.9, 1.15, true);
+      } else if (hakiOn) {
+        drawMurakumogiri(ctx, 22, -56 + bob, -0.15 + Math.sin(t * 0.5) * 0.25, 1.12,  true);
+      } else {
+        drawMurakumogiri(ctx, -8, -52 + bob, -1.15, 1.02, f.mp >= 70);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt RÂU TRẮNG V2 (ĐỈNH CAO) + 2 Quả Cầu Chấn Động & Sét Haki Bá Vương đen-đỏ!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#334155'); g.addColorStop(0.55, '#0f172a'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(224,242,254,0.48)', 38);
+
+        // Vết nứt kính không gian nền & tia sét Haki Bá Vương đỏ-đen!
+        drawQuakeCracks(ctx, W / 2, H / 2, 210 + cp * 60, 12, 0.55);
+        for (let i = 0; i < 8; i++) {
+          const ex = i % 2 ? 12 : W - 12;
+          const ey = 28 + i * 50;
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#09090b', 7.5, 24);
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#ef4444', 3.5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Vai rộng khổng lồ & Áo choàng Tứ Hoàng trắng viền đỏ + Cầu vai vàng!
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-195, 165); ctx.lineTo(-145, 36); ctx.lineTo(145, 36); ctx.lineTo(195, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-150, 42, 42, 125); ctx.fillRect(108, 42, 42, 125);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-158, 28, 54, 24); ctx.strokeRect(-158, 28, 54, 24);
+        ctx.fillRect(104, 28, 54, 24); ctx.strokeRect(104, 28, 54, 24);
+        ctx.fillStyle = '#e5b899'; ctx.fillRect(-72, 42, 144, 124); ctx.strokeRect(-72, 42, 144, 124);
+
+        // Mái tóc vàng bồng bềnh thời ĐỈNH CAO!
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(-98, 22); ctx.lineTo(-110, -56); ctx.lineTo(-68, -118); ctx.lineTo(0, -128);
+        ctx.lineTo(68, -118); ctx.lineTo(110, -56); ctx.lineTo(98, 22);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt góc cạnh cel-shaded + Ánh mắt quyết đoán rực sáng!
+        ctx.fillStyle = '#f1c29b';
+        ctx.beginPath(); ctx.moveTo(-66, -68); ctx.lineTo(66, -68); ctx.lineTo(58, 48); ctx.lineTo(0, 72); ctx.lineTo(-58, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ca8a04';
+        ctx.fillRect(-52, -40, 38, 10); ctx.fillRect(14, -40, 38, 10);
+        [-28, 28].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, -20, 16, 8.5, ex < 0 ? 0.12 : -0.12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ex, -20, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ex, -20, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(239,68,68,0.85)'; ctx.fillRect(-215, -22, 430, 4);
+
+        // Nụ cười Gurarara & BỘ RÂU LƯỠI LIỀM TRẮNG VĨ ĐẠI XẺ NGANG MÀN HÌNH!
+        ctx.fillStyle = '#450a0a'; ctx.fillRect(-34, 18, 68, 26); ctx.strokeRect(-34, 18, 68, 26);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-30, 20, 60, 8); ctx.fillRect(-30, 35, 60, 7);
+
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-185, -18);
+        ctx.quadraticCurveTo(-78, 30, 0, 8);
+        ctx.quadraticCurveTo(78, 30, 185, -18);
+        ctx.quadraticCurveTo(96, 56, 0, 28);
+        ctx.quadraticCurveTo(-96, 56, -185, -18);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Hai quả cầu chấn động trắng-xanh tụ hai bên nắm đấm (Shima Yurashi!)
+        drawTremorOrb(ctx, -118, 96, 28 + cp * 18, tick);
+        drawTremorOrb(ctx, 118, 96, 28 + cp * 18, tick);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'GURA GURA OGI: TENCHI MEIDO!!', 'GURARARA · TA LÀ RÂU TRẮNG!!', '#f8fafc', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-ĐỎ NỨT KÍNH TOÀN MÀN HÌNH
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#e0f2fe', 'burst'); return; }
+
+      // CẢNH 3: NẮM XÉ NGHIÊNG BẦU TRỜI (SHIMA YURASHI) -> ĐẠI CHẤN ĐỘNG VỠ KÍNH TOÀN SÂN!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        // Hiệu ứng cả không gian bị bẻ nghiêng rạn nứt dữ dội!
+        ctx.save();
+        ctx.translate(W / 2, H / 2);
+        ctx.rotate(Math.sin(sp * Math.PI) * 0.14);
+        ctx.translate(-W / 2, -H / 2);
+
+        drawQuakeCracks(ctx, W * 0.25, H * 0.35, 115 + sp * 95, 10, 0.92);
+        drawQuakeCracks(ctx, W * 0.75, H * 0.35, 115 + sp * 95, 10, 0.92);
+        drawQuakeCracks(ctx, tx, ty, 85 + sp * 120, 12, 0.95);
+
+        // Sóng biển xanh đậm cuộn nghiêng lên theo vết nứt
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(0, 386); ctx.quadraticCurveTo(tx, 220 - sp * 120, W, 340); ctx.lineTo(W, 420); ctx.lineTo(0, 420);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // Tia sét Haki Bá Vương đen-đỏ xé ngang không gian!
+        drawBolt(ctx, 20, 40, W - 20, H - 60, '#09090b', 9, 26);
+        drawBolt(ctx, 20, 40, W - 20, H - 60, '#ef4444', 4.5, 26);
+        ANIME_FX.banner(ctx, W, H, 'SHIMA YURASHI!!', 'NẮM XÉ ĐẠI DƯƠNG — LẬT NGHIÊNG THẾ GIỚI', '#bae6fd', sp);
+      } else {
+        // KÍCH NỔ ĐẠI CHẤN ĐỘNG & ĐẠI ĐAO MURAKUMOGIRI NỨT VỤN MÀN HÌNH!
+        const ep = (fp - 0.44) / 0.56;
+        const r = 155 + ep * 310;
+
+        // Cột năng lượng chấn động trắng-xanh & Haki đỏ-đen
+        const bg = ctx.createRadialGradient(tx, 255, 22, tx, 255, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.32, '#e0f2fe');
+        bg.addColorStop(0.62, 'rgba(56, 189, 248, 0.85)');
+        bg.addColorStop(0.86, 'rgba(220, 38, 38, 0.6)');
+        bg.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 255, r, 0, Math.PI * 2); ctx.fill();
+
+        // Mạng nhện kính vỡ khổng lồ bao trùm toàn màn hình!
+        drawQuakeCracks(ctx, tx, 245, 210 + ep * 210, 16, Math.max(0.2, 1 - ep * 0.55));
+
+        // Bão sét Haki Bá Vương đen-đỏ tỏa ra từ tâm địa chấn
+        for (let b = 0; b < 10; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 22 + b * 40;
+          drawBolt(ctx, tx, 245, bx, by, '#09090b', 8.5, 28);
+          drawBolt(ctx, tx, 245, bx, by, b % 2 ? '#ef4444' : '#ffffff', 4, 28);
+        }
+
+        // Sóng xung kích kép nứt toác mặt sàn đấu
+        ctx.strokeStyle = `rgba(255, 255, 255, ${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(239, 68, 68, ${1 - ep})`; ctx.lineWidth = 10 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 70 + ep * 410, 20 + ep * 56, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#bae6fd', 32);
+
+        ANIME_FX.banner(ctx, W, H, 'THIÊN ĐỊA MINH ĐỘNG!!', 'ONE PIECE LÀ CÓ THẬT!!', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
