@@ -14156,6 +14156,951 @@ registerStrawHat('katakuri', {
 
   registerStrawHat('kaido_v2', kaidoDef);
 })();
+ // -------------------------------------------------------------------------
+// 44. YAMATO V2 (CÔNG CHÚA ONI) — SONG DẠNG: NHÂN HÌNH & THẦN LANG OKUCHI NO MAKAMI
+// Đổi dạng: Phím [O] hoặc nhấn giữ Thủ [S / ↓] ~0.55 giây (tự đổi chiêu + Ulti!)
+// -------------------------------------------------------------------------
+(function registerYamatoV2() {
+  const TRANSFORM_STATES = ['idle', 'run', 'jump', 'fall', 'dash', 'guard'];
+
+  // Đăng ký phím [O] một lần duy nhất để đổi dạng tức thì
+  if (typeof window !== 'undefined' && !window.__yamatoV2KeyBound) {
+    window.__yamatoV2KeyBound = true;
+    window.__yamatoV2TransformAt = 0;
+    window.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.code === 'KeyO' || e.key === 'o' || e.key === 'O') {
+        window.__yamatoV2TransformAt = Date.now();
+      }
+    });
+  }
+
+  function replaceProps(dest, src) {
+    for (const k in dest) delete dest[k];
+    Object.assign(dest, src);
+  }
+
+  function pushYamatoFx(f, fx) {
+    if (!f.yamatoV2Fx) f.yamatoV2Fx = [];
+    f.yamatoV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushYamatoGhost(f, x, y, facing, form) {
+    if (!f.yamatoGhosts) f.yamatoGhosts = [];
+    f.yamatoGhosts.push({ x, y, facing, form, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ tinh thể băng sắc nhọn (Namuji Hyoga / Kagamiyama / Himorogiri)
+  function drawIceCrystal(ctx, x, y, r, rot, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = a;
+
+    ctx.fillStyle = '#bae6fd';
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r * 0.44, -r * 0.15);
+    ctx.lineTo(r * 0.28, r * 0.85);
+    ctx.lineTo(-r * 0.28, r * 0.85);
+    ctx.lineTo(-r * 0.44, -r * 0.15);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Mặt phản quang trắng băng
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.9);
+    ctx.lineTo(r * 0.2, -r * 0.12);
+    ctx.lineTo(0, r * 0.6);
+    ctx.lineTo(-r * 0.18, -r * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Vẽ dải mây thần băng giá (Hagoromo) lơ lửng sau vai Yamato Thần Lang
+  function drawHagoromo(ctx, x, y, scale, tick, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = a;
+
+    const wave = Math.sin(tick * 0.18) * 5;
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-28, 18 + wave);
+    ctx.bezierCurveTo(-48, -18 - wave, -16, -42, 0, -28);
+    ctx.bezierCurveTo(18, -16, 40, -28 + wave, 34, 12 - wave);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-28, 18 + wave);
+    ctx.bezierCurveTo(-48, -18 - wave, -16, -42, 0, -28);
+    ctx.bezierCurveTo(18, -16, 40, -28 + wave, 34, 12 - wave);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vẽ ấn lục giác băng giá (Kagamiyama / Frost Debuff)
+  function drawFrostRing(ctx, x, y, r, tick, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tick * 0.04);
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const ang = (i * Math.PI) / 3;
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath(); ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i++) {
+      const ang = (i * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(-Math.cos(ang) * r * 1.15, -Math.sin(ang) * r * 1.15);
+      ctx.lineTo(Math.cos(ang) * r * 1.15, Math.sin(ang) * r * 1.15);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ chùy sắt gai Takeru (bọc Haki Bá Vương đỏ-đen hoặc Băng Giá xanh-trắng)
+  function drawTakeru(ctx, x, y, angle, scale, auraMode) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+
+    // Tay cầm quấn đỏ-tím
+    ctx.fillStyle = '#7e22ce';
+    ctx.fillRect(-30, -3, 24, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-8, -5.5, 5, 11);
+
+    // Thân chùy thép Takeru
+    const isIce = auraMode === 'ice';
+    const isHaki = auraMode === 'haki';
+    ctx.fillStyle = isIce ? '#0369a1' : (isHaki ? '#09090b' : '#3b1f0b');
+    ctx.strokeStyle = isIce ? '#e0f2fe' : (isHaki ? '#ef4444' : '#64748b');
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-3, -7.5, 58, 15, 7);
+    ctx.fill(); ctx.stroke();
+
+    // Gai dọc thân chùy (gai băng nhọn nếu đang ở Dạng Thần Lang!)
+    ctx.fillStyle = isIce ? '#e0f2fe' : (isHaki ? '#fca5a5' : '#cbd5e1');
+    for (let sx = 6; sx <= 48; sx += 10) {
+      const h = isIce ? 8 : 6;
+      ctx.beginPath(); ctx.moveTo(sx - 2.5, -7.5); ctx.lineTo(sx, -7.5 - h); ctx.lineTo(sx + 2.5, -7.5); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx - 2.5, 7.5); ctx.lineTo(sx, 7.5 + h); ctx.lineTo(sx + 2.5, 7.5); ctx.closePath(); ctx.fill();
+    }
+
+    if (isHaki || isIce) {
+      ctx.strokeStyle = isIce ? '#38bdf8' : '#ef4444';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.roundRect(-5, -10.5, 62, 21, 9); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Hai bộ cấu hình tách biệt: Nhân Hình (Haki Bá Vương) & Bán Hoàn Chỉnh (Thần Lang Băng Giá)
+  const HUMAN_CONFIG = {
+    speed: 6.4, jumpForce: 14.9,
+    themeColor: '#dc2626', secondaryColor: '#2dd4bf',
+    skillLabels: { k: '🏹 NARIKABURA', u: '⚡ LÔI MINH', i: '🐍 BẠCH XÀ' },
+    ultMeta: {
+      title: 'SHINSOKU: HAKUJAKU!!',
+      shortTitle: 'Thần Túc Bạch Xà',
+      subtitle: 'YAMATO V2 · DẠNG NHÂN HÌNH — HAKI BÁ VƯƠNG & CHÙY TAKERU',
+      bg1: '#7f1d1d', bg2: '#2dd4bf'
+    },
+    moves: {
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 8, reach: 112, lunge: 2.8, kbX: 1.8, kbY: -1.6, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushYamatoFx(f, { type: 'clubArc', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, life: 12, maxLife: 12 });
+        }
+      },
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 10, reach: 124, lunge: 3.5, kbX: 2.0, kbY: -4.6, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushYamatoFx(f, { type: 'upSlash', x: f.x + f.facing * 26, y: f.y - 48, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      attack3: {
+        dur: 19, active: [5, 13], dmg: 16, reach: 142, lunge: 5.2, kbX: 6.2, kbY: -5.6, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushYamatoFx(f, { type: 'hakiBurst', x: f.x + f.facing * 60, y: f.y - 46, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#ef4444', 16, 6.2);
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#2dd4bf', 12, 5.8);
+          if (Math.abs(opp.x - f.x) < 170 && opp.state !== 'guard') {
+            f.yamatoDebuff = { kind: 'haki', x: opp.x, y: opp.y - 44, life: 88 };
+          }
+        }
+      },
+      skill1: {
+        dur: 19, active: [4, 14], dmg: 18, reach: 270, lunge: 2.0, kbX: 1.6, kbY: -6.8, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '🏹 NARIKABURA!!',
+        onStart(f, opp, api) {
+          pushYamatoFx(f, { type: 'narikabura', x: f.x + f.facing * 28, y: f.y - 48, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#2dd4bf', 18, 6.4);
+          api.SFX.dash();
+        }
+      },
+      skill2: {
+        dur: 27, active: [4, 24], dmg: 6, reach: 152, lunge: 5.2, kbX: 1.0, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 7, multiHit: 4, next: 'attack1',
+        label: '⚡ RAIMEI HAKKE!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 46;
+          pushYamatoGhost(f, f.x, f.y, f.facing, 'human');
+          const dx = opp.x - f.x;
+          if (Math.abs(dx) <= 220) {
+            f.x = Math.max(48, Math.min(api.W - 48, opp.x - (dx >= 0 ? 1 : -1) * 56));
+            f.facing = opp.x >= f.x ? 1 : -1;
+          }
+          pushYamatoFx(f, { type: 'raimeiTrail', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 46, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 44, f.y - 46, '#ef4444', 18, 6.8);
+          api.SFX.dash();
+        }
+      },
+      ult: { dmg: 60, kbX: 26, kbY: -13, mpCost: 70, ultDuration: 128, hitFrames: [58, 70, 82, 96, 114] }
+    }
+  };
+
+  const WOLF_CONFIG = {
+    speed: 6.0, jumpForce: 15.6,
+    themeColor: '#06b6d4', secondaryColor: '#e0f2fe',
+    skillLabels: { k: '❄️ NAMUJI HYOGA', u: '💎 KAGAMIYAMA', i: '🧊 VẠN BĂNG' },
+    ultMeta: {
+      title: 'HIMOROGIRI: VẠN BĂNG TRẢM!!',
+      shortTitle: 'Hallowed Glacier',
+      subtitle: 'YAMATO V2 · THẦN LANG OKUCHI NO MAKAMI & BĂNG GIÁ WANO',
+      bg1: '#0c4a6e', bg2: '#e0f2fe'
+    },
+    moves: {
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 8, reach: 116, lunge: 2.8, kbX: 1.8, kbY: -1.6, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushYamatoFx(f, { type: 'frostClaw', x: f.x + f.facing * 26, y: f.y - 48, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 10, reach: 128, lunge: 3.4, kbX: 2.0, kbY: -4.8, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushYamatoFx(f, { type: 'iceArc', x: f.x + f.facing * 28, y: f.y - 48, dir: f.facing, life: 13, maxLife: 13 });
+        }
+      },
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 16, reach: 152, lunge: 4.4, kbX: 6.4, kbY: -5.4, mpGain: 13, hitstop: 6, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushYamatoFx(f, { type: 'glacierSpike', x: f.x + f.facing * 72, y: api.GROUND_Y, dir: f.facing, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 76, f.y - 42, '#bae6fd', 18, 6.4);
+          if (Math.abs(opp.x - f.x) < 180 && opp.state !== 'guard') {
+            f.yamatoDebuff = { kind: 'frost', x: opp.x, y: opp.y - 44, life: 104 };
+          }
+        }
+      },
+      skill1: {
+        dur: 22, active: [5, 16], dmg: 19, reach: 335, lunge: 0, kbX: 2.8, kbY: -5.6, mpCost: 22, mpGain: 6,
+        hitstop: 6, shake: 8, next: 'attack1',
+        label: '❄️ NAMUJI HYOGA!!',
+        onStart(f, opp, api) {
+          pushYamatoFx(f, { type: 'hyogaBeam', x: f.x + f.facing * 32, y: f.y - 54, dir: f.facing, life: 22, maxLife: 22 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 54, '#e0f2fe', 20, 6.8);
+          api.spawnParticles(f.x + f.facing * 120, f.y - 50, '#38bdf8', 14, 6.2);
+          api.SFX.dash();
+        }
+      },
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 6, reach: 235, lunge: 1.5, kbX: 1.5, kbY: -3.5,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '💎 KAGAMIYAMA!!',
+        onStart(f, opp, api) {
+          pushYamatoFx(f, { type: 'iceMirror', x: f.x, y: f.y - 46, dir: f.facing, life: 24, maxLife: 24 });
+          pushYamatoFx(f, { type: 'iceLance', x: f.x + f.facing * 42, y: f.y - 50, dir: f.facing, life: 15, maxLife: 15 });
+          api.spawnParticles(f.x + f.facing * 52, f.y - 48, '#bae6fd', 18, 6.4);
+        }
+      },
+      ult: { dmg: 64, kbX: 27, kbY: -14, mpCost: 70, ultDuration: 132, hitFrames: [56, 70, 84, 98, 116] }
+    }
+  };
+
+  let yamatoDef = null;
+
+  function applyFormConfig(mode) {
+    if (!yamatoDef) return;
+    const cfg = mode === 'wolf' ? WOLF_CONFIG : HUMAN_CONFIG;
+    yamatoDef.speed = cfg.speed;
+    yamatoDef.jumpForce = cfg.jumpForce;
+    yamatoDef.themeColor = cfg.themeColor;
+    yamatoDef.secondaryColor = cfg.secondaryColor;
+    replaceProps(yamatoDef.skillLabels, cfg.skillLabels);
+    replaceProps(yamatoDef.ultMeta, cfg.ultMeta);
+    ['attack1', 'attack2', 'attack3', 'skill1', 'skill2', 'ult'].forEach(k => {
+      replaceProps(yamatoDef.moves[k], cfg.moves[k]);
+    });
+  }
+
+  function switchYamatoForm(f, api) {
+    const nextMode = f.yamatoForm === 'wolf' ? 'human' : 'wolf';
+    f.yamatoForm = nextMode;
+    f.formCd = 36;
+    f.guardHold = 0;
+    f.transformQueued = 0;
+    applyFormConfig(nextMode);
+
+    pushYamatoFx(f, { type: 'transform', x: f.x, y: f.y - 46, mode: nextMode, life: 22, maxLife: 22 });
+    if (nextMode === 'wolf') {
+      api.spawnParticles(f.x, f.y - 48, '#38bdf8', 24, 7.2);
+      api.spawnParticles(f.x, f.y - 48, '#ffffff', 18, 6.8);
+      api.addFloatText(f.x, f.y - 118, '🐺 THẦN LANG: OKUCHI NO MAKAMI!!', '#7dd3fc', 14);
+    } else {
+      api.spawnParticles(f.x, f.y - 48, '#ef4444', 22, 7.0);
+      api.spawnParticles(f.x, f.y - 48, '#2dd4bf', 18, 6.4);
+      api.addFloatText(f.x, f.y - 118, '👹 NHÂN HÌNH: TAKERU HAKI!!', '#fca5a5', 14);
+    }
+    api.SFX.dash();
+  }
+
+  yamatoDef = {
+    name: 'YAMATO V2 (SONG DẠNG)',
+    shortName: 'YAMATO V2',
+    role: 'Thần Lang · Băng Giá & Haki',
+    themeColor: HUMAN_CONFIG.themeColor,
+    secondaryColor: HUMAN_CONFIG.secondaryColor,
+    speed: HUMAN_CONFIG.speed,
+    jumpForce: HUMAN_CONFIG.jumpForce,
+    maxHp: 142,
+    skillLabels: Object.assign({}, HUMAN_CONFIG.skillLabels),
+    ultMeta: Object.assign({}, HUMAN_CONFIG.ultMeta),
+
+    onTick(f, opp, api) {
+      if (!f.yamatoForm) {
+        f.yamatoForm = 'human';
+        applyFormConfig('human');
+      }
+      if (f.formCd > 0) f.formCd--;
+
+      // 1. Nhận tín hiệu đổi dạng qua phím [O] (bộ đệm 24 tick nếu bấm giữa combo)
+      if (typeof window !== 'undefined' && window.__yamatoV2TransformAt > 0) {
+        if (Date.now() - window.__yamatoV2TransformAt < 380) {
+          window.__yamatoV2TransformAt = 0;
+          f.transformQueued = 24;
+        } else {
+          window.__yamatoV2TransformAt = 0;
+        }
+      }
+      if (f.transformQueued > 0) {
+        f.transformQueued--;
+        if (f.formCd <= 0 && TRANSFORM_STATES.indexOf(f.state) !== -1) {
+          switchYamatoForm(f, api);
+        }
+      }
+
+      // 2. Cách đổi dạng thứ 2 (độc lập tuyệt đối): Nhấn giữ Thủ [S / ↓] ~0.55 giây!
+      if (f.state === 'guard' && f.formCd <= 0) {
+        f.guardHold = (f.guardHold || 0) + 1;
+        if (f.guardHold >= 34) {
+          switchYamatoForm(f, api);
+        }
+      } else {
+        f.guardHold = 0;
+      }
+
+      const isWolf = f.yamatoForm === 'wolf';
+
+      // 3. Khí thế quanh thân: bông tuyết băng xanh-trắng (Thần Lang) / tia sét đỏ-ngọc (Nhân Hình)
+      if (f.animTick % 6 === 0) {
+        if (isWolf) {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 52,
+            f.y - 26 - Math.random() * 58,
+            Math.random() < 0.55 ? '#e0f2fe' : '#38bdf8',
+            1, 2.0
+          );
+        } else if (f.mp >= 70 || f.animTick % 12 === 0) {
+          api.spawnParticles(
+            f.x + (Math.random() - 0.5) * 44,
+            f.y - 28 - Math.random() * 56,
+            Math.random() < 0.55 ? '#ef4444' : '#2dd4bf',
+            f.mp >= 70 ? 2 : 1, 2.4
+          );
+        }
+      }
+
+      // 4. Lướt (L): Tàn ảnh Bạch Xà đỏ-ngọc / Hagoromo băng trắng-xanh
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushYamatoGhost(f, f.x, f.y, f.facing, f.yamatoForm);
+        api.spawnParticles(f.x - f.facing * 14, f.y - 32, isWolf ? '#bae6fd' : '#ef4444', 3, 3.2);
+      }
+
+      // 5. Xử lý hiệu ứng riêng từng chiêu
+      if (isWolf) {
+        // K (Namuji Hyoga): Khạc hơi thở băng tầm 335px & gắn Đóng Băng
+        if (f.state === 'skill1' && f.stateTick === 7) {
+          const dx = (opp.x - f.x) * f.facing;
+          if (dx > -10 && dx < 340 && opp.state !== 'guard') {
+            f.yamatoDebuff = { kind: 'frost', x: opp.x, y: opp.y - 44, life: 108 };
+            api.spawnParticles(opp.x, opp.y - 44, '#e0f2fe', 20, 6.8);
+            api.addFloatText(opp.x, opp.y - 110, '❄️ ĐÓNG BĂNG!!', '#7dd3fc', 13);
+          }
+        }
+        // U (Kagamiyama): Phóng 5 mũi gai băng tầm trung 235px
+        if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24 && f.stateTick % 5 === 0) {
+          pushYamatoFx(f, { type: 'iceLance', x: f.x + f.facing * 42, y: f.y - 52 + (Math.random() - 0.5) * 20, dir: f.facing, life: 14, maxLife: 14 });
+          api.spawnParticles(f.x + f.facing * 70, f.y - 52, '#38bdf8', 5, 5.2);
+        }
+      } else {
+        // K (Narikabura): Gắn Ấn Bá Vương tầm 270px
+        if (f.state === 'skill1' && f.stateTick === 6) {
+          const dx = (opp.x - f.x) * f.facing;
+          if (dx > -12 && dx < 275 && opp.state !== 'guard') {
+            f.yamatoDebuff = { kind: 'haki', x: opp.x, y: opp.y - 44, life: 92 };
+            api.spawnParticles(opp.x, opp.y - 44, '#ef4444', 18, 6.6);
+            api.addFloatText(opp.x, opp.y - 110, '⚡ ẤN BÁ VƯƠNG!', '#fca5a5', 13);
+          }
+        }
+        // U (Raimei Hakke): Lướt bão sét Haki 5 hit kéo nhẹ mục tiêu vào giữa tâm
+        if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 23) {
+          const focusX = f.x + f.facing * 64;
+          const dx = opp.x - focusX;
+          if (Math.abs(dx) < 150 && opp.state !== 'guard') {
+            opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.0);
+            opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+          }
+          if (f.stateTick % 4 === 0) {
+            pushYamatoFx(f, { type: 'hakiBurst', x: focusX, y: f.y - 46, dir: f.facing, life: 12, maxLife: 12 });
+            api.spawnParticles(focusX, f.y - 46, f.stateTick % 8 === 0 ? '#ef4444' : '#2dd4bf', 5, 5.6);
+          }
+        }
+      }
+
+      // 6. Nội tại debuff bám trên đối thủ (Đóng Băng làm chậm rõ hơn / Ấn Bá Vương nổ sét)
+      if (f.yamatoDebuff && f.yamatoDebuff.life > 0) {
+        f.yamatoDebuff.life--;
+        f.yamatoDebuff.x = opp.x;
+        f.yamatoDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') {
+          opp.vx *= f.yamatoDebuff.kind === 'frost' ? 0.56 : 0.72;
+        }
+        if (f.yamatoDebuff.life % 8 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 28,
+            opp.y - 24 - Math.random() * 42,
+            f.yamatoDebuff.kind === 'frost' ? '#bae6fd' : '#ef4444',
+            2, 2.4
+          );
+        }
+      }
+
+      // Cập nhật bóng mờ & hiệu ứng
+      if (f.yamatoGhosts && f.yamatoGhosts.length) {
+        for (let i = f.yamatoGhosts.length - 1; i >= 0; i--) {
+          f.yamatoGhosts[i].life--;
+          if (f.yamatoGhosts[i].life <= 0) f.yamatoGhosts.splice(i, 1);
+        }
+      }
+      if (f.yamatoV2Fx && f.yamatoV2Fx.length) {
+        for (let i = f.yamatoV2Fx.length - 1; i >= 0; i--) {
+          f.yamatoV2Fx[i].life--;
+          if (f.yamatoV2Fx[i].life <= 0) f.yamatoV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh lướt (Nhân Hình trắng-đỏ / Thần Lang xanh-băng)
+      if (f.yamatoGhosts && f.yamatoGhosts.length) {
+        f.yamatoGhosts.forEach(g => {
+          ctx.save();
+          ctx.globalAlpha = (g.life / g.maxLife) * 0.5;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          if (g.form === 'wolf') {
+            ctx.fillStyle = '#e0f2fe'; ctx.fillRect(-16, -84, 32, 82);
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.strokeRect(-16, -84, 32, 82);
+          } else {
+            ctx.fillStyle = '#dc2626'; ctx.fillRect(-15, -82, 30, 80);
+            ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 2.2; ctx.strokeRect(-15, -82, 30, 80);
+          }
+          ctx.restore();
+        });
+      }
+
+      // 2. Vòng sạc khi nhấn giữ Thủ [S / ↓] để đổi dạng!
+      if (f.guardHold && f.guardHold >= 8) {
+        const pct = Math.min(1, (f.guardHold - 8) / 26);
+        const col = f.yamatoForm === 'wolf' ? '#ef4444' : '#38bdf8';
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15,23,42,0.75)'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 52, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        ctx.strokeStyle = col; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 52, 42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#fef08a'; ctx.textAlign = 'center';
+        ctx.fillText(f.yamatoForm === 'wolf' ? 'VỀ NHÂN HÌNH...' : 'HÓA THẦN LANG...', f.x, f.y - 106);
+        ctx.restore();
+      }
+
+      // 3. Ấn Đóng Băng / Ấn Bá Vương trên mục tiêu
+      if (f.yamatoDebuff && f.yamatoDebuff.life > 0) {
+        const yd = f.yamatoDebuff;
+        const a = Math.min(1, yd.life / 16);
+        if (yd.kind === 'frost') {
+          drawFrostRing(ctx, yd.x, yd.y, 32, f.animTick, a * 0.9);
+          drawIceCrystal(ctx, yd.x - 20, yd.y + 18, 16, -0.3, a * 0.8);
+          drawIceCrystal(ctx, yd.x + 20, yd.y + 18, 16, 0.3, a * 0.8);
+        } else {
+          ctx.save();
+          ctx.globalAlpha = a * 0.9;
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.ellipse(yd.x, yd.y, 26, 36, 0, 0, Math.PI * 2); ctx.stroke();
+          if (f.animTick % 3 === 0) {
+            drawBolt(ctx, yd.x - 22, yd.y - 24, yd.x + 22, yd.y + 24, '#09090b', 4, 10);
+            drawBolt(ctx, yd.x - 22, yd.y - 24, yd.x + 22, yd.y + 24, '#ef4444', 2, 10);
+          }
+          ctx.restore();
+        }
+      }
+
+      // 4. Toàn bộ hiệu ứng chiêu thức & vụ nổ đổi dạng
+      if (!f.yamatoV2Fx || !f.yamatoV2Fx.length) return;
+      f.yamatoV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'transform') {
+          const toWolf = fx.mode === 'wolf';
+          const r = 34 + prog * 115;
+          ctx.strokeStyle = toWolf ? '#38bdf8' : '#ef4444'; ctx.lineWidth = 14 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = toWolf ? '#e0f2fe' : '#2dd4bf'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+          if (toWolf) {
+            drawIceCrystal(ctx, fx.x - r * 0.6, fx.y + 12, 32 * a, -0.45, a);
+            drawIceCrystal(ctx, fx.x + r * 0.6, fx.y + 12, 32 * a, 0.45, a);
+            drawFrostRing(ctx, fx.x, fx.y, r * 0.85, f.animTick, a * 0.8);
+          } else {
+            drawBolt(ctx, fx.x - r, fx.y - 34, fx.x + r, fx.y + 34, '#09090b', 7 * a, 18);
+            drawBolt(ctx, fx.x - r, fx.y - 34, fx.x + r, fx.y + 34, '#ef4444', 3.5 * a, 18);
+          }
+        } else if (fx.type === 'clubArc') {
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 16 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 68 + prog * 16, -0.95, 0.9); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 8 * a;
+          ctx.beginPath(); ctx.arc(2, 0, 68 + prog * 16, -0.88, 0.82); ctx.stroke();
+          ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.arc(4, 0, 68 + prog * 16, -0.78, 0.74); ctx.stroke();
+        } else if (fx.type === 'upSlash') {
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 12 * a;
+          ctx.beginPath(); ctx.arc(10, 12, 66 + prog * 22, -1.5, 0.25); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4.5 * a;
+          ctx.beginPath(); ctx.arc(10, 12, 58 + prog * 20, -1.4, 0.2); ctx.stroke();
+        } else if (fx.type === 'hakiBurst') {
+          const r = 34 + prog * 54;
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, r * 0.84, 0, Math.PI * 2); ctx.stroke();
+          drawBolt(ctx, fx.x - r, fx.y - 24, fx.x + r, fx.y + 24, '#ef4444', 4 * a, 16);
+          drawBolt(ctx, fx.x, fx.y - r, fx.x, fx.y + r, '#2dd4bf', 3 * a, 14);
+        } else if (fx.type === 'narikabura') {
+          // Mũi tên sóng xung kích Narikabura xuyên 270px!
+          const endX = fx.x + fx.dir * (255 * Math.min(1, prog * 3.1));
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 24 * a; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 12 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          drawBolt(ctx, fx.x, fx.y - 10, endX, fx.y + 10, '#2dd4bf', 4 * a, 16);
+          drawIceCrystal(ctx, endX, fx.y, 26 + prog * 18, fx.dir * Math.PI * 0.5, a);
+        } else if (fx.type === 'raimeiTrail') {
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = 22 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 10 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x1, fx.y1); ctx.lineTo(fx.x2, fx.y2); ctx.stroke();
+          drawBolt(ctx, fx.x1, fx.y1, fx.x2 + fx.dir * 38, fx.y2, '#2dd4bf', 4.5 * a, 18);
+        } else if (fx.type === 'frostClaw') {
+          const cx = fx.x + fx.dir * (22 + prog * 46);
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 8 * a;
+          [-12, 0, 12].forEach(oy => {
+            ctx.beginPath(); ctx.moveTo(cx - fx.dir * 26, fx.y + oy - 8); ctx.lineTo(cx + fx.dir * 22, fx.y + oy + 8); ctx.stroke();
+          });
+        } else if (fx.type === 'iceArc') {
+          ctx.translate(fx.x, fx.y); ctx.scale(fx.dir, 1);
+          ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 14 * a;
+          ctx.beginPath(); ctx.arc(0, 0, 70 + prog * 22, -1.0, 0.9); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.arc(4, 0, 68 + prog * 20, -0.9, 0.85); ctx.stroke();
+        } else if (fx.type === 'glacierSpike') {
+          drawIceCrystal(ctx, fx.x - 28, GROUND_Y - 36, 46 + prog * 18, -0.25, a);
+          drawIceCrystal(ctx, fx.x, GROUND_Y - 56, 68 + prog * 22, 0, a);
+          drawIceCrystal(ctx, fx.x + 28, GROUND_Y - 36, 46 + prog * 18, 0.25, a);
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 54 + prog * 56, 12 + prog * 10, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'hyogaBeam') {
+          // NAMUJI HYOGA — Chùm hơi thở Băng Hà siêu xa 335px (đối trọng Boro Breath!)
+          const endX = fx.x + fx.dir * (318 * Math.min(1, prog * 3.1));
+          const thick = (34 - prog * 12) * Math.min(1, a * 1.5);
+          ctx.strokeStyle = '#0369a1'; ctx.lineWidth = thick * 1.7; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = thick * 1.15;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = thick * 0.68;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = thick * 0.34;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y); ctx.lineTo(endX, fx.y); ctx.stroke();
+
+          drawIceCrystal(ctx, endX, fx.y, 44 + prog * 24, fx.dir * Math.PI * 0.5, a);
+          drawFrostRing(ctx, endX, fx.y, 38 + prog * 28, f.animTick, a * 0.9);
+        } else if (fx.type === 'iceMirror') {
+          // Vòng giáp gương băng Kagamiyama quanh người Yamato
+          drawFrostRing(ctx, fx.x, fx.y, 50 + prog * 14, f.animTick, a * 0.9);
+        } else if (fx.type === 'iceLance') {
+          const bx = fx.x + fx.dir * (20 + prog * 210);
+          drawIceCrystal(ctx, bx, fx.y, 26, fx.dir * Math.PI * 0.5, a);
+          ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3 * a;
+          ctx.beginPath(); ctx.moveTo(bx - fx.dir * 38, fx.y); ctx.lineTo(bx, fx.y); ctx.stroke();
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      attack1: Object.assign({}, HUMAN_CONFIG.moves.attack1),
+      attack2: Object.assign({}, HUMAN_CONFIG.moves.attack2),
+      attack3: Object.assign({}, HUMAN_CONFIG.moves.attack3),
+      skill1: Object.assign({}, HUMAN_CONFIG.moves.skill1),
+      skill2: Object.assign({}, HUMAN_CONFIG.moves.skill2),
+      ult: Object.assign({}, HUMAN_CONFIG.moves.ult)
+    },
+
+    drawPortrait(ctx) {
+      // Chân dung chia đôi biểu trưng: Trái đỏ-ngọc Nhân Hình / Phải xanh băng Thần Lang!
+      const bg = ctx.createLinearGradient(0, 0, 64, 64);
+      bg.addColorStop(0, '#7f1d1d'); bg.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+
+      // Đôi sừng cong cam chuyển đỏ đặc trưng của Yamato
+      ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(16, 20); ctx.lineTo(7, 5); ctx.lineTo(23, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(48, 20); ctx.lineTo(57, 5); ctx.lineTo(41, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(15, 13, 6, 6); ctx.fillRect(43, 13, 6, 6);
+
+      // Tóc dài trắng bạc chuyển xanh ngọc ở đuôi
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 12, 44, 24);
+      ctx.fillStyle = '#2dd4bf'; ctx.fillRect(9, 28, 9, 24); ctx.fillRect(46, 28, 9, 24);
+
+      // Khuôn mặt sắc nét (mắt đỏ kiên định!)
+      ctx.fillStyle = '#fde2cc'; ctx.fillRect(18, 21, 28, 24);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(21, 27, 8, 4.5); ctx.fillRect(35, 27, 8, 4.5);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(23, 28, 4, 3); ctx.fillRect(37, 28, 4, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(24, 28, 1.5, 1.5); ctx.fillRect(38, 28, 1.5, 1.5);
+      ctx.fillStyle = '#7f1d1d'; ctx.fillRect(26, 38, 12, 3);
+
+      // Áo kimono trắng viền đỏ, hakama đỏ & dây thừng tím-trắng shimenawa!
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(10, 45, 44, 19);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(18, 45, 5, 19); ctx.fillRect(41, 45, 5, 19);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(10, 56, 44, 8);
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(26, 47, 12, 5);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const isWolf = f.yamatoForm === 'wolf';
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.44) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.44) * 12) : 0;
+      const hairWave = Math.round(Math.sin(t * 0.24) * 5);
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+
+      // Nếu đang ở DẠNG THẦN LANG: Vẽ dải mây thần Hagoromo & đuôi sói băng sau lưng!
+      if (isWolf) {
+        drawHagoromo(ctx, -2, -62 + bob, 1.0, t, 0.92);
+        // Đuôi sói lông trắng-xanh phồng lớn
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-12, -32 + bob);
+        ctx.quadraticCurveTo(-36, -24 + Math.sin(t * 0.28) * 6, -42, -52 + bob);
+        ctx.quadraticCurveTo(-22, -46 + bob, -10, -24 + bob);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        // Đuôi tóc trắng-xanh ngọc bay sau lưng (Dạng Nhân Hình)
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(-10, -76 + bob); ctx.lineTo(-32 - hairWave, -28 + bob); ctx.lineTo(-14, -22 + bob);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2dd4bf';
+        ctx.beginPath();
+        ctx.moveTo(-24 - hairWave * 0.6, -46 + bob); ctx.lineTo(-32 - hairWave, -28 + bob); ctx.lineTo(-14, -22 + bob);
+        ctx.closePath(); ctx.fill();
+      }
+
+      // Chân & Quần Hakama đỏ rực Wano (chuyển móng băng ở Dạng Thần Lang!)
+      ctx.fillStyle = isWolf ? '#bae6fd' : '#7f1d1d';
+      ctx.fillRect(-10 - leg, -22 + bob, 9, 22); ctx.fillRect(2 + leg, -22 + bob, 9, 22);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-15 - leg * 0.4, -36 + bob, 30, 18); // hakama đỏ
+
+      // Dây thừng Shimenawa tím-trắng thắt lưng
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(-16, -42 + bob, 32, 7);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-10, -41 + bob, 6, 5); ctx.fillRect(4, -41 + bob, 6, 5);
+
+      // Thân áo kimono trắng không tay viền đỏ (phủ lông sói băng ở Dạng Thần Lang!)
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-13, -68 + bob, 26, 27);
+      ctx.fillStyle = isWolf ? '#bae6fd' : '#dc2626';
+      ctx.fillRect(-13, -68 + bob, 5, 25); ctx.fillRect(8, -68 + bob, 5, 25);
+      if (isWolf) {
+        // Bờm lông sói trắng phủ vai
+        ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, -68 + bob, 16, Math.PI, 0); ctx.fill(); ctx.stroke();
+      } else {
+        // Họa tiết sóng xanh trên áo kimono
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-5, -56 + bob, 10, 4);
+      }
+
+      // Đầu Yamato + Tóc trắng ngọc + Đôi sừng cam-đỏ!
+      ctx.fillStyle = isWolf ? '#e0f2fe' : '#fde2cc';
+      ctx.fillRect(-9, -86 + bob, 19, 18);
+      if (isWolf) {
+        // Mõm sói trắng & tai sói nhọn
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.moveTo(8, -79 + bob); ctx.lineTo(18, -76 + bob); ctx.lineTo(8, -71 + bob); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-7, -86 + bob); ctx.lineTo(-10, -96 + bob); ctx.lineTo(-1, -86 + bob); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-12, -90 + bob, 21, 7);
+      ctx.fillStyle = '#2dd4bf'; ctx.fillRect(-13, -84 + bob, 6, 12);
+
+      // Sừng cam-đỏ cong lên trên
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.moveTo(-2, -88 + bob); ctx.lineTo(-9, -101 + bob); ctx.lineTo(3, -88 + bob); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(5, -88 + bob); ctx.lineTo(13, -101 + bob); ctx.lineTo(9, -88 + bob); ctx.closePath(); ctx.fill();
+
+      // Ánh mắt đỏ (rực xanh băng khi ở Dạng Thần Lang!)
+      ctx.fillStyle = isWolf ? '#0284c7' : '#ef4444';
+      ctx.fillRect(4, -79 + bob, 4.5, 3);
+
+      // Vũ khí: Chùy sắt gai Takeru (bọc Haki đỏ-đen hoặc Băng Hà!)
+      const auraMode = isWolf ? 'ice' : (atk || f.mp >= 70 ? 'haki' : 'normal');
+      if (f.state === 'skill2') {
+        drawTakeru(ctx, 18, -54 + bob, Math.sin(t * 0.9) * 1.0, 1.12, auraMode);
+      } else if (atk) {
+        drawTakeru(ctx, 22, -56 + bob, -0.1 + Math.sin(t * 0.5) * 0.25, 1.08, auraMode);
+      } else {
+        drawTakeru(ctx, -8, -60 + bob, -1.2, 1.0, auraMode);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // =========================================================================
+      // ULTI DẠNG 2 — BÁN HOÀN CHỈNH (THẦN LANG): HIMOROGIRI — VẠN BĂNG TRẢM!!
+      // =========================================================================
+      if (caster.yamatoForm === 'wolf') {
+        // CẢNH 1: Cận mặt YAMATO THẦN LANG OKUCHI NO MAKAMI dưới ánh trăng Wano + Hagoromo!
+        if (p < 0.42) {
+          const cp = p / 0.42;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 24, W / 2, H / 2, 480);
+          g.addColorStop(0, '#0284c7'); g.addColorStop(0.5, '#0c4a6e'); g.addColorStop(1, '#020617');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(224,242,254,0.52)', 38);
+
+          // Vòng băng & ánh trăng khổng lồ phía sau
+          drawFrostRing(ctx, W / 2, H / 2 - 10, 165 + cp * 40, tick, 0.45);
+          drawIceCrystal(ctx, W * 0.16, H * 0.48, 86, -0.35, 0.72);
+          drawIceCrystal(ctx, W * 0.84, H * 0.48, 86, 0.35, 0.72);
+
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+          // Dải mây thần Hagoromo uốn lượn khổng lồ sau vai
+          drawHagoromo(ctx, 0, -34, 3.6, tick, 0.94);
+
+          // Bờm lông sói trắng băng & chùy Takeru đóng băng dựng chéo
+          drawTakeru(ctx, 32, 8, -0.78, 2.8, 'ice');
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-175, 165); ctx.lineTo(-125, 36); ctx.lineTo(125, 36); ctx.lineTo(175, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+          // Đôi sừng cam-đỏ cong sắc nét
+          ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(-48, -42); ctx.quadraticCurveTo(-112, -98, -124, -142); ctx.quadraticCurveTo(-78, -98, -26, -54); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(48, -42); ctx.quadraticCurveTo(112, -98, 124, -142); ctx.quadraticCurveTo(78, -98, 26, -54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+          // Khuôn mặt Thần Lang trắng-xanh & ánh mắt băng giá rực sáng
+          ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(-64, -46); ctx.lineTo(64, -46); ctx.lineTo(54, 52); ctx.lineTo(0, 74); ctx.lineTo(-54, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+          [-26, 26].forEach(ex => {
+            ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -14, 15, 8.5, ex < 0 ? 0.16 : -0.16, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(ex, -14, 6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, -14, 2.5, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.fillStyle = 'rgba(186,230,253,0.85)'; ctx.fillRect(-215, -16, 430, 4);
+
+          // Răng nanh băng sắc lạnh
+          ctx.fillStyle = '#0c4a6e'; ctx.beginPath(); ctx.moveTo(-36, 20); ctx.quadraticCurveTo(0, 48, 36, 20); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(-28, 21, 9, 11); ctx.fillRect(19, 21, 9, 11);
+          ctx.restore();
+
+          ANIME_FX.banner(ctx, W, H, 'HIMOROGIRI: VẠN BĂNG TRẢM!!', 'OKUCHI NO MAKAMI · THẦN LANG BẢO HỘ WANO QUỐC!!', '#7dd3fc', cp);
+          return;
+        }
+
+        // CẢNH 2: IMPACT FRAME TRẮNG-XANH BĂNG HÀ
+        if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#38bdf8', 'burst'); return; }
+
+        // CẢNH 3: GIÁNG TAKERU BĂNG TỪ TRỜI CAO -> RỪNG TINH THỂ BĂNG HÀ NỔ TUNG TOÀN SÂN!
+        const fp = (p - 0.50) / 0.50;
+        const tx = target.x, ty = target.y - 44;
+
+        if (fp < 0.45) {
+          const sp = fp / 0.45;
+          ctx.fillStyle = `rgba(12, 74, 110, ${0.46 + sp * 0.3})`; ctx.fillRect(0, 0, W, H);
+          const slamY = 60 + sp * (ty - 40);
+          drawTakeru(ctx, tx, slamY, 1.5, 2.3, 'ice');
+          drawIceCrystal(ctx, tx, slamY + 60, 76 + sp * 40, Math.PI, 0.88);
+          ANIME_FX.banner(ctx, W, H, 'HALLOWED GLACIER SLASH!!', 'GIÁNG ĐẬP BĂNG SƠN TỪ ĐỈNH CAO ONIGASHIMA', '#bae6fd', sp);
+        } else {
+          const ep = (fp - 0.45) / 0.55;
+          const r = 165 + ep * 310;
+          const bg = ctx.createRadialGradient(tx, 250, 22, tx, 250, r);
+          bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.35, '#e0f2fe');
+          bg.addColorStop(0.65, 'rgba(56,189,248,0.85)'); bg.addColorStop(1, 'rgba(2,132,199,0)');
+          ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+
+          // Rừng tinh thể băng khổng lồ mọc lên khắp mặt sàn đấu!
+          for (let i = -3; i <= 3; i++) {
+            const ix = tx + i * 95;
+            const ih = (175 - Math.abs(i) * 28) * (0.65 + ep * 0.5);
+            drawIceCrystal(ctx, ix, 382 - ih * 0.45, ih, i * 0.14, Math.max(0.25, 1 - ep * 0.35));
+          }
+          drawFrostRing(ctx, tx, 240, 140 + ep * 180, tick, Math.max(0.2, 1 - ep * 0.45));
+          ctx.strokeStyle = `rgba(224,242,254,${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+          ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+          ANIME_FX.debris(ctx, tx, 380, ep, '#bae6fd', 36);
+          ANIME_FX.banner(ctx, W, H, 'ĐÓNG BĂNG VẠN VẬT!!', 'TRÁI ÁC QUỶ THẦN THOẠI — VỆ THẦN CỦA WANO', '#fef08a', 0.5);
+        }
+        return;
+      }
+
+      // =========================================================================
+      // ULTI DẠNG 1 — NHÂN HÌNH: SHINSOKU: HAKUJAKU (THẦN TÚC: BẠCH XÀ KHU)!!
+      // =========================================================================
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#991b1b'); g.addColorStop(0.5, '#1e293b'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(45,212,191,0.52)', 38);
+
+        for (let i = 0; i < 8; i++) {
+          const ex = i % 2 ? 12 : W - 12;
+          const ey = 28 + i * 50;
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#09090b', 7.5, 24);
+          drawBolt(ctx, W / 2, H / 2, ex, ey, i % 2 ? '#ef4444' : '#2dd4bf', 3.5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 28); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Chùy Takeru bọc Haki đỏ-đen vung ngang phía sau vai
+        drawTakeru(ctx, 28, 18, -0.72, 2.8, 'haki');
+
+        // Áo kimono trắng viền đỏ & dây thừng tím
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-165, 165); ctx.lineTo(-115, 42); ctx.lineTo(115, 42); ctx.lineTo(165, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#dc2626'; ctx.fillRect(-105, 42, 28, 123); ctx.fillRect(77, 42, 28, 123);
+
+        // Tóc dài trắng bạc chuyển xanh ngọc ở hai bên
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.roundRect(-94, -64, 188, 130, 22); ctx.fill();
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(-94, 12, 34, 62); ctx.fillRect(60, 12, 34, 62);
+
+        // Đôi sừng cam chuyển đỏ cong sắc lẹm
+        ctx.fillStyle = '#dc2626'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-46, -42); ctx.quadraticCurveTo(-110, -96, -124, -142); ctx.quadraticCurveTo(-78, -98, -26, -54); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(46, -42); ctx.quadraticCurveTo(110, -96, 124, -142); ctx.quadraticCurveTo(78, -98, 26, -54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Khuôn mặt cel-shaded & ánh mắt đỏ kiên định của kẻ kế thừa Oden!
+        ctx.fillStyle = '#fde2cc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(-58, -46); ctx.lineTo(58, -46); ctx.lineTo(50, 48); ctx.lineTo(0, 68); ctx.lineTo(-50, 48); ctx.closePath(); ctx.fill(); ctx.stroke();
+        [-24, 24].forEach(ex => {
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.ellipse(ex, -14, 14, 8, ex < 0 ? 0.14 : -0.14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(ex, -14, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, -14, 2.2, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(239,68,68,0.85)'; ctx.fillRect(-215, -16, 430, 4);
+        ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-26, 20, 52, 12);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-22, 22, 44, 6);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SHINSOKU: HAKUJAKU!!', 'TA LÀ KOZUKI ODEN · BẠCH XÀ KHU — HAKI BÁ VƯƠNG!!', '#2dd4bf', cp);
+        return;
+      }
+
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#ef4444', 'burst'); return; }
+
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.52 + sp * 0.25})`; ctx.fillRect(0, 0, W, H);
+        // Vệt lao trắng-đỏ như Bạch Xà uốn lượn xé ngang màn hình!
+        const x1 = tx - 300 + sp * 600;
+        drawBolt(ctx, 18, ty + 30, W - 18, ty - 30, '#09090b', 22, 26);
+        drawBolt(ctx, 18, ty + 30, W - 18, ty - 30, '#e0f2fe', 12, 26);
+        drawBolt(ctx, 18, ty + 30, W - 18, ty - 30, '#ef4444', 5, 26);
+        drawTakeru(ctx, x1, ty, 0, 1.9, 'haki');
+        ANIME_FX.banner(ctx, W, H, 'THẦN TÚC: BẠCH XÀ KHU!!', 'TỐC ĐỘ CHỚP NHOÁNG XÉ TOẠC PHÒNG TUYẾN', '#f87171', sp);
+      } else {
+        const ep = (fp - 0.44) / 0.56;
+        const r = 160 + ep * 310;
+        const bg = ctx.createRadialGradient(tx, 248, 22, tx, 248, r);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.32, '#ccfbf1');
+        bg.addColorStop(0.62, 'rgba(239,68,68,0.85)'); bg.addColorStop(1, 'rgba(15,23,42,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 248, r, 0, Math.PI * 2); ctx.fill();
+
+        for (let b = 0; b < 10; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 22 + b * 40;
+          drawBolt(ctx, tx, 248, bx, by, '#09090b', 8.5, 28);
+          drawBolt(ctx, tx, 248, bx, by, b % 2 ? '#ef4444' : '#2dd4bf', 4.2, 28);
+        }
+        ctx.strokeStyle = `rgba(239,68,68,${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 100 + ep * 485, 28 + ep * 80, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#2dd4bf', 32);
+        ANIME_FX.banner(ctx, W, H, 'CHỚP NHOÁNG BẠCH XÀ!!', 'TỰ DO CHO WANO QUỐC — KHÁT VỌNG RA KHƠI', '#fef08a', 0.5);
+      }
+    }
+  };
+
+  registerStrawHat('yamato_v2', yamatoDef);
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
