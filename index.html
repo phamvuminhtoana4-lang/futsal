@@ -5295,6 +5295,364 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+// -------------------------------------------------------------------------
+// 27. CHOPPER V2 (RUMBLE MASTER) — BIẾN HÌNH 5 DẠNG + HỒI MÁU + MONSTER POINT
+// -------------------------------------------------------------------------
+(function registerChopperV2() {
+  function pushShock(f, fx) {
+    if (!f.chopperFx) f.chopperFx = [];
+    f.chopperFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  registerStrawHat('chopper_v2', {
+    name: 'CHOPPER V2 (RUMBLE)',
+    shortName: 'CHOPPER V2',
+    role: 'Bác Sĩ · Biến Hình 5 Dạng',
+    themeColor: '#f472b6',
+    secondaryColor: '#facc15',
+    speed: 6.2, jumpForce: 14.5, maxHp: 124,
+    skillLabels: { k: '🦌 HORN POINT', u: '💊 RUMBLE', i: '👹 MONSTER' },
+    ultMeta: {
+      title: 'MONSTER POINT: KOKUTEI PALM!!',
+      shortTitle: 'Quái Vật Khổng Lồ',
+      subtitle: 'RUMBLE BALL TỐI THƯỢNG · CÚ TÁT QUÁI VẬT',
+      bg1: '#451a03', bg2: '#f472b6'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Cánh hoa anh đào hồng (Hoa của Hiriluk) bay nhẹ quanh Chopper V2
+      if (f.animTick % 11 === 0) {
+        api.spawnParticles(f.x + (Math.random() - 0.5) * 28, f.y - 24 - Math.random() * 38, '#fbcfe8', 1, 1.6);
+      }
+
+      // 2. Lướt (L): Horn Point cày đất tung bụi & hoa anh đào
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        api.spawnParticles(f.x - f.facing * 12, api.GROUND_Y - 8, '#d97706', 3, 3.2);
+        api.spawnParticles(f.x, f.y - 30, '#f472b6', 2, 2.5);
+      }
+
+      // 3. Chiêu U (Rumble Rush): Hút nhẹ mục tiêu vào tầm quyền Kung Fu cho trọn 5 hit cực mượt!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 44;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 115 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.24, 6);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushShock(f, {
+            type: 'ring',
+            x: f.x + f.facing * 46,
+            y: f.y - 34 + (Math.random() - 0.5) * 24,
+            r: 26, color: f.stateTick % 8 === 0 ? '#facc15' : '#f472b6',
+            life: 10, maxLife: 10
+          });
+          api.spawnParticles(focusX, f.y - 38, '#fde047', 3, 4);
+        }
+      }
+
+      // Cập nhật hiệu ứng mặt đất & sóng quyền
+      if (f.chopperFx && f.chopperFx.length) {
+        for (let i = f.chopperFx.length - 1; i >= 0; i--) {
+          f.chopperFx[i].life--;
+          if (f.chopperFx[i].life <= 0) f.chopperFx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      if (!f.chopperFx || !f.chopperFx.length) return;
+      f.chopperFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        ctx.save();
+        ctx.globalAlpha = a;
+        if (fx.type === 'hornBurst') {
+          // Cột đất đá & sóng sừng hất tung từ lòng đất
+          const h = 58 * Math.sin((1 - a) * Math.PI * 0.85 + 0.2);
+          ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 3;
+          for (let i = -1; i <= 1; i++) {
+            const sx = fx.x + i * 26;
+            ctx.beginPath();
+            ctx.moveTo(sx - 14, GROUND_Y + 2);
+            ctx.lineTo(sx + i * 6, GROUND_Y - h - (i === 0 ? 22 : 6));
+            ctx.lineTo(sx + 14, GROUND_Y + 2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+          }
+          ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 5 * a;
+          ctx.beginPath(); ctx.ellipse(fx.x, GROUND_Y, 34 + (1 - a) * 60, 12, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'ring') {
+          const rad = (fx.r || 28) + (1 - a) * 34;
+          ctx.strokeStyle = fx.color || '#facc15'; ctx.lineWidth = 6 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, rad, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * a;
+          ctx.beginPath(); ctx.arc(fx.x, fx.y, rad * 0.72, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'heal') {
+          // Dấu cộng y tế xanh lá + hào quang Rumble vàng
+          const y = fx.y - (1 - a) * 38;
+          ctx.fillStyle = '#4ade80'; ctx.strokeStyle = '#052e16'; ctx.lineWidth = 2;
+          ctx.fillRect(fx.x - 4, y - 12, 8, 24); ctx.strokeRect(fx.x - 4, y - 12, 8, 24);
+          ctx.fillRect(fx.x - 12, y - 4, 24, 8); ctx.strokeRect(fx.x - 12, y - 4, 24, 8);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1, J2: KUNG FU POINT — Đánh quyền siêu nhanh, đẩy cực nhẹ
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 7, reach: 86, lunge: 2.8, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) { pushShock(f, { type: 'ring', x: f.x + f.facing * 42, y: f.y - 36, r: 18, color: '#f472b6', life: 10, maxLife: 10 }); }
+      },
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 94, lunge: 4.0, kbX: 2.0, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) { pushShock(f, { type: 'ring', x: f.x + f.facing * 48, y: f.y - 42, r: 22, color: '#facc15', life: 11, maxLife: 11 }); }
+      },
+      // J3: HEAVY POINT: HEAVY GONG — Hóa lực sĩ khổng lồ tung đấm sóng chấn động!
+      attack3: {
+        dur: 21, active: [6, 14], dmg: 15, reach: 116, lunge: 7.5, kbX: 7.5, kbY: -5.8, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushShock(f, { type: 'ring', x: f.x + f.facing * 62, y: f.y - 44, r: 32, color: '#f97316', life: 15, maxLife: 15 });
+          api.spawnParticles(f.x + f.facing * 56, f.y - 44, '#fde047', 12, 5.5);
+        }
+      },
+
+      // K: HORN POINT: HORN CANNON — Lao sừng khổng lồ húc tung mục tiêu lên không & nối thẳng J1!
+      skill1: {
+        dur: 19, active: [4, 13], dmg: 15, reach: 120, lunge: 13.5, kbX: 2.2, kbY: -7.2, mpCost: 20, mpGain: 6,
+        hitstop: 5, shake: 6, next: 'attack1',
+        label: '🦌 HORN CANNON!!',
+        onStart(f, opp, api) {
+          pushShock(f, { type: 'hornBurst', x: f.x + f.facing * 68, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 42, api.GROUND_Y - 10, '#d97706', 14, 6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: RUMBLE DOCTOR RUSH — Cắn Rumble Ball hồi +8 HP + Liên hoàn 5 quyền Kung Fu nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 29, active: [5, 25], dmg: 5, reach: 114, lunge: 6.0, kbX: 1.4, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '💊 RUMBLE RUSH (+8 HP)!!',
+        onStart(f, opp, api) {
+          // Hồi máu y thuật của bác sĩ băng Mũ Rơm!
+          const heal = Math.min(8, f.maxHp - f.hp);
+          if (heal > 0) {
+            f.hp = Math.min(f.maxHp, f.hp + heal);
+            api.addFloatText(f.x, f.y - 84, `+${Math.round(heal)} HP`, '#4ade80', 14);
+          }
+          pushShock(f, { type: 'heal', x: f.x, y: f.y - 54, life: 26, maxLife: 26 });
+          api.spawnParticles(f.x, f.y - 42, '#facc15', 14, 5.5);
+        }
+      },
+
+      // I: MONSTER POINT: KOKUTEI PALM!!
+      ult: { dmg: 55, kbX: 25, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [62, 78, 94, 110] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#500724'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang Rumble Ball vàng rực phía sau
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Cặp sừng tuần lộc nâu mọc hai bên mũ
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(2, 10, 12, 5); ctx.fillRect(4, 4, 5, 10);
+      ctx.fillRect(50, 10, 12, 5); ctx.fillRect(55, 4, 5, 10);
+      // Mũ xanh lam bọc ngoài + chóp hồng + chữ X trắng đặc trưng Post-TS!
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(10, 6, 44, 22);
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(16, 4, 32, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(28, 12, 8, 3); ctx.fillRect(30, 10, 4, 7);
+      // Mặt tuần lộc nâu dễ thương nhưng ánh mắt quyết tâm + Mũi xanh dương!
+      ctx.fillStyle = '#b45309'; ctx.fillRect(16, 26, 32, 24);
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(22, 36, 20, 12);
+      ctx.fillStyle = '#111827'; ctx.fillRect(21, 31, 6, 5); ctx.fillRect(37, 31, 6, 5);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(22, 32, 2, 2); ctx.fillRect(38, 32, 2, 2);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(29, 36, 6, 5); // mũi xanh dương biểu tượng
+      // Áo sọc vàng-cam + Ba lô xanh
+      ctx.fillStyle = '#f97316'; ctx.fillRect(12, 50, 40, 14);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(12, 54, 40, 4);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+
+      // DẠNG 1: GUARD POINT (Khi bấm giữ Đỡ S -> Phồng thành quả cầu lông khổng lồ!)
+      if (f.state === 'guard') {
+        const pulse = Math.sin(t * 0.4) * 2;
+        ctx.fillStyle = '#b45309'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, -34, 32 + pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d97706';
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + t * 0.04;
+          ctx.beginPath(); ctx.arc(Math.cos(a) * 26, -34 + Math.sin(a) * 26, 10, 0, Math.PI * 2); ctx.fill();
+        }
+        // Chóp mũ xanh-hồng ló lên trên quả cầu lông cực dễ thương
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-10, -70, 20, 10);
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(-7, -74, 14, 5);
+        return;
+      }
+
+      // DẠNG 2: HORN POINT (Khi Lướt L hoặc Chiêu K -> Cặp sừng khổng lồ lao húc!)
+      if (f.state === 'dash' || f.state === 'skill1') {
+        ctx.fillStyle = '#b45309'; ctx.fillRect(-14, -46, 28, 34);
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(-6, -42, 16, 20);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -56, 24, 12);
+        // Cặp sừng bọ cánh cứng / hươu khổng lồ chĩa thẳng về phía trước!
+        ctx.fillStyle = '#78350f'; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(4, -52); ctx.quadraticCurveTo(38, -82, 62, -46); ctx.lineTo(44, -36);
+        ctx.quadraticCurveTo(30, -60, 8, -40); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(10, -40, 5, 4);
+        return;
+      }
+
+      // DẠNG 3: HEAVY POINT (Nhịp đánh 3 -> Biến to thành lực sĩ vạm vỡ tung đấm!)
+      if (f.state === 'attack3') {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(-14, -26, 11, 26); ctx.fillRect(4, -26, 11, 26);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(-24, -74, 48, 50); // thân hình to gấp đôi
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(-14, -68, 28, 34); // bờm lông ngực
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -88, 24, 14);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(8, -76, 5, 4);
+        // Nắm đấm Heavy Gong khổng lồ rực sáng cam-vàng!
+        ctx.fillStyle = '#92400e'; ctx.fillRect(16, -64, 52, 26);
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3; ctx.strokeRect(16, -64, 52, 26);
+        return;
+      }
+
+      // DẠNG 4: KUNG FU POINT (Đánh thường J1, J2 & Chiêu U Rumble Rush -> Võ sư mập ú nhanh thoăn thoắt!)
+      if (f.state === 'attack1' || f.state === 'attack2' || f.state === 'skill2') {
+        const punchX = f.state === 'skill2' ? 30 + Math.sin(t * 1.5) * 18 : 34;
+        ctx.fillStyle = '#78350f'; ctx.fillRect(-11, -22, 9, 22); ctx.fillRect(3, -22, 9, 22);
+        // Thân tròn vạm vỡ đặc trưng của Kung Fu Point
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.ellipse(0, -42, 22, 24, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(-16, -54, 32, 10); // bờm cổ vàng kem
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -70, 24, 12);
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(-8, -74, 16, 5);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(8, -54, 4, 4);
+        // Cú đánh quyền võ thuật tỏa hào quang vàng-hồng!
+        ctx.fillStyle = '#d97706'; ctx.fillRect(10, -48, punchX, 14);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(14 + punchX - 10, -52, 16, 22);
+        return;
+      }
+
+      // DẠNG 5: BRAIN POINT (Dạng cơ bản dễ thương, nhanh nhẹn Post-Timeskip!)
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.17) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.5) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.5) * 9) : 0;
+
+      // Chân móng guốc nhỏ nhanh nhẹn
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-8 - leg, -18 + bob, 6, 18); ctx.fillRect(2 + leg, -18 + bob, 6, 18);
+      // Quần đỏ + Áo sọc vàng-cam + Ba lô xanh
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-10, -26 + bob, 20, 10);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(-11, -44 + bob, 22, 19);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-11, -39 + bob, 22, 4); ctx.fillRect(-11, -31 + bob, 22, 4);
+      ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-17, -42 + bob, 6, 14);
+      // Đầu to tròn dễ thương + Mũi xanh + Mũ xanh-hồng chữ X + Sừng
+      ctx.fillStyle = '#b45309'; ctx.fillRect(-11, -60 + bob, 22, 17);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(8, -52 + bob, 4, 4);
+      ctx.fillStyle = '#111827'; ctx.fillRect(3, -55 + bob, 3, 3);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-18, -68 + bob, 7, 4); ctx.fillRect(11, -68 + bob, 7, 4);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-14, -74 + bob, 28, 16);
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(-10, -78 + bob, 20, 6);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-2, -69 + bob, 6, 2); ctx.fillRect(0, -71 + bob, 2, 6);
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt Chopper hóa MONSTER POINT gầm vang giữa bão hoa anh đào & hào quang vàng!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#92400e'); g.addColorStop(0.55, '#451a03'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.48)', 34);
+
+        // Cánh hoa anh đào hồng xoáy cuộn quanh nền
+        for (let i = 0; i < 12; i++) {
+          const a = tick * 0.08 + i * 0.52;
+          const px = W / 2 + Math.cos(a) * (150 + (i % 3) * 80);
+          const py = H / 2 + Math.sin(a) * (100 + (i % 2) * 70);
+          ctx.fillStyle = '#f9a8d4';
+          ctx.beginPath(); ctx.ellipse(px, py, 10, 5, a, 0, Math.PI * 2); ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 26); ctx.scale(1 + cp * 0.16, 1 + cp * 0.16);
+        // Cặp sừng MONSTER POINT khổng lồ phân nhánh dữ tợn!
+        ctx.fillStyle = '#451a03'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        [-1, 1].forEach(s => {
+          ctx.beginPath();
+          ctx.moveTo(s * 54, -46); ctx.lineTo(s * 140, -120); ctx.lineTo(s * 124, -155);
+          ctx.lineTo(s * 96, -104); ctx.lineTo(s * 90, -148); ctx.lineTo(s * 68, -94);
+          ctx.lineTo(s * 40, -70); ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        // Bờm lông quái vật khổng lồ + Khuôn mặt Monster Point cel-shaded
+        ANIME_FX.inkCircle(ctx, 0, 12, 108, '#92400e', 5);
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath(); ctx.moveTo(-66, -50); ctx.lineTo(66, -50); ctx.lineTo(58, 56); ctx.lineTo(0, 82); ctx.lineTo(-58, 56); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Chiếc mũ xanh-hồng nhỏ xíu nằm giữa đầu Quái Vật (chi tiết cực chuẩn One Piece!)
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-34, -92, 68, 36); ctx.strokeRect(-34, -92, 68, 36);
+        ctx.fillStyle = '#f472b6'; ctx.fillRect(-24, -102, 48, 12); ctx.strokeRect(-24, -102, 48, 12);
+        // Đôi mắt quái vật ánh vàng rực + Mũi xanh + Tiếng gầm dữ dội!
+        [-28, 28].forEach(ex => {
+          ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3.5;
+          ctx.beginPath(); ctx.ellipse(ex, -14, 16, 10, ex < 0 ? 0.2 : -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ex, -14, 4, 0, Math.PI * 2); ctx.fill();
+        });
+        ANIME_FX.inkCircle(ctx, 0, 10, 14, '#2563eb', 4);
+        ctx.fillStyle = '#450a0a'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(0, 48, 38, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.fillRect(-26, 28, 10, 12); ctx.fillRect(16, 28, 10, 12); // răng nanh
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'MONSTER POINT — THỨC TỈNH!!', 'TONY TONY CHOPPER · RUMBLE BALL TỐI THƯỢNG', '#f472b6', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-HỒNG ANH ĐÀO
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#f472b6', 'burst'); return; }
+
+      // CẢNH 3: Bóng Quái Vật Monster Point khổng lồ giáng CÚ TÁT KOKUTEI PALM nghiền nát sân đấu!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+
+      // Bóng dáng Monster Point khổng lồ phía sau sân đấu
+      ctx.save();
+      ctx.fillStyle = 'rgba(69, 26, 3, 0.72)';
+      ctx.beginPath(); ctx.arc(tx, 230, 175, Math.PI, 0); ctx.lineTo(tx + 210, 382); ctx.lineTo(tx - 210, 382); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(tx - 42, 130, 22, 10); ctx.fillRect(tx + 20, 130, 22, 10); // đôi mắt phát sáng từ bóng tối
+      ctx.restore();
+
+      // Bàn tay Móng Đen Khổng Lồ (Kokutei Palm) giáng thẳng từ trên trời xuống!
+      const slamP = Math.min(1, fp * 2.1);
+      const handY = -90 + slamP * 395;
+      ctx.save();
+      ctx.fillStyle = '#78350f'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.roundRect(tx - 88, handY - 90, 176, 150, 36); ctx.fill(); ctx.stroke();
+      // 4 Ngón tay móng guốc đen khổng lồ
+      ctx.fillStyle = '#18181b';
+      for (let i = -1.5; i <= 1.5; i++) {
+        ctx.beginPath(); ctx.roundRect(tx + i * 40 - 16, handY + 35, 32, 42, 10); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+
+      if (fp > 0.42) {
+        const ep = (fp - 0.42) / 0.58;
+        // Sóng xung kích vàng-hồng + Cơn bão hoa anh đào nổ tung toàn màn hình!
+        const sg = ctx.createRadialGradient(tx, 340, 20, tx, 340, 120 + ep * 240);
+        sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.4, '#facc15'); sg.addColorStop(0.75, '#f472b6'); sg.addColorStop(1, 'rgba(157,23,77,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(tx, 340, 120 + ep * 240, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = `rgba(250,204,21,${1 - ep})`; ctx.lineWidth = 16 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 75 + ep * 430, 24 + ep * 70, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#f9a8d4', 24);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'KOKUTEI PALM — CÚ TÁT QUÁI VẬT!!', 'MONSTER POINT NGHIỀN NÁT ĐỐI THỦ', '#facc15', 0.5);
+    }
+  });
+})();
 
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
