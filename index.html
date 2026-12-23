@@ -2676,12 +2676,348 @@ registerStrawHat('kaido', {
 })();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
-// PHẦN 4/4: LÕI GAME ĐỐI KHÁNG 2D, AI CPU, ÂM THANH & BỘ PHÁT ANIME ULTI
+// =========================================================================
+// PHẦN 4/4 MỚI: ĐÃ TÍCH HỢP SẴN LAW V2 (ROOM + TELE) & LÕI GAME ĐỐI KHÁNG 2D
+// =========================================================================
+
+// -------------------------------------------------------------------------
+// NHÂN VẬT MỚI: TRAFALGAR LAW V2 (ONIGASHIMA) — BẬT ROOM + TELE SHAMBLES
+// -------------------------------------------------------------------------
+(function registerLawV2() {
+  function shamblesBehind(f, opp, api, dist = 54) {
+    if (!f.afterimages) f.afterimages = [];
+    f.afterimages.push({ x: f.x, y: f.y, facing: f.facing, life: 16, maxLife: 16 });
+    api.spawnParticles(f.x, f.y - 42, '#38bdf8', 10, 4.5);
+
+    let tx = opp.x - opp.facing * dist;
+    if (tx < 54 || tx > api.W - 54) tx = opp.x + opp.facing * dist;
+    tx = Math.max(48, Math.min(api.W - 48, tx));
+
+    const dxRoom = tx - (f.roomX || f.x);
+    const maxR = (f.roomR || 350) - 10;
+    if (Math.abs(dxRoom) > maxR) {
+      tx = (f.roomX || f.x) + Math.sign(dxRoom) * maxR;
+      tx = Math.max(48, Math.min(api.W - 48, tx));
+    }
+
+    f.x = tx;
+    f.y = Math.min(api.GROUND_Y, opp.y);
+    f.vy = 0;
+    f.onGround = f.y >= api.GROUND_Y;
+    f.facing = opp.x >= f.x ? 1 : -1;
+
+    api.spawnParticles(f.x, f.y - 42, '#bae6fd', 12, 5.5);
+    api.SFX.dash();
+  }
+
+  registerStrawHat('law_v2', {
+    name: 'LAW V2 (AWAKENED)',
+    shortName: 'LAW V2',
+    role: 'ROOM Tele · Siêu Combo',
+    themeColor: '#0284c7',
+    secondaryColor: '#38bdf8',
+    speed: 6.0, jumpForce: 14.3, maxHp: 112,
+    skillLabels: { k: '⭕ ROOM', u: 'INJECTION', i: 'SHOCK WILLE' },
+    ultMeta: {
+      title: 'K-ROOM: SHOCK WILLE!!',
+      shortTitle: 'Shock Wille V2',
+      subtitle: 'THỨC TỈNH ONIGASHIMA · TELE SHAMBLES LIÊN HOÀN',
+      bg1: '#082f49', bg2: '#38bdf8'
+    },
+
+    onTick(f, opp, api) {
+      if (f.afterimages && f.afterimages.length) {
+        for (let i = f.afterimages.length - 1; i >= 0; i--) {
+          f.afterimages[i].life--;
+          if (f.afterimages[i].life <= 0) f.afterimages.splice(i, 1);
+        }
+      }
+      if (f.roomTimer > 0) {
+        f.roomTimer--;
+        if (f.state === 'dash' && f.stateTick === 0) {
+          shamblesBehind(f, opp, api, 58);
+          f.stateTick = 8;
+          api.addFloatText(f.x, f.y - 88, '⚡ SHAMBLES!', '#7dd3fc', 12);
+        }
+      }
+      if (f.isPlayer) {
+        const btnK = document.getElementById('lbl-k');
+        if (btnK) btnK.textContent = f.roomTimer > 0 ? '⚡ SHAMBLES' : '⭕ ROOM';
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      if (f.afterimages) {
+        f.afterimages.forEach(a => {
+          ctx.save();
+          ctx.globalAlpha = (a.life / a.maxLife) * 0.55;
+          ctx.translate(Math.round(a.x), Math.round(a.y));
+          ctx.scale(a.facing, 1);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(-13, -72, 26, 70);
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillRect(8, -46, 48, 4);
+          ctx.restore();
+        });
+      }
+
+      if (f.roomTimer > 0) {
+        const expand = Math.min(1, (600 - f.roomTimer + 1) / 14);
+        const r = (f.roomR || 350) * expand;
+        const rx = f.roomX || f.x;
+        const pulse = Math.sin(Date.now() * 0.008) * 4;
+
+        ctx.save();
+        const rg = ctx.createRadialGradient(rx, GROUND_Y - 20, r * 0.15, rx, GROUND_Y - 20, r);
+        rg.addColorStop(0, 'rgba(14, 165, 233, 0.04)');
+        rg.addColorStop(0.82, 'rgba(56, 189, 248, 0.14)');
+        rg.addColorStop(1, 'rgba(125, 211, 252, 0.36)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(rx, GROUND_Y + 6, r + pulse, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = f.roomTimer < 90 && Math.floor(f.roomTimer / 6) % 2 === 0 ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(rx, GROUND_Y + 6, r + pulse, Math.PI, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(Math.max(0, rx - r), GROUND_Y + 1);
+        ctx.lineTo(Math.min(W, rx + r), GROUND_Y + 1);
+        ctx.stroke();
+
+        const sec = (f.roomTimer / 60).toFixed(1);
+        ctx.fillStyle = 'rgba(8, 47, 73, 0.78)';
+        ctx.fillRect(rx - 44, GROUND_Y - Math.min(250, r * 0.68) - 18, 88, 17);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(rx - 44, GROUND_Y - Math.min(250, r * 0.68) - 18, 88, 17);
+        ctx.fillStyle = '#e0f2fe'; ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center';
+        ctx.fillText(`ROOM ${sec}s`, rx, GROUND_Y - Math.min(250, r * 0.68) - 6);
+        ctx.textAlign = 'left';
+        ctx.restore();
+      }
+    },
+
+    moves: {
+      attack1: { dur: 14, active: [3, 8], dmg: 7, reach: 88, kbX: 2.0, kbY: -2.0, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2' },
+      attack2: {
+        dur: 16, active: [4, 10], dmg: 9, reach: 94, kbX: 1.5, kbY: -4.2, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f, opp, api) {
+          if (f.roomTimer > 0) shamblesBehind(f, opp, api, 52);
+        }
+      },
+      attack3: { dur: 21, active: [6, 13], dmg: 13, reach: 118, kbX: 6.5, kbY: -5.5, mpGain: 13, hitstop: 6, shake: 6, next: null },
+      skill1: {
+        dur: 14, active: [3, 9], dmg: 9, reach: 92, kbX: 1.4, kbY: -3.4, mpCost: 15, mpGain: 5, hitstop: 3, shake: 4,
+        next: 'attack1',
+        label: '⭕ ROOM!!',
+        onStart(f, opp, api) {
+          if (f.roomTimer > 0) {
+            f.mp = Math.min(f.maxMp, f.mp + 6);
+            f._shamblesMode = true;
+            this.label = '⚡ SHAMBLES!';
+            shamblesBehind(f, opp, api, 54);
+          } else {
+            f._shamblesMode = false;
+            f.roomTimer = 600;
+            f.roomX = f.x;
+            f.roomR = 350;
+            this.label = '⭕ R · O · O · M !!';
+            api.spawnParticles(f.x, f.y - 36, '#38bdf8', 20, 7);
+          }
+        }
+      },
+      skill2: {
+        dur: 28, active: [5, 23], dmg: 5, reach: 112, lunge: 8, kbX: 1.3, kbY: -2.6,
+        mpCost: 35, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: 'INJECTION SHOT!!',
+        onStart(f, opp, api) {
+          if (f.roomTimer > 0) {
+            shamblesBehind(f, opp, api, 48);
+            this.lunge = 2.5;
+          } else {
+            f.roomTimer = 360;
+            f.roomX = f.x;
+            f.roomR = 320;
+            this.lunge = 13;
+          }
+        }
+      },
+      ult: {
+        dmg: 52, kbX: 20, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [64, 74, 84, 98, 112],
+        onStart(f, opp) {
+          f.roomTimer = 600;
+          f.roomX = opp.x;
+          f.roomR = 360;
+        }
+      }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#082f49'; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 4, 44, 18);
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(16, 7, 5, 5); ctx.fillRect(30, 6, 6, 5); ctx.fillRect(42, 9, 5, 5);
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(17, 22, 30, 24);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(21, 29, 6, 4); ctx.fillRect(37, 29, 6, 4);
+      ctx.fillStyle = '#111827'; ctx.fillRect(28, 41, 8, 5);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(13, 33, 3, 6); ctx.fillRect(48, 33, 3, 6);
+      ctx.fillStyle = '#581c87'; ctx.fillRect(8, 44, 48, 10);
+      ctx.fillStyle = '#111827'; ctx.fillRect(8, 52, 48, 12);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(14, 56, 6, 6); ctx.fillRect(44, 56, 6, 6);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const inRoom = f.roomTimer > 0;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.44) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.44) * 12) : 0;
+      const coatWave = Math.round(Math.sin(t * 0.22) * 5);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.moveTo(-14, -56 + bob); ctx.lineTo(-34 - coatWave, -8); ctx.lineTo(-10, -14); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-26 - coatWave / 2, -22, 6, 6);
+
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-10 - leg, -28 + bob, 9, 28); ctx.fillRect(2 + leg, -28 + bob, 9, 28);
+      ctx.fillStyle = '#111827'; ctx.fillRect(-14, -56 + bob, 28, 32);
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(-4, -52 + bob, 9, 16);
+      ctx.fillStyle = '#6b21a8'; ctx.fillRect(-18, -60 + bob, 36, 9);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-14, -30 + bob, 28, 5);
+
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(-9, -75 + bob, 19, 18);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-13, -85 + bob, 26, 12);
+      ctx.fillStyle = '#111827'; ctx.fillRect(-8, -82 + bob, 4, 4); ctx.fillRect(4, -80 + bob, 4, 4);
+      ctx.fillStyle = inRoom ? '#38bdf8' : '#111827'; ctx.fillRect(4, -68 + bob, 4, 4);
+
+      if (f.state === 'skill1' && !f._shamblesMode) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.beginPath(); ctx.arc(16, -64 + bob, 14 + f.stateTick * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      } else if (f.state === 'skill2') {
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(10, -50 + bob, 78, 12);
+        ctx.fillStyle = '#fff'; ctx.fillRect(14, -47 + bob, 70, 5);
+        drawBolt(ctx, 12, -44 + bob, 96, -44 + bob, '#bae6fd', 3, 10);
+      } else {
+        const attacking = f.state.startsWith('attack') || (f.state === 'skill1' && f._shamblesMode);
+        const len = attacking ? 62 : 44;
+        ctx.fillStyle = inRoom ? '#bae6fd' : '#e2e8f0';
+        ctx.fillRect(8, -46 + bob, len, 4);
+        if (inRoom) {
+          ctx.strokeStyle = 'rgba(56,189,248,0.85)'; ctx.lineWidth = 3;
+          ctx.strokeRect(8, -47 + bob, len, 6);
+        }
+        if (attacking && f.stateTick >= 3 && f.stateTick <= 12) {
+          ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = f.state === 'attack3' ? 8 : 5;
+          ctx.beginPath(); ctx.arc(18, -44, f.state === 'attack3' ? 76 : 56, -1.25, 1.25); ctx.stroke();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(18, -44, f.state === 'attack3' ? 68 : 48, -1.1, 1.1); ctx.stroke();
+        }
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#0369a1'); g.addColorStop(0.55, '#0f172a'); g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(56,189,248,0.45)', 32);
+
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 110 + cp * 190, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 4; i++) drawBolt(ctx, W / 2, H / 2, (i % 2 ? 40 : W - 40), 50 + i * 90, '#7dd3fc', 4, 20);
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+        ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-135, 165); ctx.lineTo(-98, 52); ctx.lineTo(98, 52); ctx.lineTo(135, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (let i = -3; i <= 3; i++) ANIME_FX.inkCircle(ctx, i * 32, 62, 24, '#6b21a8', 4);
+
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(0, -52, 76, Math.PI, 0); ctx.lineTo(76, -24); ctx.lineTo(-76, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#111827';
+        [[-44,-56],[-12,-76],[26,-62],[48,-40],[-30,-34]].forEach(([dx, dy]) => {
+          ctx.beginPath(); ctx.arc(dx, dy, 8, 0, Math.PI * 2); ctx.fill();
+        });
+
+        ctx.fillStyle = '#f4c7a1';
+        ctx.beginPath(); ctx.moveTo(-58, -28); ctx.lineTo(58, -28); ctx.lineTo(44, 54); ctx.lineTo(0, 74); ctx.lineTo(-44, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+        [-24, 24].forEach(ex => {
+          ctx.fillStyle = '#fff'; ctx.fillRect(ex - 15, -8, 30, 10); ctx.strokeRect(ex - 15, -8, 30, 10);
+          ctx.fillStyle = '#facc15'; ctx.fillRect(ex - 4, -7, 8, 8);
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(ex - 1, -5, 3, 4);
+        });
+        ctx.fillStyle = '#111827';
+        ctx.beginPath(); ctx.moveTo(-12, 54); ctx.lineTo(12, 54); ctx.lineTo(0, 72); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 22;
+        ctx.beginPath(); ctx.moveTo(112, -135); ctx.lineTo(112, 130); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(105, -135, 14, 265);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'K-ROOM: SHOCK WILLE!!', 'LAW V2 ONIGASHIMA · THỨC TỈNH OPE OPE', '#38bdf8', cp);
+        return;
+      }
+
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#38bdf8', 'slash'); return; }
+
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
+      ctx.beginPath(); ctx.arc(tx, 382, 340, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 6; ctx.stroke();
+
+      if (fp < 0.45) {
+        const angles = [
+          { ox: -130, oy: -90, x2: 130, y2: 75 },
+          { ox: 135, oy: -85, x2: -135, y2: 75 },
+          { ox: -145, oy: 25, x2: 145, y2: -55 },
+          { ox: 0, oy: -170, x2: 0, y2: 85 }
+        ];
+        angles.forEach((a, idx) => {
+          if (fp >= idx * 0.1) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+            ctx.fillRect(tx + a.ox - 12, ty + a.oy - 28, 24, 56);
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 12;
+            ctx.beginPath(); ctx.moveTo(tx + a.ox, ty + a.oy); ctx.lineTo(tx + a.x2, ty + a.y2); ctx.stroke();
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(tx + a.ox, ty + a.oy); ctx.lineTo(tx + a.x2, ty + a.y2); ctx.stroke();
+          }
+        });
+      } else {
+        const ep = (fp - 0.45) / 0.55;
+        ctx.fillStyle = `rgba(56, 189, 248, ${(1 - ep * 0.55) * 0.82})`;
+        ctx.fillRect(tx - 95 - ep * 120, 38, 190 + ep * 240, 344);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - ep * 0.5) * 0.85})`;
+        ctx.fillRect(tx - 38 - ep * 45, 38, 76 + ep * 90, 344);
+
+        for (let b = 0; b < 6; b++) {
+          drawBolt(ctx, tx, 40, tx + (Math.random() - 0.5) * 340, 382, b % 2 ? '#7dd3fc' : '#ffffff', 5, 26);
+        }
+        ctx.strokeStyle = `rgba(186, 230, 253, ${1 - ep})`; ctx.lineWidth = 12 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 65 + ep * 390, 20 + ep * 64, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#38bdf8', 18);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'SHOCK WILLE!!', 'XUNG KÍCH ĐIỆN TỪ XUYÊN PHÁ NỘI TẠNG', '#7dd3fc', 0.5);
+    }
+  });
+})();
+
+// =========================================================================
+// LÕI GAME ĐỐI KHÁNG 2D, AI CPU, ÂM THANH & BỘ PHÁT ANIME ULTI
 // =========================================================================
 (() => {
-  // Hỗ trợ tương thích roundRect cho các trình duyệt Android đời cũ
   if (!CanvasRenderingContext2D.prototype.roundRect) {
-    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h) {
       this.rect(x, y, w, h);
     };
   }
@@ -2694,9 +3030,7 @@ registerStrawHat('kaido', {
   const GROUND_Y = 382;
   const GRAVITY = 0.68;
 
-  // =========================================================================
-  // 1. ÂM THANH CHIẾN ĐẤU & IMPACT FRAME (Web Audio API)
-  // =========================================================================
+  // 1. ÂM THANH CHIẾN ĐẤU & IMPACT FRAME
   let audioCtx = null;
   let sfxEnabled = true;
   function ensureAudio() {
@@ -2744,9 +3078,7 @@ registerStrawHat('kaido', {
     e.target.textContent = sfxEnabled ? '🔊 SFX' : '🔇 Tắt';
   };
 
-  // =========================================================================
   // 2. ĐIỀU KHIỂN PHÍM & CẢM ỨNG
-  // =========================================================================
   const keys = {};
   const justPressed = {};
   function setKey(code, down) {
@@ -2775,12 +3107,10 @@ registerStrawHat('kaido', {
     ui.style.display = ui.style.display === 'none' ? 'block' : 'none';
   };
 
-  // =========================================================================
-  // 3. TRẠNG THÁI TRẬN ĐẤU, ĐẠN BAY & HOẠT ẢNH CHIÊU CUỐI 3 CẢNH
-  // =========================================================================
-  let p1Id = STRAW_HAT_ORDER[0] || 'luffy';
-  let p2Id = STRAW_HAT_ORDER[1] || 'zoro';
-  let aiCombatMode = false; // false = Dummy tự hồi máu, true = CPU tự chiến đấu
+  // 3. TRẠNG THÁI TRẬN ĐẤU
+  let p1Id = 'law_v2'; // Mở game vào sẵn Law V2 để bạn test ngay lập tức!
+  let p2Id = STRAW_HAT_ORDER.includes('kaido') ? 'kaido' : (STRAW_HAT_ORDER[1] || 'zoro');
+  let aiCombatMode = false;
   let hitstop = 0;
   let shake = 0;
   let screenFlash = 0;
@@ -2832,7 +3162,7 @@ registerStrawHat('kaido', {
       facing,
       isPlayer,
       hp: maxHp, displayHp: maxHp, maxHp,
-      mp: 80, maxMp: 100, // Vào trận có sẵn 80 MP để test ngay Hoạt ảnh Chiêu cuối!
+      mp: 80, maxMp: 100,
       state: 'idle',
       stateTick: 0,
       animTick: 0,
@@ -2943,7 +3273,9 @@ registerStrawHat('kaido', {
     f.projFired = false;
     f.comboQueue = false;
 
-    // Kích hoạt Hoạt ảnh Chiêu cuối 2D Anime 3 cảnh!
+    // Móc nối đặc biệt (bật ROOM / Tele Shambles)
+    if (m.onStart) m.onStart(f, opp, { spawnParticles, addFloatText, SFX, W, GROUND_Y });
+
     if (moveName === 'ult') {
       f.facing = opp.x >= f.x ? 1 : -1;
       SFX.ultStart();
@@ -2969,9 +3301,7 @@ registerStrawHat('kaido', {
     return true;
   }
 
-  // =========================================================================
   // 4. CẬP NHẬT NHÂN VẬT, AI CPU & ĐẠN BAY
-  // =========================================================================
   function getInputFor(f, opp) {
     if (f.isPlayer) {
       return {
@@ -2997,18 +3327,18 @@ registerStrawHat('kaido', {
       const r = Math.random();
       if (dist > 155) {
         if (f.mp >= 70 && r < 0.2) f.aiAction = 'ult';
-        else if (f.mp >= 25 && r < 0.45) f.aiAction = 's1';
-        else if (r < 0.72) f.aiAction = 'approach';
+        else if (f.mp >= 25 && r < 0.48) f.aiAction = 's1';
+        else if (r < 0.74) f.aiAction = 'approach';
         else f.aiAction = 'dash';
       } else if (dist > 72) {
         if (f.mp >= 70 && r < 0.22) f.aiAction = 'ult';
-        else if (f.mp >= 40 && r < 0.46) f.aiAction = 's2';
-        else if (r < 0.74) f.aiAction = 'approach';
+        else if (f.mp >= 40 && r < 0.48) f.aiAction = 's2';
+        else if (r < 0.75) f.aiAction = 'approach';
         else f.aiAction = 'guard';
       } else {
         if (opp.def.moves[opp.state] && r < 0.34) f.aiAction = 'guard';
         else if (f.mp >= 70 && r < 0.18) f.aiAction = 'ult';
-        else if (r < 0.74) f.aiAction = 'atk';
+        else if (r < 0.76) f.aiAction = 'atk';
         else f.aiAction = 'jump';
       }
     }
@@ -3025,6 +3355,9 @@ registerStrawHat('kaido', {
 
   function updateFighter(f, opp) {
     f.animTick++;
+    // Móc nối cập nhật mỗi khung hình (vòng ROOM, bóng mờ, Dash-Shambles)
+    if (f.def.onTick) f.def.onTick(f, opp, { spawnParticles, addFloatText, SFX, W, GROUND_Y });
+
     if (f.dashCooldown > 0) f.dashCooldown--;
     if (f.comboResetTimer > 0) {
       f.comboResetTimer--;
@@ -3055,7 +3388,7 @@ registerStrawHat('kaido', {
       } else {
         f.vx *= 0.78;
       }
-      if (inp.atk && move.next && f.stateTick >= 6) f.comboQueue = true;
+      if (inp.atk && move.next && f.stateTick >= 4) f.comboQueue = true;
 
       if (move.projectile && !f.projFired && f.stateTick >= (move.fireFrame || move.active[0])) {
         f.projFired = true;
@@ -3151,19 +3484,12 @@ registerStrawHat('kaido', {
     }
   }
 
-  // Cập nhật Hoạt ảnh Chiêu cuối 2D Anime (Cận mặt -> Impact Frame -> Đòn kết liễu)
   function updateUltScene() {
     const u = ultScene;
     u.tick++;
-    if (u.tick === u.impactTick) {
-      SFX.impactFrame();
-      shake = 10;
-    }
-    if (u.tick === u.finisherTick) {
-      SFX.ultBoom();
-      screenFlash = 12;
-      shake = 14;
-    }
+    if (u.tick === u.impactTick) { SFX.impactFrame(); shake = 10; }
+    if (u.tick === u.finisherTick) { SFX.ultBoom(); screenFlash = 12; shake = 14; }
+
     const m = u.move;
     const hitFrames = m.hitFrames || [Math.floor(u.dur * 0.65)];
     if (hitFrames.includes(u.tick)) {
@@ -3173,14 +3499,12 @@ registerStrawHat('kaido', {
         u.caster, u.target, perDmg,
         isLast ? (m.kbX || 18) : 2.5,
         isLast ? (m.kbY || -9) : -2,
-        0, // Không dừng hoạt ảnh Anime
-        isLast ? 14 : 7,
+        0, isLast ? 14 : 7,
         u.def.secondaryColor || '#ffd166',
-        true // Chiêu cuối xuyên giáp đỡ!
+        true
       );
       if (isLast) screenFlash = 10;
     }
-    // Cho mục tiêu văng nhẹ khi ăn đòn cuối trong Scene 3
     if (u.tick >= u.finisherTick) {
       u.target.x = Math.max(55, Math.min(W - 55, u.target.x + u.target.vx * 0.35));
       u.target.vx *= 0.85;
@@ -3191,9 +3515,7 @@ registerStrawHat('kaido', {
     }
   }
 
-  // =========================================================================
-  // 5. VẼ SÂN ĐẤU, NHÂN VẬT & GIAO DIỆN HUD
-  // =========================================================================
+  // 5. VẼ SÂN ĐẤU, VÒNG ROOM, NHÂN VẬT & HUD
   function drawStage() {
     const sky = ctx.createLinearGradient(0, 0, 0, 290);
     sky.addColorStop(0, '#1e88e5'); sky.addColorStop(0.6, '#64b5f6'); sky.addColorStop(1, '#bbdefb');
@@ -3290,7 +3612,6 @@ registerStrawHat('kaido', {
     ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif';
     ctx.fillText(p1.name, 76, 54);
 
-    // Thanh năng lượng / Haki P1
     ctx.fillStyle = 'rgba(15,23,42,0.88)'; ctx.fillRect(14, 72, 228, 14);
     const ultReady = p1.mp >= 70;
     ctx.fillStyle = ultReady ? (Date.now() % 400 < 200 ? '#f59e0b' : '#fde047') : '#38bdf8';
@@ -3300,14 +3621,12 @@ registerStrawHat('kaido', {
     ctx.fillStyle = ultReady ? '#000' : '#fff'; ctx.font = 'bold 10px sans-serif';
     ctx.fillText(ultReady ? `★ CHIÊU CUỐI ANIME SẴN SÀNG (${Math.floor(p1.mp)}%)` : `HAKI / MP: ${Math.floor(p1.mp)}%`, 20, 83);
 
-    // Đồng hồ giữa
     ctx.fillStyle = '#0f172a'; ctx.fillRect(370, 12, 60, 40);
     ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.strokeRect(370, 12, 60, 40);
     ctx.fillStyle = '#ffd166'; ctx.font = '900 24px monospace'; ctx.textAlign = 'center';
     ctx.fillText(String(matchTimer).padStart(2, '0'), 400, 40);
     ctx.textAlign = 'left';
 
-    // Thanh máu & chân dung P2
     ctx.fillStyle = '#111827'; ctx.fillRect(451, 18, 275, 22);
     const w2d = Math.round(271 * (p2.displayHp / p2.maxHp));
     const w2h = Math.round(271 * (p2.hp / p2.maxHp));
@@ -3337,9 +3656,7 @@ registerStrawHat('kaido', {
     }
   }
 
-  // =========================================================================
   // 6. VÒNG LẶP CHÍNH 60 FPS
-  // =========================================================================
   function loop() {
     if (ultScene) {
       updateUltScene();
@@ -3365,9 +3682,11 @@ registerStrawHat('kaido', {
 
     const ultP = ultScene ? Math.min(1, ultScene.tick / ultScene.dur) : 0;
 
-    // Vẽ sân đấu & nhân vật (khi không bị cảnh cận mặt 1 & 2 phủ kín)
     if (!ultScene || ultP >= 0.50) {
       drawStage();
+      // Móc nối vẽ hiệu ứng sân đấu (Vòng cầu ROOM + Bóng mờ Tele Shambles)
+      [p1, p2].forEach(f => { if (f && f.def.drawField) f.def.drawField(ctx, f, W, H, GROUND_Y); });
+
       if (ultScene && ultP >= 0.50) {
         ctx.fillStyle = 'rgba(2, 6, 23, 0.56)';
         ctx.fillRect(0, 0, W, H);
@@ -3385,12 +3704,10 @@ registerStrawHat('kaido', {
       });
     }
 
-    // Vẽ Hoạt ảnh Chiêu cuối 2D Anime 3 cảnh
     if (ultScene && ultScene.def.drawUltScene) {
       ultScene.def.drawUltScene(ctx, ultScene.caster, ultScene.target, ultP, ultScene.tick, W, H);
     }
 
-    // Hạt hiệu ứng & Chữ sát thương
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.14; pt.life--;
@@ -3423,16 +3740,23 @@ registerStrawHat('kaido', {
     requestAnimationFrame(loop);
   }
 
-  // =========================================================================
-  // 7. MODAL CHỌN ĐỦ 10 THÀNH VIÊN BĂNG MŨ RƠM
-  // =========================================================================
+  // 7. MODAL CHỌN TƯỚNG (TỰ CẬP NHẬT ĐỦ SỐ LƯỢNG)
   const rosterModal = document.getElementById('roster-modal');
   const rosterGrid = document.getElementById('roster-grid');
   const tabP1 = document.getElementById('tab-pick-p1');
   const tabP2 = document.getElementById('tab-pick-p2');
   let pickingSide = 1;
 
+  function syncRosterUI() {
+    const n = STRAW_HAT_ORDER.length;
+    const btn = document.getElementById('btn-open-roster');
+    const title = document.querySelector('#roster-modal h3');
+    if (btn) btn.textContent = `👥 Chọn Tướng (${n})`;
+    if (title) title.textContent = `🏴‍☠️ Chọn Nhân Vật One Piece (${n} Tướng)`;
+  }
+
   function renderRoster() {
+    syncRosterUI();
     rosterGrid.innerHTML = '';
     tabP1.className = 'tab-btn' + (pickingSide === 1 ? ' active-p1' : '');
     tabP2.className = 'tab-btn' + (pickingSide === 2 ? ' active-p2' : '');
@@ -3462,7 +3786,7 @@ registerStrawHat('kaido', {
       };
       rosterGrid.appendChild(card);
     });
-    document.getElementById('roster-status').textContent = `Đã mở khóa trọn bộ ${STRAW_HAT_ORDER.length}/10 thành viên băng Mũ Rơm!`;
+    document.getElementById('roster-status').textContent = `Đang có sẵn ${STRAW_HAT_ORDER.length} tướng (bao gồm LAW V2 ROOM Tele)!`;
   }
 
   tabP1.onclick = () => { pickingSide = 1; renderRoster(); };
@@ -3470,9 +3794,7 @@ registerStrawHat('kaido', {
   document.getElementById('btn-open-roster').onclick = () => { renderRoster(); rosterModal.style.display = 'block'; };
   document.getElementById('btn-start-match').onclick = () => { rosterModal.style.display = 'none'; resetMatch(); };
 
-  // =========================================================================
-  // 8. CÔNG CỤ CẮT SPRITE SHEET TỰ ĐỘNG CHO BẤT KỲ THÀNH VIÊN NÀO
-  // =========================================================================
+  // 8. CÔNG CỤ CẮT SPRITE SHEET TỰ ĐỘNG
   const slicerModal = document.getElementById('slicer-modal');
   const preview = document.getElementById('frames-preview');
   let loadedImg = null;
@@ -3595,7 +3917,7 @@ registerStrawHat('kaido', {
     slicerModal.style.display = 'none';
   };
 
-  // Khởi động game!
+  syncRosterUI();
   resetMatch();
   requestAnimationFrame(loop);
 })();
