@@ -263,10 +263,10 @@
 
 <script>
 // =========================================================================
-// CHƠI NHIỀU NGƯỜI TRÊN 1 PC (2–3P: PVP · RAID · ∞ RAID VÔ HẠN) — BẢN V3
+// CHƠI NHIỀU NGƯỜI TRÊN 1 PC (2–3P: PVP · RAID · ∞ RAID QUÁI VÔ HẠN) — V4
 // Dán ngay dưới hàm function registerStrawHat(...) và trên các nhân vật
 // =========================================================================
-(function initLocalMultiArenaV3() {
+(function initLocalMultiArenaV4() {
   if (window.__LMA_LOADED__) return;
   window.__LMA_LOADED__ = true;
 
@@ -274,9 +274,9 @@
   const GRAVITY = 0.78;
   const MAX_MP = 100;
   const REVIVE_FRAMES = 90;
-  const BEST_KEY = 'lma_endless_best_v1';
+  const BEST_KEY = 'lma_endless_wave_best_v2';
 
-  // Lưu lại mọi nhân vật đi qua window.registerStrawHat (không đụng biến const)
+  // Bắt mọi nhân vật đi qua window.registerStrawHat (không đụng biến const)
   const captured = new Map();
   try {
     if (typeof window.registerStrawHat === 'function' && !window.registerStrawHat.__lmaWrapped) {
@@ -305,14 +305,22 @@
       const raw = localStorage.getItem(BEST_KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        return { bestWave: Math.max(0, d.bestWave | 0), bestKills: Math.max(0, d.bestKills | 0) };
+        return {
+          bestWave: Math.max(0, d.bestWave | 0),
+          bestKills: Math.max(0, d.bestKills | 0),
+          bestBosses: Math.max(0, d.bestBosses | 0)
+        };
       }
     } catch (_) {}
-    return { bestWave: 0, bestKills: 0 };
+    return { bestWave: 0, bestKills: 0, bestBosses: 0 };
   }
-  function saveBest(bestWave, bestKills) {
+  function saveBest(bestWave, bestKills, bestBosses) {
     try {
-      localStorage.setItem(BEST_KEY, JSON.stringify({ bestWave: bestWave | 0, bestKills: bestKills | 0 }));
+      localStorage.setItem(BEST_KEY, JSON.stringify({
+        bestWave: bestWave | 0,
+        bestKills: bestKills | 0,
+        bestBosses: bestBosses | 0
+      }));
     } catch (_) {}
   }
 
@@ -477,6 +485,243 @@
     return list.length > 0 ? { list, isFallback: false } : { list: buildFallbackChars(), isFallback: true };
   }
 
+  // ---- HỆ THỐNG QUÁI & ĐỘT BIẾN CHO RAID VÔ HẠN ----
+  const MOB_TYPES = {
+    grunt: {
+      id: 'grunt', name: 'Quái Thường', color: '#94a3b8', accent: '#ef4444',
+      baseHp: 38, baseDmg: 6, speed: 2.9, reach: 78, scale: 0.90,
+      atkWindup: 22, atkCd: 62, kbResist: 0.0, dur: 16, active: [5, 11]
+    },
+    fast: {
+      id: 'fast', name: 'Thích Khách', color: '#0ea5e9', accent: '#fde047',
+      baseHp: 28, baseDmg: 7, speed: 4.5, reach: 74, scale: 0.84,
+      atkWindup: 14, atkCd: 46, kbResist: 0.0, dur: 12, active: [3, 8]
+    },
+    tank: {
+      id: 'tank', name: 'Giáp Trâu', color: '#64748b', accent: '#f97316',
+      baseHp: 88, baseDmg: 11, speed: 2.0, reach: 96, scale: 1.15,
+      atkWindup: 30, atkCd: 88, kbResist: 0.52, dur: 20, active: [7, 14]
+    }
+  };
+
+  const MUTATIONS = [
+    { id: 'titan', label: '🧬 KHỔNG LỒ', color: '#a855f7', hpMult: 2.15, dmgMult: 1.18, spdMult: 0.92, scale: 1.26, kbResist: 0.65, atkCdMult: 1.0, regenPct: 0 },
+    { id: 'swift', label: '⚡ CUỒNG PHONG', color: '#38bdf8', hpMult: 1.40, dmgMult: 1.10, spdMult: 1.45, scale: 1.08, kbResist: 0.15, atkCdMult: 0.72, regenPct: 0 },
+    { id: 'fury',  label: '🔥 CUỒNG BẠO', color: '#ef4444', hpMult: 1.60, dmgMult: 1.52, spdMult: 1.15, scale: 1.18, kbResist: 0.30, atkCdMult: 0.88, regenPct: 0 },
+    { id: 'regen', label: '☠️ TÁI TẠO', color: '#22c55e', hpMult: 1.85, dmgMult: 1.05, spdMult: 1.00, scale: 1.18, kbResist: 0.30, atkCdMult: 1.0, regenPct: 0.020 }
+  ];
+
+  function drawMobSprite(ctx, f) {
+    const t = f.mobType || MOB_TYPES.grunt;
+    const mut = f.mutant || null;
+    const bob = f.state === 'run' ? Math.abs(Math.sin(f.animTick * 0.28)) * 5 : Math.sin(f.animTick * 0.12) * 1.5;
+    const isWindup = f.aiTele > 0;
+    const isAtk = f.state === 'attack1';
+    const bodyCol = mut ? mut.color : t.color;
+    const trimCol = mut ? '#fef08a' : t.accent;
+
+    ctx.save();
+    // Vòng hào quang đột biến dưới / quanh người
+    if (mut) {
+      const pulse = 0.28 + Math.sin(f.animTick * 0.2) * 0.12;
+      ctx.fillStyle = mut.color;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath(); ctx.ellipse(0, -34, 28, 38, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = mut.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -38, 28 + Math.sin(f.animTick * 0.25) * 3, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Chân
+    const legSwing = f.state === 'run' ? Math.sin(f.animTick * 0.35) * 7 : 0;
+    ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2;
+    ctx.fillRect(-10 + legSwing, -22, 8, 22); ctx.strokeRect(-10 + legSwing, -22, 8, 22);
+    ctx.fillRect(2 - legSwing, -22, 8, 22); ctx.strokeRect(2 - legSwing, -22, 8, 22);
+
+    // Thân quái theo loại
+    const w = t.id === 'tank' ? 36 : (t.id === 'fast' ? 22 : 26);
+    const h = t.id === 'tank' ? 44 : 38;
+    ctx.fillStyle = bodyCol;
+    drawRoundRect(ctx, -w / 2, -20 - h - bob, w, h, t.id === 'tank' ? 10 : 7);
+    ctx.fill(); ctx.stroke();
+
+    // Đai / Giáp ngực
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-w / 2 + 2, -20 - h * 0.45 - bob, w - 4, 8);
+    if (t.id === 'tank') {
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(-w / 2 + 4, -20 - h + 6 - bob, w - 8, 14);
+      // Cầu vai gai
+      ctx.fillStyle = '#334155';
+      ctx.beginPath(); ctx.arc(-w / 2 - 2, -20 - h + 10 - bob, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(w / 2 + 2, -20 - h + 10 - bob, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t.id === 'fast') {
+      // Khăn choàng bay
+      ctx.fillStyle = trimCol;
+      ctx.beginPath();
+      ctx.moveTo(-4, -56 - bob);
+      ctx.lineTo(-24 - Math.sin(f.animTick * 0.35) * 6, -50 - bob);
+      ctx.lineTo(-18, -42 - bob);
+      ctx.closePath(); ctx.fill();
+    } else {
+      // Dây thắt lưng hải tặc
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(-w / 2 + 1, -28 - bob, w - 2, 5);
+    }
+
+    // Đầu
+    const headY = -20 - h - 10 - bob;
+    ctx.fillStyle = mut ? '#1e1b4b' : (t.id === 'tank' ? '#475569' : '#f1c27d');
+    ctx.beginPath(); ctx.arc(0, headY, t.id === 'tank' ? 12 : 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Mũ / Sừng / Băng đô
+    if (t.id === 'tank' || mut) {
+      ctx.fillStyle = trimCol;
+      ctx.beginPath(); ctx.moveTo(-8, headY - 7); ctx.lineTo(-15, headY - 21); ctx.lineTo(-2, headY - 10); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(8, headY - 7); ctx.lineTo(15, headY - 21); ctx.lineTo(2, headY - 10); ctx.closePath(); ctx.fill();
+    }
+    if (t.id === 'grunt' && !mut) {
+      ctx.fillStyle = trimCol;
+      ctx.fillRect(-10, headY - 9, 20, 6);
+    } else if (t.id === 'fast' && !mut) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-10, headY - 4, 20, 8);
+    }
+
+    // Mắt phát sáng
+    ctx.fillStyle = isWindup ? '#fef08a' : (mut ? '#fef08a' : '#ef4444');
+    ctx.fillRect(2, headY - 3, 4, 3);
+    ctx.fillRect(-5, headY - 3, 3, 3);
+
+    // Vũ khí
+    ctx.save();
+    ctx.translate(w / 2 - 2, -44 - bob);
+    if (isWindup) ctx.rotate(-1.25);
+    else if (isAtk) ctx.rotate(0.75);
+    else ctx.rotate(-0.2);
+
+    if (t.id === 'tank') {
+      // Chùy sắt khổng lồ
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-2, -32, 5, 36);
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = trimCol; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -34, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (t.id === 'fast') {
+      // Đoản đao nhanh
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(24, -6); ctx.lineTo(4, -10); ctx.closePath(); ctx.fill();
+    } else {
+      // Đao / Kiếm thường
+      ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-2, -26, 5, 28); ctx.strokeRect(-2, -26, 5, 28);
+      ctx.fillStyle = trimCol; ctx.fillRect(-6, -2, 13, 4);
+    }
+    ctx.restore();
+
+    // Vệt chém khi tấn công
+    if (isAtk && f.stateTick >= t.active[0] && f.stateTick <= t.active[1]) {
+      ctx.strokeStyle = isWindup ? '#fff' : trimCol;
+      ctx.lineWidth = t.id === 'tank' ? 8 : 5;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(14, -40, t.reach * 0.52, -1.1, 0.9);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Dấu chấm than báo hiệu sắp ra đòn
+    if (isWindup) {
+      ctx.fillStyle = '#ef4444';
+      ctx.font = '900 18px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', 0, headY - 24);
+    }
+    ctx.restore();
+  }
+
+  function makeMobDef(typeId, wave, diffMult, playerScale, mutObj) {
+    const t = MOB_TYPES[typeId] || MOB_TYPES.grunt;
+    const waveHpScale = 1 + (wave - 1) * 0.14;
+    const waveDmgScale = 1 + Math.min(1.6, (wave - 1) * 0.065);
+    const mHp = mutObj ? mutObj.hpMult : 1;
+    const mDmg = mutObj ? mutObj.dmgMult : 1;
+    const mSpd = mutObj ? mutObj.spdMult : 1;
+    const maxHp = Math.max(18, Math.round(t.baseHp * waveHpScale * diffMult * playerScale * mHp));
+    const dmg = Math.max(3, Math.round(t.baseDmg * waveDmgScale * (0.9 + diffMult * 0.1) * mDmg));
+    const label = mutObj ? `${mutObj.label} · ${t.name}` : t.name;
+
+    return {
+      id: 'mob_' + t.id + (mutObj ? '_' + mutObj.id : ''),
+      name: label,
+      shortName: label,
+      themeColor: mutObj ? mutObj.color : t.accent,
+      speed: t.speed * mSpd,
+      jumpForce: 12.8,
+      maxHp,
+      moves: {
+        attack1: {
+          dur: t.dur, active: t.active.slice(), dmg,
+          reach: Math.round(t.reach * (mutObj ? mutObj.scale * 0.92 : 1)),
+          lunge: t.id === 'fast' ? 3.5 : 1.6,
+          kbX: t.id === 'tank' ? 5.2 : 2.6,
+          kbY: t.id === 'tank' ? -4.2 : -1.8,
+          mpGain: 0, hitstop: 1, shake: t.id === 'tank' ? 5 : 2, next: null
+        }
+      },
+      drawSprite: drawMobSprite
+    };
+  }
+
+  function buildRoundQueue(wave, playerCount) {
+    const pFactor = playerCount === 3 ? 1.32 : 1.0;
+    const total = Math.min(26, Math.round((3 + wave * 1.45) * pFactor));
+    const queue = [];
+
+    // Đảm bảo có đủ đột biến ở các round cao
+    const mutChance = wave <= 1 ? 0 : (wave === 2 ? 0.10 : Math.min(0.62, 0.12 + (wave - 2) * 0.065));
+    let minMutants = wave >= 4 ? Math.min(total - 1, Math.floor(wave / 3)) : 0;
+
+    for (let i = 0; i < total; i++) {
+      // Chọn loại quái theo round
+      const r = Math.random();
+      let typeId = 'grunt';
+      if (wave === 1) typeId = 'grunt';
+      else if (wave === 2) typeId = r < 0.28 ? 'fast' : 'grunt';
+      else if (wave === 3) typeId = r < 0.22 ? 'tank' : (r < 0.50 ? 'fast' : 'grunt');
+      else {
+        const tankP = Math.min(0.38, 0.20 + (wave - 3) * 0.022);
+        const fastP = Math.min(0.32, 0.26);
+        if (r < tankP) typeId = 'tank';
+        else if (r < tankP + fastP) typeId = 'fast';
+        else typeId = 'grunt';
+      }
+
+      let mut = null;
+      if (Math.random() < mutChance) {
+        mut = MUTATIONS[Math.floor(Math.random() * MUTATIONS.length)];
+        minMutants--;
+      }
+      queue.push({ typeId, mutant: mut });
+    }
+
+    // Bổ sung đột biến nếu random chưa đủ định mức ở round >= 4
+    while (minMutants > 0) {
+      const idx = queue.findIndex(e => !e.mutant);
+      if (idx === -1) break;
+      const mut = MUTATIONS[Math.floor(Math.random() * MUTATIONS.length)];
+      queue[idx].mutant = mut;
+      if (wave >= 6 && Math.random() < 0.45) queue[idx].typeId = 'tank';
+      minMutants--;
+    }
+
+    // Đẩy quái yếu lên trước, đột biến / giáp trâu xen ở giữa & cuối round
+    queue.sort((a, b) => {
+      const sa = (a.mutant ? 2 : 0) + (a.typeId === 'tank' ? 1 : 0) + Math.random() * 1.4;
+      const sb = (b.mutant ? 2 : 0) + (b.typeId === 'tank' ? 1 : 0) + Math.random() * 1.4;
+      return sa - sb;
+    });
+    return queue;
+  }
+
   // ---- KHO BUFF ĐỘI CHO CHẾ ĐỘ RAID VÔ HẠN ----
   const BUFF_POOL = [
     { id: 'dmg', icon: '⚔️', title: 'Sức Mạnh +15%', desc: 'Cả đội tăng 15% sát thương mọi đòn đánh', color: '#f97316',
@@ -484,21 +729,25 @@
     { id: 'hp', icon: '💚', title: 'Sinh Lực +25 Max HP', desc: 'Tăng 25 HP tối đa & hồi ngay 60% HP cả đội', color: '#22c55e',
       apply(m) {
         m.fighters.forEach(p => {
-          if (p.isBoss) return;
+          if (p.isBoss || p.isMob) return;
           p.maxHp += 25;
           p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.6));
         });
       } },
+    { id: 'killheal', icon: '🍖', title: 'Hạ Quái Hồi +12 HP', desc: 'Mỗi khi hạ 1 quái được hồi ngay 12 HP (cộng dồn)', color: '#4ade80',
+      apply(m) { m.teamBuffs.killHeal += 12; } },
+    { id: 'reach', icon: '💥', title: 'Đánh Lan +18%', desc: 'Tăng 18% tầm đánh mọi chiêu để dọn bầy quái', color: '#fb923c',
+      apply(m) { m.teamBuffs.reachMult = Math.min(1.75, m.teamBuffs.reachMult * 1.18); } },
     { id: 'mp', icon: '⚡', title: 'Hồi MP +30%', desc: 'Tăng 30% tốc hồi MP & nạp ngay +40 MP', color: '#38bdf8',
       apply(m) {
         m.teamBuffs.mpRegenMult *= 1.3;
-        m.fighters.forEach(p => { if (!p.isBoss) p.mp = Math.min(p.maxMp, p.mp + 40); });
+        m.fighters.forEach(p => { if (!p.isBoss && !p.isMob) p.mp = Math.min(p.maxMp, p.mp + 40); });
       } },
-    { id: 'def', icon: '🛡️', title: 'Giáp Haki +12%', desc: 'Giảm 12% sát thương nhận từ Boss (tối đa 55%)', color: '#94a3b8',
+    { id: 'def', icon: '🛡️', title: 'Giáp Haki +12%', desc: 'Giảm 12% sát thương nhận (tối đa 55%)', color: '#94a3b8',
       apply(m) { m.teamBuffs.dmgTakenMult = Math.max(0.45, m.teamBuffs.dmgTakenMult * 0.88); } },
     { id: 'ult', icon: '🔥', title: 'Tuyệt Chiêu +25%', desc: 'Tăng 25% sát thương Ulti (I / Num0 / Y)', color: '#ef4444',
       apply(m) { m.teamBuffs.ultMult *= 1.25; } },
-    { id: 'ls', icon: '🩸', title: 'Hút Máu +6%', desc: 'Mỗi đòn đánh trúng hồi lại 6% DMG (tối đa 24%)', color: '#e11d48',
+    { id: 'ls', icon: '🩸', title: 'Hút Máu +6%', desc: 'Mỗi đòn trúng hồi lại 6% DMG (tối đa 24%)', color: '#e11d48',
       apply(m) { m.teamBuffs.lifesteal = Math.min(0.24, m.teamBuffs.lifesteal + 0.06); } },
     { id: 'spd', icon: '💨', title: 'Thân Pháp +10%', desc: 'Tăng tốc chạy & giảm hồi chiêu Lướt', color: '#a855f7',
       apply(m) { m.teamBuffs.spdMult = Math.min(1.55, m.teamBuffs.spdMult * 1.10); } },
@@ -519,7 +768,9 @@
   function formatBuffSummary(tb) {
     const parts = [];
     if (tb.dmgMult > 1.001) parts.push(`DMG +${Math.round((tb.dmgMult - 1) * 100)}%`);
+    if (tb.reachMult > 1.001) parts.push(`TẦM +${Math.round((tb.reachMult - 1) * 100)}%`);
     if (tb.ultMult > 1.001) parts.push(`ULT +${Math.round((tb.ultMult - 1) * 100)}%`);
+    if (tb.killHeal > 0) parts.push(`+${tb.killHeal}HP/KILL`);
     if (tb.dmgTakenMult < 0.999) parts.push(`GIÁP ${Math.round((1 - tb.dmgTakenMult) * 100)}%`);
     if (tb.lifesteal > 0.001) parts.push(`HÚT MÁU ${Math.round(tb.lifesteal * 100)}%`);
     if (tb.mpRegenMult > 1.001) parts.push(`MP +${Math.round((tb.mpRegenMult - 1) * 100)}%`);
@@ -712,9 +963,9 @@
       .lma-pad-badge.ok{background:#064e3b;border-color:#10b981;color:#a7f3d0}
       #lma-stage{position:relative;width:100%;max-width:1100px;display:none}
       #lma-canvas{width:100%;aspect-ratio:960/500;background:#020617;border:2px solid #475569;border-radius:12px;display:block}
-      #lma-buff-overlay{position:absolute;inset:0;background:rgba(2,6,23,.82);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;z-index:5}
+      #lma-buff-overlay{position:absolute;inset:0;background:rgba(2,6,23,.84);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;z-index:5}
       #lma-buff-overlay.show{display:flex}
-      .lma-buff-title{font-weight:900;font-size:22px;color:#fef08a;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+      .lma-buff-title{font-weight:900;font-size:21px;color:#fef08a;text-align:center}
       .lma-buff-sub{font-size:13px;color:#86efac;text-align:center}
       .lma-buff-grid{display:grid;grid-template-columns:repeat(3,minmax(160px,240px));gap:12px;width:100%;justify-content:center}
       @media(max-width:640px){.lma-buff-grid{grid-template-columns:1fr}}
@@ -737,7 +988,7 @@
     overlay.id = 'lma-overlay';
     overlay.innerHTML = `
       <div class="lma-top">
-        <div class="lma-title">⚔️ RAID · PVP · ∞ RAID VÔ HẠN TRÊN 1 PC</div>
+        <div class="lma-title">⚔️ RAID · PVP · ∞ RAID QUÁI VÔ HẠN</div>
         <div class="lma-row">
           <span id="lma-pad-status" class="lma-pad-badge">🎮 Tay cầm: 0 (bấm 1 nút để nhận)</span>
           <button type="button" id="lma-back-lobby" class="lma-btn" style="display:none">⚙️ Đổi tướng / Chế độ</button>
@@ -759,9 +1010,9 @@
             <div id="lma-diff-wrap" class="lma-row" style="display:none">
               <strong style="color:#fca5a5;font-size:13px">Độ khó:</strong>
               <select id="lma-diff" class="lma-select" style="width:auto">
-                <option value="3" selected>Thường (×3 HP)</option>
-                <option value="5">Khó (×5 HP)</option>
-                <option value="7">Ác Mộng (×7 HP)</option>
+                <option value="3" selected>Thường (Quái ×1.0 / Boss ×3)</option>
+                <option value="5">Khó (Quái ×1.35 / Boss ×5)</option>
+                <option value="7">Ác Mộng (Quái ×1.75 / Boss ×7)</option>
               </select>
             </div>
           </div>
@@ -782,7 +1033,7 @@
             <b>Phím chữ:</b> W/Space nhảy · A/D đi · S đỡ · J đánh · K chiêu 1 · U chiêu 2 · I Ulti · L/Shift trái lướt &nbsp;|&nbsp;
             <b>Phím số/Mũi tên:</b> ↑ nhảy · ←/→ đi · ↓ đỡ · Num1/1 đánh · Num2/2 chiêu 1 · Num3/3 chiêu 2 · Num0/Num4/4 Ulti · Num5/5/Shift phải lướt &nbsp;|&nbsp;
             <b>Tay cầm:</b> Cần trái/D-pad đi &amp; nhảy · ↓/LB/LT đỡ · A đánh · B chiêu 1 · X chiêu 2 · Y Ulti · RB/RT lướt.
-            <br><span style="color:#c084fc"><b>∞ Raid Vô Hạn:</b></span> Boss nối tiếp không giới hạn, mạnh dần mỗi ải · mỗi <b>3 ải</b> xuất hiện <b>👑 SIÊU BOSS</b> (ưu tiên tướng V2) · qua mỗi ải cả đội được tự hồi sinh, hồi máu và <b>chọn 1 trong 3 Buff Đội</b> (bấm <code>1/2/3</code>, <code>J/K/U</code>, nút <code>A/B/X</code> trên tay cầm hoặc click chuột).
+            <br><span style="color:#c084fc"><b>∞ Raid Vô Hạn:</b></span> Round 1 bắt đầu bằng <b>quái yếu</b> → lên cao đông dần, xuất hiện <b>Thích Khách</b>, <b>Giáp Trâu</b> &amp; quái <b>ĐỘT BIẾN</b> (🧬 Khổng Lồ · ⚡ Cuồng Phong · 🔥 Cuồng Bạo · ☠️ Tái Tạo). Cứ <b>Round 5, 10, 15, 20...</b> mới có <b>👑 BOSS</b> (Round 10, 20... là <b>Siêu Boss</b> ưu tiên tướng V2 &amp; gọi thêm lính đột biến). Qua mỗi Round chọn 1 trong 3 Buff Đội.
           </div>
         </div>
 
@@ -820,7 +1071,6 @@
     const elNote = overlay.querySelector('#lma-roster-note');
     const elStart = overlay.querySelector('#lma-start-btn');
     const elStage = overlay.querySelector('#lma-stage');
-    const elCanvas = overlay.querySelector('#lma-canvas');
     const elBuffOv = overlay.querySelector('#lma-buff-overlay');
     const elBuffTitle = overlay.querySelector('#lma-buff-title');
     const elBuffSub = overlay.querySelector('#lma-buff-sub');
@@ -832,7 +1082,7 @@
     const elResSub = overlay.querySelector('#lma-res-sub');
     const elRematch = overlay.querySelector('#lma-rematch');
     const elResLobby = overlay.querySelector('#lma-res-lobby');
-    const ctx = elCanvas.getContext('2d');
+    const ctx = overlay.querySelector('#lma-canvas').getContext('2d');
 
     let rosterData = { list: [], isFallback: false };
     let mode = 'pvp2';
@@ -849,6 +1099,12 @@
     function isEndless() { return mode === 'endless2' || mode === 'endless3'; }
     function isRaid() { return mode === 'raid2' || mode === 'raid3' || isEndless(); }
     function getChar(id) { return rosterData.list.find(c => c.id === id) || rosterData.list[0]; }
+    function getMobDiffMult() {
+      const v = parseInt(elDiff.value, 10) || 3;
+      if (v >= 7) return 1.75;
+      if (v >= 5) return 1.35;
+      return 1.0;
+    }
 
     function drawMiniPortrait(canvas, charDef, isRandom) {
       const c = canvas.getContext('2d');
@@ -893,12 +1149,12 @@
       });
       elDiffWrap.style.display = isRaid() ? 'flex' : 'none';
       const best = loadBest();
-      elBestBadge.textContent = (best.bestWave > 0 || best.bestKills > 0)
-        ? `🏆 Kỷ lục Vô Hạn: Ải ${best.bestWave} · ${best.bestKills} Boss`
+      elBestBadge.textContent = best.bestWave > 0
+        ? `🏆 Kỷ lục Vô Hạn: Round ${best.bestWave} · ${best.bestKills} Quái · ${best.bestBosses} Boss`
         : '';
 
       if (rosterData.isFallback) {
-        elNote.innerHTML = '⚠️ Chưa tự dò thấy bảng tướng của <code>index.html</code> nên đang dùng 3 tướng dự phòng. Hãy kiểm tra vị trí dán (nằm ngay dưới <code>function registerStrawHat(...)</code> và phía trên các nhân vật).';
+        elNote.innerHTML = '⚠️ Chưa tự dò thấy bảng tướng của <code>index.html</code> nên đang dùng 3 tướng dự phòng. Hãy kiểm tra vị trí dán (dưới <code>function registerStrawHat(...)</code> và trên các nhân vật).';
       } else {
         elNote.innerHTML = `✅ Đã nhận <b>${rosterData.list.length} nhân vật</b> từ game.`;
       }
@@ -950,16 +1206,16 @@
         const bCard = document.createElement('div');
         bCard.className = 'lma-card';
         bCard.style.borderColor = isEndless() ? '#a855f7' : '#ef4444';
-        const bossOptions = (isEndless() ? `<option value="__random__">🎲 Ngẫu nhiên xoay vòng</option>` : '') + charOpts;
+        const bossOptions = (isEndless() ? `<option value="__random__">🎲 Ngẫu nhiên mỗi 5 Round</option>` : '') + charOpts;
         bCard.innerHTML = `
           <div class="lma-card-head">
             <canvas width="64" height="64" class="lma-portrait"></canvas>
             <div>
-              <div style="font-weight:900;color:${isEndless() ? '#d8b4fe' : '#f87171'};font-size:15px">${isEndless() ? '∞ BOSS VÔ HẠN' : '👑 BOSS'}</div>
-              <div style="font-size:11px;color:#fca5a5">${isEndless() ? 'Siêu Boss mỗi 3 ải (ưu tiên V2)' : 'Cuồng nộ ở 50% HP'}</div>
+              <div style="font-weight:900;color:${isEndless() ? '#d8b4fe' : '#f87171'};font-size:15px">${isEndless() ? '👑 BOSS MỖI 5 ROUND' : '👑 BOSS'}</div>
+              <div style="font-size:11px;color:#fca5a5">${isEndless() ? 'Round 5, 10, 15, 20... (R10/20 Siêu Boss)' : 'Cuồng nộ ở 50% HP'}</div>
             </div>
           </div>
-          <label style="font-size:11px;color:#cbd5e1">${isEndless() ? 'Boss mở màn (Ải 1)' : 'Chọn Boss'}</label>
+          <label style="font-size:11px;color:#cbd5e1">${isEndless() ? 'Boss Round 5' : 'Chọn Boss'}</label>
           <select class="lma-select lma-boss">${bossOptions}</select>
         `;
         const pc = bCard.querySelector('.lma-portrait');
@@ -1010,15 +1266,19 @@
         slotId: opts.slotId, label: opts.label, color: opts.color,
         team: opts.team, scheme: opts.scheme || null,
         isBoss: !!opts.isBoss, isSuperBoss: !!opts.isSuperBoss,
+        isMob: !!opts.isMob, mobType: opts.mobType || null, mutant: opts.mutant || null,
+        kbResist: opts.kbResist || 0, scale: opts.scale || 1,
         dmgMult: opts.dmgMult || 1,
         enrageAt: opts.isSuperBoss ? 0.6 : 0.5,
+        escortSpawned: false,
         def, x: opts.x, y: GROUND_Y, vx: 0, vy: 0, facing: opts.facing || 1,
         hp: maxHp, maxHp, mp: opts.isBoss ? 30 : 25, maxMp: MAX_MP,
         state: 'idle', stateTick: 0, animTick: 0,
-        jumpsLeft: 2, dashCd: 0, invuln: opts.invuln || 0, hurtFlash: 0,
-        comboBuf: null, _hitSet: new Set(), _lastOpp: null, _lsAcc: 0,
+        jumpsLeft: 2, dashCd: 0, invuln: opts.invuln || 0, mobIframes: 0, hurtFlash: 0,
+        comboBuf: null, _hitSet: new Set(), _lastOpp: null, _lsAcc: 0, _dead: false,
         dmgDealt: 0, reviveProg: 0, enraged: false,
-        aiCd: 25, aiLockTick: 0, aiTele: 0, aiPending: null
+        aiCd: opts.isMob ? (20 + Math.floor(Math.random() * 28)) : 25,
+        aiLockTick: 0, aiTele: 0, aiPending: null
       };
     }
 
@@ -1034,17 +1294,44 @@
           size: 2.5 + Math.random() * 3.5, color: color || '#fff'
         });
       }
-      if (match.particles.length > 260) match.particles.splice(0, match.particles.length - 260);
+      if (match.particles.length > 280) match.particles.splice(0, match.particles.length - 280);
     }
     function addFloatText(x, y, text, color, size) {
       if (!match) return;
       match.floats.push({ x, y, text: String(text), color: color || '#fef08a', size: size || 13, life: 42, maxLife: 42 });
-      if (match.floats.length > 44) match.floats.shift();
+      if (match.floats.length > 48) match.floats.shift();
     }
     const apiObj = { W, H, GROUND_Y, spawnParticles, addFloatText, SFX: safeSFX };
 
+    function spawnOneMob(spec, waveOverride, sideOverride) {
+      const wave = waveOverride || match.wave;
+      const pScale = getActivePlayerCount() === 3 ? 1.18 : 1.0;
+      const t = MOB_TYPES[spec.typeId] || MOB_TYPES.grunt;
+      const mut = spec.mutant || null;
+      const def = makeMobDef(spec.typeId, wave, getMobDiffMult(), pScale, mut);
+      const fromRight = sideOverride != null ? (sideOverride > 0) : (Math.random() < 0.72);
+      const spawnX = fromRight ? (W - 55 - Math.random() * 45) : (55 + Math.random() * 45);
+      const sc = t.scale * (mut ? mut.scale : 1);
+      const kbRes = Math.min(0.82, t.kbResist + (mut ? mut.kbResist : 0) * 0.55);
+
+      const mob = makeFighter(def, {
+        slotId: 'M_' + (++match.mobSeq),
+        label: def.name,
+        color: mut ? mut.color : t.accent,
+        team: 'BOSS', isMob: true, mobType: t, mutant: mut,
+        kbResist: kbRes, scale: sc, hpMult: 1,
+        x: spawnX, facing: fromRight ? -1 : 1, invuln: 14
+      });
+      match.fighters.push(mob);
+      spawnParticles(spawnX, GROUND_Y - 36, mut ? mut.color : t.accent, mut ? 16 : 8, mut ? 5 : 3.5);
+      if (mut) {
+        addFloatText(spawnX, GROUND_Y - 96 * sc, `⚠️ ${mut.label}!`, mut.color, 13);
+      }
+      return mob;
+    }
+
     function pickEndlessBossDef(wave, isSuper) {
-      if (wave === 1 && cfg.bossId && cfg.bossId !== '__random__') {
+      if (wave === 5 && cfg.bossId && cfg.bossId !== '__random__') {
         const chosen = getChar(cfg.bossId);
         match.usedBossIds.add(chosen.id);
         match.lastBossId = chosen.id;
@@ -1072,11 +1359,12 @@
     }
 
     function spawnWaveBoss(wave) {
-      const isSuper = (wave % 3 === 0);
+      const isSuper = (wave % 10 === 0);
       const baseMult = parseInt(elDiff.value, 10) || 3;
       const pScale = getActivePlayerCount() === 3 ? 1.25 : 1.0;
-      const hpMult = (baseMult + (wave - 1) * 0.55) * pScale * (isSuper ? 1.28 : 1.0);
-      const dmgMult = (1 + Math.min(1.4, (wave - 1) * 0.08)) * (isSuper ? 1.12 : 1.0);
+      const bossTier = Math.max(0, Math.floor(wave / 5) - 1);
+      const hpMult = (baseMult + bossTier * 1.45) * pScale * (isSuper ? 1.30 : 1.0);
+      const dmgMult = (1 + Math.min(1.5, bossTier * 0.14)) * (isSuper ? 1.15 : 1.0);
       const def = pickEndlessBossDef(wave, isSuper);
 
       const boss = makeFighter(def, {
@@ -1087,17 +1375,55 @@
         hpMult, dmgMult, x: 770, facing: -1, invuln: 36
       });
       match.fighters.push(boss);
-      match.bannerTimer = 85;
-      match.bannerTitle = isSuper ? `👑 SIÊU BOSS · ẢI ${wave}!!` : `∞ ẢI ${wave} · BẮT ĐẦU!`;
+      match.bannerTimer = 105;
+      match.bannerTitle = isSuper ? `👑 SIÊU BOSS · ROUND ${wave}!!` : `👑 BOSS · ROUND ${wave}!!`;
       match.bannerSub = `${def.shortName || def.name} (${boss.maxHp} HP · DMG ×${dmgMult.toFixed(2)})`;
-      spawnParticles(boss.x, GROUND_Y - 50, isSuper ? '#facc15' : '#ef4444', 26, 7);
-      beep(isSuper ? 220 : 320, 0.2, 0.07);
+      spawnParticles(boss.x, GROUND_Y - 50, isSuper ? '#facc15' : '#ef4444', 28, 7.5);
+      beep(isSuper ? 190 : 250, 0.28, 0.08);
+    }
+
+    function startEndlessRound(wave) {
+      match.wave = wave;
+      match.isBossRound = (wave % 5 === 0);
+      match.roundKilled = 0;
+      match.spawnQueue = [];
+      match.spawnTimer = 0;
+
+      if (wave > match.bestWaveNow) {
+        match.bestWaveNow = wave;
+        if (wave > match.prevBest.bestWave) match.newRecord = true;
+        saveBest(match.bestWaveNow, match.bestKillsNow, match.bestBossesNow);
+      }
+
+      if (match.isBossRound) {
+        match.roundTotal = 1;
+        spawnWaveBoss(wave);
+      } else {
+        match.spawnQueue = buildRoundQueue(wave, getActivePlayerCount());
+        match.roundTotal = match.spawnQueue.length;
+        const mutCnt = match.spawnQueue.filter(e => e.mutant).length;
+        const initCount = Math.min(wave <= 2 ? 2 : 3, match.spawnQueue.length);
+        for (let i = 0; i < initCount; i++) {
+          spawnOneMob(match.spawnQueue.shift(), wave, 1);
+        }
+        match.spawnTimer = 46;
+        match.bannerTimer = 85;
+        match.bannerTitle = `∞ ROUND ${wave}`;
+        match.bannerSub = mutCnt > 0
+          ? `${match.roundTotal} quái · ⚠️ Có ${mutCnt} quái ĐỘT BIẾN!`
+          : `${match.roundTotal} quái · Dọn sạch để sang Round tiếp`;
+        beep(360, 0.14, 0.05);
+      }
     }
 
     function renderBuffOverlay() {
-      const lastWasSuper = (match.wave % 3 === 0);
-      elBuffTitle.textContent = `🎉 VƯỢT ẢI ${match.wave}${lastWasSuper ? ' (SIÊU BOSS!)' : ''} — CHỌN 1 BUFF CHO ĐỘI`;
-      elBuffSub.textContent = `Đã tự hồi sinh đồng đội (55% HP), hồi +${lastWasSuper ? 40 : 25}% HP & +25 MP!`;
+      const wasBoss = match.isBossRound;
+      elBuffTitle.textContent = wasBoss
+        ? `👑 ĐÃ HẠ BOSS ROUND ${match.wave}! — CHỌN 1 BUFF ĐỘI`
+        : `🎉 VƯỢT ROUND ${match.wave} — CHỌN 1 BUFF ĐỘI`;
+      elBuffSub.textContent = wasBoss
+        ? 'Thưởng lớn sau Boss: Tự hồi sinh (75% HP), hồi +50% HP & +50 MP!'
+        : 'Đã tự hồi sinh đồng đội (45% HP), hồi +15% HP & +20 MP!';
       elBuffGrid.innerHTML = '';
       const keyLabels = ['Phím 1 / J / Pad A', 'Phím 2 / K / Pad B', 'Phím 3 / U / Pad X'];
       match.buffChoices.forEach((b, idx) => {
@@ -1129,56 +1455,63 @@
       addFloatText(W / 2, 165, `${b.icon} ĐỘI NHẬN: ${b.title}!`, b.color, 17);
       beep(620, 0.14, 0.06);
 
-      match.wave++;
-      if (match.wave > match.bestWaveNow) {
-        match.bestWaveNow = match.wave;
-        if (match.wave > match.prevBest.bestWave) match.newRecord = true;
-        saveBest(match.bestWaveNow, match.bestKillsNow);
-      }
-      spawnWaveBoss(match.wave);
+      startEndlessRound(match.wave + 1);
       match.phase = 'fight';
       keysPressed.clear();
     }
     chooseBuffFn = chooseBuff;
 
-    function onEndlessBossDefeated() {
-      match.bossesDefeated++;
-      if (match.bossesDefeated > match.bestKillsNow) {
-        match.bestKillsNow = match.bossesDefeated;
-        saveBest(match.bestWaveNow, match.bestKillsNow);
+    function onEndlessRoundCleared(wasBoss) {
+      if (wasBoss) {
+        match.bossesDefeated++;
+        if (match.bossesDefeated > match.bestBossesNow) match.bestBossesNow = match.bossesDefeated;
+        // Nổ tung lính hộ vệ còn sót khi Boss bị hạ
+        match.fighters.forEach(m => {
+          if (m.isMob && !m._dead) {
+            m._dead = true;
+            match.mobsKilled++;
+            spawnParticles(m.x, m.y - 36, '#fef08a', 14, 5.5);
+          }
+        });
       }
-      const healPct = (match.wave % 3 === 0) ? 0.40 : 0.25;
+      if (match.mobsKilled > match.bestKillsNow) match.bestKillsNow = match.mobsKilled;
+      saveBest(match.bestWaveNow, match.bestKillsNow, match.bestBossesNow);
+
+      const revivePct = wasBoss ? 0.75 : 0.45;
+      const healPct = wasBoss ? 0.50 : 0.15;
+      const mpBonus = wasBoss ? 50 : 20;
+
       match.ultCaster = null;
       match.ultTarget = null;
       match.hitstop = 0;
 
-      // Xóa Boss cũ khỏi sàn đấu & hồi phục cả đội
-      match.fighters = match.fighters.filter(f => !f.isBoss);
+      match.fighters = match.fighters.filter(f => !f.isBoss && !f.isMob);
       match.fighters.forEach(p => {
         if (p.state === 'down' || p.state === 'ko') {
-          p.hp = Math.round(p.maxHp * 0.55);
+          p.hp = Math.round(p.maxHp * revivePct);
           p.reviveProg = 0;
         } else {
           p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * healPct));
         }
-        p.mp = Math.min(p.maxMp, p.mp + 25);
+        p.mp = Math.min(p.maxMp, p.mp + mpBonus);
         p.state = 'idle'; p.stateTick = 0; p.comboBuf = null;
         p.vx = 0; p.vy = 0; p.y = GROUND_Y; p.jumpsLeft = 2;
-        p.x = Math.min(p.x, 560);
-        p.invuln = 60; p.hurtFlash = 0; p._hitSet.clear(); p._lastOpp = null;
+        p.x = Math.min(Math.max(90, p.x), 560);
+        p.invuln = 60; p.mobIframes = 0; p.hurtFlash = 0;
+        p._hitSet.clear(); p._lastOpp = null;
       });
 
       match.buffChoices = rollBuffChoices();
       match.phase = 'buff';
-      match.buffLock = 50;   // khóa ~0.8s tránh bấm nhầm lúc Boss vừa chết
-      match.buffTimer = 420; // 7 giây tự chọn
+      match.buffLock = 48;
+      match.buffTimer = 420;
       match.buffLastSec = -1;
       keysPressed.clear();
       renderBuffOverlay();
     }
 
     function pickTarget(f) {
-      const enemies = match.fighters.filter(o => o !== f && o.team !== f.team && o.state !== 'ko' && o.state !== 'down');
+      const enemies = match.fighters.filter(o => o !== f && !o._dead && o.team !== f.team && o.state !== 'ko' && o.state !== 'down');
       if (enemies.length === 0) return null;
       if (f._lastOpp && enemies.includes(f._lastOpp)) {
         if (f.isBoss && f.aiLockTick > 0) return f._lastOpp;
@@ -1186,7 +1519,7 @@
         for (let i = 0; i < enemies.length; i++) {
           const e = enemies[i];
           const d = Math.abs(e.x - f.x);
-          if (d + 70 < bestD) { best = e; bestD = d; }
+          if (d + (f.isMob ? 55 : 70) < bestD) { best = e; bestD = d; }
         }
         return best;
       }
@@ -1205,7 +1538,7 @@
         match.ultTarget = opp || pickTarget(f) || f;
         safeSFX.ult();
         if (f.def.ultMeta && f.def.ultMeta.shortTitle) addFloatText(f.x, f.y - 108, '👑 ' + f.def.ultMeta.shortTitle, '#fef08a', 14);
-      } else if (m.label) {
+      } else if (m.label && !f.isMob) {
         addFloatText(f.x, f.y - 104, m.label, f.def.themeColor || '#fde047', 12);
       }
       if (typeof m.onStart === 'function') {
@@ -1215,35 +1548,52 @@
     }
 
     function applyDamage(att, tgt, dmg, kbX, kbY, shake, hitstop) {
-      if (!tgt || tgt.invuln > 0 || tgt.state === 'ko' || tgt.state === 'down') return;
+      if (!tgt || tgt._dead || tgt.invuln > 0 || tgt.state === 'ko' || tgt.state === 'down') return;
+      // Bảo vệ chống bị bầy quái hội đồng khóa cứng khung hình
+      if (att.isMob && !tgt.isBoss && !tgt.isMob && tgt.mobIframes > 0) return;
+
       let raw = dmg;
       if (att.isBoss) raw *= (att.dmgMult || 1);
-      else raw *= match.teamBuffs.dmgMult * (att.state === 'ult' ? match.teamBuffs.ultMult : 1);
-      if (!tgt.isBoss) raw *= match.teamBuffs.dmgTakenMult;
+      else if (!att.isMob) raw *= match.teamBuffs.dmgMult * (att.state === 'ult' ? match.teamBuffs.ultMult : 1);
+      if (!tgt.isBoss && !tgt.isMob) raw *= match.teamBuffs.dmgTakenMult;
 
       let finalDmg = Math.max(1, Math.round(raw));
       const guarding = tgt.state === 'guard';
       if (guarding) {
         finalDmg = Math.max(1, Math.round(finalDmg * 0.22));
         tgt.vx = att.facing * (kbX || 2) * 0.35;
+        if (att.isMob) tgt.mobIframes = 10;
         addFloatText(tgt.x, tgt.y - 78, `🛡 -${finalDmg}`, '#cbd5e1', 11);
         spawnParticles(tgt.x - att.facing * 12, tgt.y - 44, '#e2e8f0', 4, 3);
       } else {
         tgt.hurtFlash = 7;
-        tgt.vx = att.facing * (kbX || 2.5);
-        tgt.vy = Math.min(tgt.vy, kbY || -2.2);
-        if (tgt.state !== 'ult' && !tgt.isBoss) { tgt.state = 'hurt'; tgt.stateTick = 0; }
-        else if (tgt.isBoss && kbX >= 7) { tgt.vx *= (tgt.isSuperBoss ? 0.28 : 0.45); }
-        addFloatText(tgt.x + (Math.random() - 0.5) * 18, tgt.y - 78, `-${finalDmg}`, att.isBoss ? '#fca5a5' : '#fef08a', finalDmg >= 16 ? 15 : 12);
-        spawnParticles(tgt.x, tgt.y - 46, att.def.themeColor || '#f43f5e', Math.min(14, 5 + Math.round(finalDmg * 0.4)), 5);
+        const resist = tgt.kbResist || 0;
+        tgt.vx = att.facing * (kbX || 2.5) * (1 - resist);
+        tgt.vy = Math.min(tgt.vy, (kbY || -2.2) * (1 - resist * 0.65));
+
+        if (tgt.isMob) {
+          if (resist < 0.45 || kbX >= 5.5) {
+            tgt.state = 'hurt'; tgt.stateTick = 0;
+            // Đánh trúng lúc quái thường đang vung tay có thể ngắt đòn
+            if (tgt.aiTele > 0 && resist < 0.4) { tgt.aiTele = 0; tgt.aiPending = null; }
+          }
+        } else if (tgt.isBoss) {
+          if (kbX >= 7) tgt.vx *= (tgt.isSuperBoss ? 0.28 : 0.45);
+        } else {
+          if (tgt.state !== 'ult') { tgt.state = 'hurt'; tgt.stateTick = 0; }
+          if (att.isMob) tgt.mobIframes = 18;
+        }
+        addFloatText(tgt.x + (Math.random() - 0.5) * 18, tgt.y - (tgt.isMob ? 58 * tgt.scale : 78), `-${finalDmg}`, (att.isBoss || att.isMob) ? '#fca5a5' : '#fef08a', finalDmg >= 16 ? 15 : 12);
+        spawnParticles(tgt.x, tgt.y - (tgt.isMob ? 34 * tgt.scale : 46), att.def.themeColor || '#f43f5e', Math.min(12, 4 + Math.round(finalDmg * 0.35)), 4.6);
         safeSFX.hit();
       }
+
       tgt.hp = Math.max(0, tgt.hp - finalDmg);
       att.dmgDealt += finalDmg;
-      tgt.mp = Math.min(tgt.maxMp, tgt.mp + 2);
+      if (!tgt.isMob) tgt.mp = Math.min(tgt.maxMp, tgt.mp + 2);
 
       // Hút máu cho đội khi chọn Buff Hút Máu
-      if (!att.isBoss && match.teamBuffs.lifesteal > 0 && att.hp < att.maxHp) {
+      if (!att.isBoss && !att.isMob && match.teamBuffs.lifesteal > 0 && att.hp < att.maxHp) {
         att._lsAcc += finalDmg * match.teamBuffs.lifesteal;
         if (att._lsAcc >= 1) {
           const heal = Math.floor(att._lsAcc);
@@ -1252,18 +1602,86 @@
         }
       }
 
-      if (hitstop && !guarding) match.hitstop = Math.max(match.hitstop, Math.min(6, hitstop));
-      if (shake) match.shake = Math.max(match.shake, Math.min(11, shake));
+      if (hitstop && !guarding && !tgt.isMob) match.hitstop = Math.max(match.hitstop, Math.min(6, hitstop));
+      if (hitstop && !guarding && tgt.isMob && !match.hitstop) match.hitstop = 1;
+      if (shake) match.shake = Math.max(match.shake, Math.min(10, tgt.isMob ? shake * 0.5 : shake));
+
       if (tgt.hp <= 0) {
-        if (isRaid() && !tgt.isBoss) {
+        if (tgt.isMob) {
+          tgt.state = 'ko'; tgt._dead = true;
+          match.mobsKilled++;
+          match.roundKilled++;
+          if (match.mobsKilled > match.bestKillsNow) match.bestKillsNow = match.mobsKilled;
+          spawnParticles(tgt.x, tgt.y - 36 * tgt.scale, tgt.mutant ? tgt.mutant.color : '#fef08a', tgt.mutant ? 22 : 12, 6);
+          addFloatText(tgt.x, tgt.y - 72 * tgt.scale, tgt.mutant ? '💥 HẠ ĐỘT BIẾN!' : '💥 +1', tgt.mutant ? tgt.mutant.color : '#fde047', tgt.mutant ? 14 : 12);
+          if (!att.isBoss && !att.isMob) {
+            att.mp = Math.min(att.maxMp, att.mp + 4);
+            if (match.teamBuffs.killHeal > 0 && att.hp < att.maxHp) {
+              att.hp = Math.min(att.maxHp, att.hp + match.teamBuffs.killHeal);
+              addFloatText(att.x, att.y - 96, `+${match.teamBuffs.killHeal} HP`, '#4ade80', 11);
+            }
+          }
+        } else if (isRaid() && !tgt.isBoss) {
           tgt.state = 'down'; tgt.stateTick = 0; tgt.reviveProg = 0;
           addFloatText(tgt.x, tgt.y - 98, '💀 GỤC NGÃ! (Đứng cạnh để cứu)', '#fda4af', 13);
+          spawnParticles(tgt.x, tgt.y - 44, '#f8fafc', 22, 6.5);
         } else {
           tgt.state = 'ko'; tgt.stateTick = 0;
           addFloatText(tgt.x, tgt.y - 102, '💥 HẠ GỤC!', '#fef08a', 17);
+          spawnParticles(tgt.x, tgt.y - 44, '#f8fafc', 24, 6.8);
         }
-        spawnParticles(tgt.x, tgt.y - 44, '#f8fafc', 22, 6.5);
       }
+    }
+
+    function updateMobAI(f, target) {
+      const out = { left: false, right: false, jump: false, guard: false, dash: false, atk: false, s1: false, s2: false, ult: false };
+      if (!target) return out;
+      const t = f.mobType || MOB_TYPES.grunt;
+      const mut = f.mutant || null;
+
+      // Đột biến Tái Tạo tự hồi máu mỗi 0.5 giây
+      if (mut && mut.regenPct > 0 && f.animTick % 30 === 0 && f.hp > 0 && f.hp < f.maxHp && f.state !== 'hurt') {
+        const heal = Math.max(2, Math.round(f.maxHp * mut.regenPct));
+        f.hp = Math.min(f.maxHp, f.hp + heal);
+        spawnParticles(f.x, f.y - 36 * f.scale, '#22c55e', 3, 2);
+      }
+
+      const dx = target.x - f.x;
+      const dist = Math.abs(dx);
+      if (f.aiTele <= 0) f.facing = dx >= 0 ? 1 : -1;
+
+      if (f.aiTele > 0) {
+        f.aiTele--;
+        if (f.aiTele === 0 && f.aiPending) {
+          out[f.aiPending] = true;
+          f.aiPending = null;
+        }
+        return out;
+      }
+
+      if (f.aiCd > 0) f.aiCd--;
+
+      // Giãn cách nhẹ giữa các quái để không chồng khít lên nhau
+      let push = 0;
+      for (let i = 0; i < match.fighters.length; i++) {
+        const o = match.fighters[i];
+        if (o !== f && o.isMob && !o._dead) {
+          const dd = f.x - o.x;
+          if (Math.abs(dd) < 34) push += (dd >= 0 ? 1 : -1) * 0.45;
+        }
+      }
+      if (push !== 0 && f.state !== 'hurt' && f.state !== 'attack1') f.x += push;
+
+      const reach = (f.def.moves.attack1 && f.def.moves.attack1.reach) || 78;
+      if (dist > reach - 14) {
+        if (dx < 0) out.left = true; else out.right = true;
+      } else if (f.aiCd <= 0 && (f.state === 'idle' || f.state === 'run')) {
+        f.aiTele = Math.max(10, Math.round(t.atkWindup * (mut ? mut.atkCdMult : 1)));
+        f.aiPending = 'atk';
+        f.aiCd = Math.max(24, Math.round(t.atkCd * (mut ? mut.atkCdMult : 1) * (0.85 + Math.random() * 0.3)));
+      }
+      if (dist < 140 && target.y < f.y - 80 && f.y >= GROUND_Y - 2 && Math.random() < 0.025) out.jump = true;
+      return out;
     }
 
     function updateBossAI(boss, target) {
@@ -1284,6 +1702,16 @@
             applyDamage(boss, p, 12, (Math.sign(p.x - boss.x) || 1) * 9, -6, 10, 4);
           }
         });
+        // Từ Round 10+, Boss cuồng nộ sẽ gọi thêm lính đột biến hộ vệ!
+        if (isEndless() && !boss.escortSpawned && match.wave >= 10) {
+          boss.escortSpawned = true;
+          const cnt = match.wave >= 20 ? 3 : 2;
+          addFloatText(W / 2, 130, `⚠️ BOSS TRIỆU HỒI ${cnt} LÍNH ĐỘT BIẾN!`, '#a855f7', 16);
+          for (let i = 0; i < cnt; i++) {
+            const mut = MUTATIONS[Math.floor(Math.random() * MUTATIONS.length)];
+            spawnOneMob({ typeId: i % 2 === 0 ? 'fast' : 'grunt', mutant: mut }, match.wave, i % 2 === 0 ? -1 : 1);
+          }
+        }
       }
 
       if (boss.aiTele > 0) {
@@ -1296,7 +1724,7 @@
       }
 
       if (boss.aiCd > 0) boss.aiCd--;
-      const waveBoost = isEndless() ? Math.min(0.45, (match.wave - 1) * 0.04) : 0;
+      const waveBoost = isEndless() ? Math.min(0.45, Math.floor(match.wave / 5) * 0.08) : 0;
       const aggro = (boss.enraged ? 1.3 : 1.0) + waveBoost + (boss.isSuperBoss ? 0.15 : 0);
 
       if (dist > 115) {
@@ -1326,15 +1754,17 @@
     }
 
     function stepFighter(f) {
+      if (f._dead) return;
       f.animTick++;
       if (f.invuln > 0) f.invuln--;
+      if (f.mobIframes > 0) f.mobIframes--;
       if (f.dashCd > 0) f.dashCd--;
       if (f.hurtFlash > 0) f.hurtFlash--;
       if (f.state === 'ko') return;
 
       if (f.state === 'down') {
         f.vx *= 0.8; f.vy += GRAVITY; f.y = Math.min(GROUND_Y, f.y + f.vy);
-        const rescuer = match.fighters.find(o => o !== f && o.team === f.team && o.state !== 'down' && o.state !== 'ko' && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 60);
+        const rescuer = match.fighters.find(o => o !== f && !o._dead && o.team === f.team && o.state !== 'down' && o.state !== 'ko' && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 60);
         const need = Math.max(20, Math.round(REVIVE_FRAMES / match.teamBuffs.reviveMult));
         if (rescuer) {
           f.reviveProg++;
@@ -1351,13 +1781,15 @@
 
       const opp = pickTarget(f);
       f._lastOpp = opp;
-      const mpRegen = f.isBoss ? (f.enraged ? 0.14 : 0.10) : (0.08 * match.teamBuffs.mpRegenMult);
-      f.mp = Math.min(f.maxMp, f.mp + mpRegen);
+      if (!f.isMob) {
+        const mpRegen = f.isBoss ? (f.enraged ? 0.14 : 0.10) : (0.08 * match.teamBuffs.mpRegenMult);
+        f.mp = Math.min(f.maxMp, f.mp + mpRegen);
+      }
 
       if (match.ultCaster && match.ultCaster !== f) return;
 
-      const inp = f.isBoss ? updateBossAI(f, opp) : readScheme(f.scheme);
-      const spd = (f.def.speed || 5.8) * (f.isBoss ? (f.enraged ? 1.12 : 0.96) : match.teamBuffs.spdMult);
+      const inp = f.isMob ? updateMobAI(f, opp) : (f.isBoss ? updateBossAI(f, opp) : readScheme(f.scheme));
+      const spd = (f.def.speed || 5.8) * (f.isMob ? 1.0 : (f.isBoss ? (f.enraged ? 1.12 : 0.96) : match.teamBuffs.spdMult));
       const jmp = f.def.jumpForce || 14.5;
 
       if (f.state === 'ult') {
@@ -1369,9 +1801,10 @@
         if (hitFrames.includes(f.stateTick)) {
           const isLast = f.stateTick === hitFrames[hitFrames.length - 1];
           const utx = (match.ultTarget && isFinite(match.ultTarget.x)) ? match.ultTarget.x : f.x;
-          const tgts = match.fighters.filter(o => o !== f && o.team !== f.team && o.state !== 'ko' && o.state !== 'down');
+          const tgts = match.fighters.filter(o => o !== f && !o._dead && o.team !== f.team && o.state !== 'ko' && o.state !== 'down');
+          const ultRad = isEndless() && !f.isBoss ? 320 : 220;
           tgts.forEach((t, idx) => {
-            if ((isRaid() && f.isBoss) || idx === 0 || t === match.ultTarget || Math.abs(t.x - utx) < 220) {
+            if ((isRaid() && f.isBoss) || idx === 0 || t === match.ultTarget || Math.abs(t.x - utx) < ultRad) {
               applyDamage(f, t, perHit, isLast ? (um.kbX || 20) * 0.55 : 2, isLast ? (um.kbY || -10) : -2, 8, 0);
             }
           });
@@ -1388,7 +1821,7 @@
       if (f.state === 'hurt') {
         f.stateTick++;
         f.vx *= 0.86;
-        if (f.stateTick >= 13) { f.state = 'idle'; f.stateTick = 0; }
+        if (f.stateTick >= (f.isMob ? 11 : 13)) { f.state = 'idle'; f.stateTick = 0; }
       } else if (f.state === 'dash') {
         f.stateTick++;
         if (f.stateTick >= 10) { f.state = 'idle'; f.stateTick = 0; f.vx *= 0.4; }
@@ -1404,16 +1837,16 @@
             if (m.lunge && f.stateTick === a0) f.vx = f.facing * m.lunge * 1.15;
             const mh = m.multiHit || 1;
             const slot = mh <= 1 ? 0 : Math.min(mh - 1, Math.floor(((f.stateTick - a0) / Math.max(1, a1 - a0 + 1)) * mh));
-            const reach = m.reach || 130;
+            const reach = (m.reach || 130) * ((f.isBoss || f.isMob) ? 1 : match.teamBuffs.reachMult);
             match.fighters.forEach(t => {
-              if (t === f || t.team === f.team || t.state === 'ko' || t.state === 'down') return;
+              if (t === f || t._dead || t.team === f.team || t.state === 'ko' || t.state === 'down') return;
               const key = t.slotId + ':' + slot;
               if (f._hitSet.has(key)) return;
               const dx = (t.x - f.x) * f.facing;
               if (dx > -26 && dx < reach && Math.abs(t.y - f.y) < 120) {
                 f._hitSet.add(key);
                 applyDamage(f, t, m.dmg || 10, m.kbX || 2, m.kbY || -2, m.shake || 4, m.hitstop || 3);
-                if (m.mpGain) f.mp = Math.min(f.maxMp, f.mp + (m.mpGain / mh) * (f.isBoss ? 1 : match.teamBuffs.mpRegenMult));
+                if (m.mpGain && !f.isMob) f.mp = Math.min(f.maxMp, f.mp + (m.mpGain / mh) * (f.isBoss ? 1 : match.teamBuffs.mpRegenMult));
               }
             });
           }
@@ -1445,7 +1878,7 @@
 
           if (inp.jump && f.jumpsLeft > 0) {
             f.vy = -jmp; f.jumpsLeft--; f.state = 'jump';
-            spawnParticles(f.x, f.y - 4, '#cbd5e1', 5, 2.8);
+            if (!f.isMob) spawnParticles(f.x, f.y - 4, '#cbd5e1', 5, 2.8);
           }
         }
       }
@@ -1461,7 +1894,7 @@
         f.vx *= (f.y < GROUND_Y ? 0.94 : 0.85);
       }
 
-      if (typeof f.def.onTick === 'function' && opp) {
+      if (!f.isMob && typeof f.def.onTick === 'function' && opp) {
         try { f.def.onTick(f, opp, apiObj); } catch (_) {}
       }
       f.x = Math.max(46, Math.min(W - 46, isFinite(f.x) ? f.x : W / 2));
@@ -1471,10 +1904,21 @@
     function checkMatchEnd() {
       if (!match || match.ended) return;
       if (isEndless()) {
-        const boss = match.fighters.find(f => f.isBoss);
-        const alivePlayers = match.fighters.filter(f => !f.isBoss && f.state !== 'down' && f.state !== 'ko');
-        if (alivePlayers.length === 0) finishMatch(false, boss);
-        else if (boss && boss.hp <= 0) onEndlessBossDefeated();
+        const alivePlayers = match.fighters.filter(f => !f.isBoss && !f.isMob && f.state !== 'down' && f.state !== 'ko');
+        if (alivePlayers.length === 0) {
+          const threat = match.fighters.find(f => f.isBoss && !f._dead) || match.fighters.find(f => f.isMob && !f._dead);
+          finishMatch(false, threat);
+          return;
+        }
+        if (match.isBossRound) {
+          const boss = match.fighters.find(f => f.isBoss);
+          if (boss && boss.hp <= 0) onEndlessRoundCleared(true);
+        } else {
+          const aliveMobs = match.fighters.filter(f => f.isMob && !f._dead).length;
+          if (match.spawnQueue.length === 0 && aliveMobs === 0) {
+            onEndlessRoundCleared(false);
+          }
+        }
       } else if (isRaid()) {
         const boss = match.fighters.find(f => f.isBoss);
         const alivePlayers = match.fighters.filter(f => !f.isBoss && f.state !== 'down' && f.state !== 'ko');
@@ -1495,21 +1939,21 @@
       const secs = ((match.frame || 0) / 60).toFixed(1);
 
       if (isEndless()) {
-        const players = match.fighters.filter(f => !f.isBoss).sort((a, b) => b.dmgDealt - a.dmgDealt);
+        const players = match.fighters.filter(f => !f.isBoss && !f.isMob).sort((a, b) => b.dmgDealt - a.dmgDealt);
         const total = Math.max(1, players.reduce((s, p) => s + p.dmgDealt, 0));
         if (match.wave > match.bestWaveNow) match.bestWaveNow = match.wave;
         if (match.wave > match.prevBest.bestWave) match.newRecord = true;
-        saveBest(match.bestWaveNow, match.bestKillsNow);
+        saveBest(match.bestWaveNow, match.bestKillsNow, match.bestBossesNow);
 
         elResTitle.textContent = match.newRecord
-          ? `🏆 KỶ LỤC MỚI — DỪNG TẠI ẢI ${match.wave}!`
-          : `💀 KẾT THÚC RAID VÔ HẠN (ẢI ${match.wave})`;
+          ? `🏆 KỶ LỤC MỚI — ROUND ${match.wave}!`
+          : `💀 KẾT THÚC RAID VÔ HẠN (ROUND ${match.wave})`;
         elResTitle.style.color = match.newRecord ? '#fef08a' : '#fca5a5';
         const buffTxt = match.teamBuffs.picks.length
           ? `<div style="margin-top:8px;font-size:12px;color:#c084fc"><b>Buff đã lấy:</b> ${esc(match.teamBuffs.picks.slice(-6).join(' · '))}${match.teamBuffs.picks.length > 6 ? ' ...' : ''}</div>`
           : '';
         elResSub.innerHTML =
-          `Đã hạ: <b>${match.bossesDefeated} Boss</b> · Kỷ lục: <b>Ải ${match.bestWaveNow}</b> · Thời gian: <b>${secs}s</b><br>` +
+          `Quái đã hạ: <b>${match.mobsKilled}</b> · Boss đã hạ: <b>${match.bossesDefeated}</b> · Kỷ lục: <b>Round ${match.bestWaveNow}</b> · Thời gian: <b>${secs}s</b><br>` +
           (bossRef ? `Gục trước: <b style="color:#fca5a5">${esc(bossRef.def.shortName || bossRef.def.name)} (${bossRef.hp}/${bossRef.maxHp} HP)</b><br><br>` : '<br>') +
           players.map((p, i) => `${i === 0 ? '👑 MVP ' : ''}<b style="color:${p.color}">${esc(p.label)} (${esc(p.def.shortName || p.def.name)})</b>: ${p.dmgDealt} DMG (${Math.round(p.dmgDealt / total * 100)}%)`).join('<br>') +
           buffTxt;
@@ -1535,29 +1979,31 @@
     function drawArenaBg() {
       const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
       if (isEndless()) {
-        const isSuper = (match.wave % 3 === 0);
-        g.addColorStop(0, isSuper ? '#2e0219' : '#1e1b4b');
-        g.addColorStop(0.65, isSuper ? '#581c87' : '#3b0764');
-        g.addColorStop(1, isSuper ? '#991b1b' : '#4c1d95');
+        if (match.isBossRound) {
+          g.addColorStop(0, '#2e0219'); g.addColorStop(0.65, '#581c87'); g.addColorStop(1, '#991b1b');
+        } else {
+          g.addColorStop(0, '#0f172a'); g.addColorStop(0.65, '#1e1b4b'); g.addColorStop(1, '#312e81');
+        }
       } else if (isRaid()) {
         g.addColorStop(0, '#1e0a1a'); g.addColorStop(0.65, '#450a0a'); g.addColorStop(1, '#7c2d12');
       } else {
         g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#1e3a5f'); g.addColorStop(1, '#0c4a6e');
       }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND_Y);
-      ctx.fillStyle = isEndless() ? 'rgba(250,204,21,0.18)' : (isRaid() ? 'rgba(248,113,113,0.22)' : 'rgba(254,240,138,0.20)');
+      ctx.fillStyle = isEndless() ? (match.isBossRound ? 'rgba(250,204,21,0.22)' : 'rgba(165,180,252,0.16)') : (isRaid() ? 'rgba(248,113,113,0.22)' : 'rgba(254,240,138,0.20)');
       ctx.beginPath(); ctx.arc(W * 0.5, 130, 88, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isEndless() ? '#1a0a2e' : (isRaid() ? '#2c0b0e' : '#0b2545');
+      ctx.fillStyle = isEndless() ? '#171130' : (isRaid() ? '#2c0b0e' : '#0b2545');
       ctx.fillRect(0, GROUND_Y - 56, W, 56);
       const fg = ctx.createLinearGradient(0, GROUND_Y, 0, H);
       fg.addColorStop(0, '#334155'); fg.addColorStop(0.18, '#1e293b'); fg.addColorStop(1, '#020617');
       ctx.fillStyle = fg; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-      ctx.strokeStyle = isEndless() ? '#c084fc' : (isRaid() ? '#ef4444' : '#38bdf8'); ctx.lineWidth = 3;
+      ctx.strokeStyle = isEndless() ? (match.isBossRound ? '#facc15' : '#818cf8') : (isRaid() ? '#ef4444' : '#38bdf8');
+      ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
     }
 
     function drawHud() {
-      const players = match.fighters.filter(f => !f.isBoss);
+      const players = match.fighters.filter(f => !f.isBoss && !f.isMob);
       const barW = players.length === 3 ? 286 : 360;
       const gap = players.length === 3 ? 18 : 190;
       const startX = (W - (players.length * barW + (players.length - 1) * gap)) / 2;
@@ -1579,15 +2025,20 @@
         ctx.fillRect(bx + 10, by + 39, (barW - 20) * mpR, 8);
       });
 
-      // Huy hiệu Ải Vô Hạn ở giữa phía trên
       if (isEndless()) {
-        const isSuper = (match.wave % 3 === 0);
-        const pw = 360, px = (W - pw) / 2, py = 76;
-        ctx.fillStyle = 'rgba(2,6,23,0.84)'; ctx.strokeStyle = isSuper ? '#facc15' : '#a855f7'; ctx.lineWidth = 2;
+        const aliveMobs = match.fighters.filter(f => f.isMob && !f._dead);
+        const mutAlive = aliveMobs.filter(f => f.mutant).length;
+        const leftCount = aliveMobs.length + match.spawnQueue.length;
+        const pw = 450, px = (W - pw) / 2, py = 76;
+        ctx.fillStyle = 'rgba(2,6,23,0.86)';
+        ctx.strokeStyle = match.isBossRound ? '#facc15' : '#818cf8'; ctx.lineWidth = 2;
         drawRoundRect(ctx, px, py, pw, 24, 999); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = isSuper ? '#fef08a' : '#e9d5ff';
+        ctx.fillStyle = match.isBossRound ? '#fef08a' : '#e0e7ff';
         ctx.font = '900 12px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(`∞ ẢI ${match.wave}${isSuper ? ' [SIÊU BOSS]' : ''}  ·  ĐÃ HẠ: ${match.bossesDefeated}  ·  KỶ LỤC: Ải ${match.bestWaveNow}`, W / 2, py + 16);
+        const pillText = match.isBossRound
+          ? `👑 ROUND ${match.wave} (BOSS) · HẠ: ${match.mobsKilled} QUÁI · ${match.bossesDefeated} BOSS · KỶ LỤC: R${match.bestWaveNow}`
+          : `∞ ROUND ${match.wave} · QUÁI CÒN: ${leftCount}/${match.roundTotal} · ĐỘT BIẾN: ${mutAlive} · KỶ LỤC: R${match.bestWaveNow}`;
+        ctx.fillText(pillText, W / 2, py + 16);
 
         const bTxt = formatBuffSummary(match.teamBuffs);
         if (bTxt) {
@@ -1596,9 +2047,26 @@
           ctx.fillStyle = '#c4b5fd'; ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('BUFF ĐỘI: ' + bTxt, W / 2, H - 71);
         }
+
+        // Thanh tiến độ Round khi đang đánh quái
+        const boss = match.fighters.find(f => f.isBoss && !f._dead);
+        if (!boss) {
+          const bw = 620, bx = (W - bw) / 2, by = H - 56;
+          ctx.fillStyle = 'rgba(2,6,23,0.85)'; ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 2;
+          drawRoundRect(ctx, bx, by, bw, 40, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#e0e7ff'; ctx.font = '900 12px system-ui,sans-serif'; ctx.textAlign = 'left';
+          const nextBossIn = 5 - (match.wave % 5);
+          ctx.fillText(`Tiến độ Round ${match.wave}: Đã hạ ${match.roundKilled}/${match.roundTotal} quái`, bx + 14, by + 16);
+          ctx.textAlign = 'right'; ctx.fillStyle = '#fde047';
+          ctx.fillText(nextBossIn === 1 ? '🔥 Round sau gặp BOSS!' : `Boss sau ${nextBossIn} Round (R${match.wave + nextBossIn})`, bx + bw - 14, by + 16);
+          ctx.fillStyle = '#0f172a'; ctx.fillRect(bx + 14, by + 23, bw - 28, 10);
+          const ratio = Math.max(0, Math.min(1, match.roundKilled / Math.max(1, match.roundTotal)));
+          ctx.fillStyle = mutAlive > 0 ? '#a855f7' : '#38bdf8';
+          ctx.fillRect(bx + 14, by + 23, (bw - 28) * ratio, 10);
+        }
       }
 
-      const boss = match.fighters.find(f => f.isBoss);
+      const boss = match.fighters.find(f => f.isBoss && !f._dead);
       if (boss) {
         const bw = 680, bx = (W - bw) / 2, by = H - 62;
         ctx.fillStyle = 'rgba(2,6,23,0.86)';
@@ -1608,7 +2076,7 @@
         ctx.fillStyle = boss.enraged ? '#fca5a5' : '#fef08a';
         ctx.font = '900 13px system-ui,sans-serif'; ctx.textAlign = 'left';
         const tag = boss.isSuperBoss ? '👑 SIÊU BOSS' : '👑 BOSS';
-        ctx.fillText(`${tag}${isEndless() ? ' Ải ' + match.wave : ''} · ${boss.def.shortName || boss.def.name}${boss.enraged ? ' [CUỒNG NỘ]' : ''}`, bx + 12, by + 17);
+        ctx.fillText(`${tag}${isEndless() ? ' R' + match.wave : ''} · ${boss.def.shortName || boss.def.name}${boss.enraged ? ' [CUỒNG NỘ]' : ''}`, bx + 12, by + 17);
         ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
         ctx.fillText(`${boss.hp} / ${boss.maxHp} HP`, bx + bw - 12, by + 17);
         ctx.fillStyle = '#0f172a'; ctx.fillRect(bx + 12, by + 24, bw - 24, 14);
@@ -1616,18 +2084,18 @@
         ctx.fillRect(bx + 12, by + 24, (bw - 24) * Math.max(0, boss.hp / boss.maxHp), 14);
       }
 
-      // Banner mở màn Ải mới
       if (match.bannerTimer > 0 && match.phase === 'fight') {
         const a = Math.min(1, match.bannerTimer / 20);
         ctx.save(); ctx.globalAlpha = a;
-        ctx.fillStyle = 'rgba(2,6,23,0.78)';
-        ctx.fillRect(0, 178, W, 68);
-        ctx.strokeStyle = (match.wave % 3 === 0) ? '#facc15' : '#a855f7'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, 178); ctx.lineTo(W, 178); ctx.moveTo(0, 246); ctx.lineTo(W, 246); ctx.stroke();
-        ctx.fillStyle = '#fef08a'; ctx.font = '900 26px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(match.bannerTitle || '', W / 2, 210);
+        ctx.fillStyle = 'rgba(2,6,23,0.80)';
+        ctx.fillRect(0, 174, W, 68);
+        ctx.strokeStyle = match.isBossRound ? '#facc15' : '#818cf8'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 174); ctx.lineTo(W, 174); ctx.moveTo(0, 242); ctx.lineTo(W, 242); ctx.stroke();
+        ctx.fillStyle = match.isBossRound ? '#fef08a' : '#e0e7ff';
+        ctx.font = '900 26px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(match.bannerTitle || '', W / 2, 206);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '700 13px system-ui,sans-serif';
-        ctx.fillText(match.bannerSub || '', W / 2, 232);
+        ctx.fillText(match.bannerSub || '', W / 2, 228);
         ctx.restore();
       }
     }
@@ -1641,7 +2109,7 @@
       drawArenaBg();
 
       match.fighters.forEach(f => {
-        if (typeof f.def.drawField === 'function') {
+        if (!f._dead && !f.isMob && typeof f.def.drawField === 'function') {
           ctx.save();
           try { f.def.drawField(ctx, f, W, H, GROUND_Y); } catch (_) {}
           ctx.restore();
@@ -1649,9 +2117,11 @@
       });
 
       match.fighters.forEach(f => {
+        if (f._dead) return;
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 3, f.isSuperBoss ? 38 : (f.isBoss ? 32 : 22), 7, 0, 0, Math.PI * 2); ctx.fill();
+        const shRx = f.isMob ? (20 * f.scale) : (f.isSuperBoss ? 38 : (f.isBoss ? 32 : 22));
+        ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 3, shRx, 7, 0, 0, Math.PI * 2); ctx.fill();
         if (f.isSuperBoss) {
           ctx.strokeStyle = 'rgba(250,204,21,0.55)'; ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 1, 46 + Math.sin(match.frame * 0.25) * 4, 11, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1668,7 +2138,7 @@
         }
         ctx.translate(Math.round(f.x), Math.round(f.y));
         if (f.state === 'down' || f.state === 'ko') ctx.rotate(f.facing * 1.45);
-        const sc = f.isSuperBoss ? 1.32 : (f.isBoss ? 1.2 : 1);
+        const sc = f.isMob ? f.scale : (f.isSuperBoss ? 1.32 : (f.isBoss ? 1.2 : 1));
         ctx.scale(f.facing * sc, sc);
         if (f.hurtFlash > 0 && f.hurtFlash % 2 === 0) ctx.globalAlpha = 0.62;
         if (f.state === 'guard') {
@@ -1680,10 +2150,29 @@
         }
         ctx.restore();
 
+        // Thanh máu / nhãn nhỏ trên đầu quái & người chơi
         ctx.save();
-        ctx.font = '900 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = f.isSuperBoss ? '#fef08a' : (f.isBoss ? '#fca5a5' : f.color);
-        ctx.fillText(f.isSuperBoss ? '👑 SIÊU BOSS' : (f.isBoss ? '👑 BOSS' : f.label), f.x, f.y - (f.isSuperBoss ? 136 : (f.isBoss ? 124 : 100)));
+        if (f.isMob) {
+          const topY = f.y - 84 * f.scale;
+          const mw = f.mutant ? 56 : (f.mobType && f.mobType.id === 'tank' ? 50 : 38);
+          ctx.fillStyle = 'rgba(2,6,23,0.8)';
+          ctx.fillRect(f.x - mw / 2, topY, mw, 6);
+          ctx.fillStyle = f.mutant ? f.mutant.color : (f.mobType && f.mobType.id === 'tank' ? '#f97316' : '#ef4444');
+          ctx.fillRect(f.x - mw / 2, topY, mw * Math.max(0, f.hp / f.maxHp), 6);
+          if (f.mutant) {
+            ctx.font = '900 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+            ctx.fillStyle = f.mutant.color;
+            ctx.fillText(f.mutant.label, f.x, topY - 4);
+          } else if (f.mobType && f.mobType.id === 'tank') {
+            ctx.font = '800 10px system-ui,sans-serif'; ctx.textAlign = 'center';
+            ctx.fillStyle = '#fdba74';
+            ctx.fillText('TRÂU', f.x, topY - 4);
+          }
+        } else {
+          ctx.font = '900 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = f.isSuperBoss ? '#fef08a' : (f.isBoss ? '#fca5a5' : f.color);
+          ctx.fillText(f.isSuperBoss ? '👑 SIÊU BOSS' : (f.isBoss ? '👑 BOSS' : f.label), f.x, f.y - (f.isSuperBoss ? 136 : (f.isBoss ? 124 : 100)));
+        }
         ctx.restore();
       });
 
@@ -1743,7 +2232,6 @@
             ? 'Đang mở khóa chọn buff...'
             : `Tự động chọn ô #1 sau ${sec}s`;
         }
-        // Đọc tay cầm liên tục để đồng bộ trạng thái nút, chỉ nhận chọn sau khi hết khóa
         for (let i = 0; i < 3; i++) {
           const pd = readPad(i);
           if (match.buffLock <= 0) {
@@ -1763,7 +2251,25 @@
       if (match.bannerTimer > 0) match.bannerTimer--;
       if (match.hitstop > 0) match.hitstop--;
       else {
+        // Nhả thêm quái dần theo hàng đợi trong Round thường
+        if (isEndless() && !match.isBossRound && !match.ultCaster && match.spawnQueue.length > 0) {
+          const maxAlive = Math.min(getActivePlayerCount() === 3 ? 7 : 6, 3 + Math.floor(match.wave / 2));
+          const aliveMobs = match.fighters.filter(f => f.isMob && !f._dead).length;
+          if (aliveMobs < maxAlive) {
+            match.spawnTimer--;
+            if (match.spawnTimer <= 0 || aliveMobs <= 1) {
+              spawnOneMob(match.spawnQueue.shift(), match.wave);
+              match.spawnTimer = Math.max(28, 62 - match.wave * 2);
+            }
+          }
+        }
+
         match.fighters.forEach(stepFighter);
+
+        // Xóa xác quái khi không có hoạt cảnh Ulti đang chạy
+        if (!match.ultCaster) {
+          match.fighters = match.fighters.filter(f => !f._dead);
+        }
         checkMatchEnd();
       }
       keysPressed.clear();
@@ -1792,17 +2298,19 @@
       match = {
         fighters, particles: [], floats: [], frame: 0, hitstop: 0, shake: 0,
         ultCaster: null, ultTarget: null, ended: false,
-        phase: 'fight', wave: 1, bossesDefeated: 0,
+        phase: 'fight', wave: 1, isBossRound: false,
+        mobSeq: 0, mobsKilled: 0, bossesDefeated: 0,
+        spawnQueue: [], spawnTimer: 0, roundTotal: 0, roundKilled: 0,
         usedBossIds: new Set(), lastBossId: null,
         bannerTimer: 0, bannerTitle: '', bannerSub: '',
         buffChoices: [], buffTimer: 0, buffLock: 0, buffLastSec: -1,
         prevBest, bestWaveNow: Math.max(prevBest.bestWave, isEndless() ? 1 : 0),
-        bestKillsNow: prevBest.bestKills, newRecord: false,
-        teamBuffs: { dmgMult: 1, ultMult: 1, mpRegenMult: 1, dmgTakenMult: 1, spdMult: 1, reviveMult: 1, lifesteal: 0, picks: [] }
+        bestKillsNow: prevBest.bestKills, bestBossesNow: prevBest.bestBosses, newRecord: false,
+        teamBuffs: { dmgMult: 1, reachMult: 1, ultMult: 1, mpRegenMult: 1, dmgTakenMult: 1, spdMult: 1, reviveMult: 1, lifesteal: 0, killHeal: 0, picks: [] }
       };
 
       if (isEndless()) {
-        spawnWaveBoss(1);
+        startEndlessRound(1);
       } else if (isRaid()) {
         const hpMult = parseInt(elDiff.value, 10) || 5;
         fighters.push(makeFighter(getChar(cfg.bossId), {
@@ -1811,7 +2319,7 @@
         }));
       }
 
-      elLegend.innerHTML = fighters.filter(f => !f.isBoss).map(f => {
+      elLegend.innerHTML = fighters.filter(f => !f.isBoss && !f.isMob).map(f => {
         const sc = SCHEMES[f.scheme];
         return `<span class="lma-chip" style="border-color:${f.color}"><b style="color:${f.color}">${esc(f.label)}</b>: ${esc(sc ? sc.short : '')}</span>`;
       }).join('');
