@@ -24297,6 +24297,794 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // =========================================================================
+// NHÂN VẬT: SHANKS V2 (TỐC ĐỘ VƯỢT TRỘI · TAM SẮC HAKI ĐỘC NHẤT)
+// Dán bên dưới khối Multiplayer V4 / các nhân vật khác (trước </script>)
+// =========================================================================
+(function registerShanksV2Module() {
+  const reg = (typeof window.registerStrawHat === 'function')
+    ? window.registerStrawHat
+    : (typeof registerStrawHat === 'function' ? registerStrawHat : null);
+  if (!reg) {
+    console.warn('[Shanks V2] Không tìm thấy hàm registerStrawHat — hãy dán bên dưới hàm này.');
+    return;
+  }
+
+  function rr(ctx, x, y, w, h, r) {
+    const rad = Math.min(r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  // Vẽ tia sét Haki Bá Vương (lõi đen đặc + viền đỏ thẫm đặc trưng)
+  function drawHakiBolt(ctx, x1, y1, x2, y2, segs, amp, thick, seed) {
+    const n = Math.max(3, segs || 7);
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const pts = [[x1, y1]];
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      const hash = Math.sin((seed || 1) * 12.9898 + i * 78.233) * 43758.5453;
+      const off = ((hash - Math.floor(hash)) * 2 - 1) * (amp || 18);
+      pts.push([x1 + dx * t + nx * off, y1 + dy * t + ny * off]);
+    }
+    pts.push([x2, y2]);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    // Hào quang đỏ bên ngoài
+    ctx.strokeStyle = 'rgba(220, 38, 38, 0.92)';
+    ctx.lineWidth = (thick || 3) * 2.5;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+
+    // Lõi đen Haki Bá Vương
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = thick || 3;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function ensureHakiState(f) {
+    if (f._shanksInit) return;
+    f._shanksInit = true;
+    f._hakiStacks = 0;       // 0 -> 5: tích tầng Haki khi ra đòn
+    f._hakiPulse = 0;        // hiệu ứng vòng áp lực Bá Vương
+    f._hakiSkyFlash = 0;     // chớp trời đen-đỏ khi bùng Haki
+    f._obsCd = 0;            // hồi chiêu Haki Quan Sát (tự né)
+    f._obsFlash = 0;         // chớp mắt Quan Sát
+    f._lastHp = f.hp;
+    f._afterimages = [];     // tàn ảnh tốc độ cao
+  }
+
+  function addHakiStack(f, amt, api) {
+    ensureHakiState(f);
+    f._hakiStacks = Math.min(5, f._hakiStacks + (amt || 1));
+    if (f._hakiStacks >= 5) {
+      f._hakiStacks = 0;
+      f._hakiPulse = 28;
+      f._hakiSkyFlash = 20;
+      f.mp = Math.min(f.maxMp || 100, f.mp + 12);
+      f.invuln = Math.max(f.invuln || 0, 14);
+      if (api && api.addFloatText) {
+        api.addFloatText(f.x, f.y - 118, '⚡ BÁ VƯƠNG BỘC PHÁT! (+12 MP)', '#f87171', 14);
+      }
+      if (api && api.spawnParticles) {
+        api.spawnParticles(f.x, f.y - 48, '#dc2626', 18, 6.8);
+        api.spawnParticles(f.x, f.y - 48, '#09090b', 10, 5.5);
+      }
+    }
+  }
+
+  // Vẽ thanh kiếm Gryphon + lớp Haki Vũ Trang đen-đỏ
+  function drawGryphon(ctx, infused, tick, power) {
+    ctx.save();
+    // Tay cầm & quả đấm vàng
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-10, -2.5, 11, 5);
+    ctx.strokeRect(-10, -2.5, 11, 5);
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath(); ctx.arc(-11, 0, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Vòng bảo vệ tay chữ C cong vàng đặc trưng của Gryphon
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 7.5, -Math.PI * 0.52, Math.PI * 0.52);
+    ctx.stroke();
+
+    // Lưỡi kiếm Gryphon cong nhẹ
+    const len = 58;
+    if (infused) {
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 2.4;
+    } else {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6;
+    }
+    ctx.beginPath();
+    ctx.moveTo(4, -3.5);
+    ctx.quadraticCurveTo(len * 0.55, -5.5, len + 4, -2);
+    ctx.lineTo(len - 2, 2.5);
+    ctx.quadraticCurveTo(len * 0.5, 2.2, 4, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Ánh phản chiếu đỏ trên sống kiếm khi bọc Haki
+    if (infused) {
+      ctx.strokeStyle = '#fca5a5';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(10, -1.6);
+      ctx.quadraticCurveTo(len * 0.52, -3.2, len - 2, -0.5);
+      ctx.stroke();
+
+      const boltCount = power >= 2 ? 3 : 2;
+      for (let i = 0; i < boltCount; i++) {
+        const bx = 12 + ((tick * 3 + i * 19) % 34);
+        const by = Math.sin(tick * 0.4 + i * 2) * 14;
+        drawHakiBolt(ctx, bx, 0, bx + 16, by, 4, 8, power >= 2 ? 2.1 : 1.5, tick + i * 9);
+      }
+    }
+    ctx.restore();
+  }
+
+  reg('shanks_v2', {
+    name: 'SHANKS V2 — TÓC ĐỎ BÁ VƯƠNG',
+    shortName: 'SHANKS V2',
+    role: 'Tốc Độ / Haki Độc Nhất',
+    themeColor: '#dc2626',
+    secondaryColor: '#09090b',
+    speed: 8.6,        // Tốc độ vượt trội (~+40% so với tướng thường)
+    jumpForce: 15.6,
+    maxHp: 165,
+    ultMeta: {
+      shortTitle: 'THẦN TỊCH · KAMUSARI!'
+    },
+
+    moves: {
+      attack1: {
+        dur: 8, active: [2, 6], dmg: 12, reach: 152, lunge: 5.6,
+        kbX: 2.2, kbY: -1.4, mpGain: 12, hitstop: 2, shake: 3,
+        next: 'attack2', label: 'TRẢM PHONG',
+        onStart(f, opp, api) {
+          addHakiStack(f, 1, api);
+          if (api && api.spawnParticles) api.spawnParticles(f.x + f.facing * 42, f.y - 48, '#ef4444', 5, 4.2);
+        }
+      },
+      attack2: {
+        dur: 10, active: [2, 8], dmg: 15, reach: 170, lunge: 6.5,
+        kbX: 3.0, kbY: -3.2, mpGain: 13, hitstop: 3, shake: 4,
+        next: 'attack3', label: 'HẮC KIẾM',
+        onStart(f, opp, api) {
+          addHakiStack(f, 1, api);
+          if (api && api.spawnParticles) api.spawnParticles(f.x + f.facing * 50, f.y - 52, '#09090b', 6, 4.8);
+        }
+      },
+      attack3: {
+        dur: 14, active: [4, 11], dmg: 22, reach: 205, lunge: 7.8,
+        kbX: 7.8, kbY: -4.8, mpGain: 16, hitstop: 5, shake: 8,
+        next: null, label: 'LOẠN VŨ GRYPHON',
+        onStart(f, opp, api) {
+          addHakiStack(f, 2, api);
+          f._hakiPulse = Math.max(f._hakiPulse || 0, 14);
+          if (api && api.spawnParticles) {
+            api.spawnParticles(f.x + f.facing * 60, f.y - 48, '#dc2626', 10, 6.2);
+          }
+        }
+      },
+      skill1: {
+        dur: 15, active: [3, 12], dmg: 28, reach: 370, lunge: 9.2,
+        kbX: 5.5, kbY: -4.5, mpCost: 22, mpGain: 8, hitstop: 5, shake: 9,
+        next: 'attack1', label: '⚡ SÓNG HAKI GRYPHON!',
+        onStart(f, opp, api) {
+          addHakiStack(f, 2, api);
+          f._hakiSkyFlash = Math.max(f._hakiSkyFlash || 0, 12);
+          if (api && api.spawnParticles) {
+            api.spawnParticles(f.x + f.facing * 30, f.y - 48, '#dc2626', 14, 7.5);
+            api.spawnParticles(f.x + f.facing * 30, f.y - 48, '#09090b', 8, 6.0);
+          }
+        }
+      },
+      skill2: {
+        dur: 24, active: [3, 22], dmg: 9, reach: 255, lunge: 2.0,
+        kbX: 1.8, kbY: -2.2, mpCost: 30, mpGain: 10, hitstop: 2, shake: 9,
+        multiHit: 5, next: 'attack1', label: '👑 BÁ VƯƠNG ÁP CHẾ!',
+        onStart(f, opp, api) {
+          ensureHakiState(f);
+          f._hakiPulse = 34;
+          f._hakiSkyFlash = 30;
+          f.invuln = Math.max(f.invuln || 0, 18);
+          addHakiStack(f, 2, api);
+          // Đẩy áp lực Haki lên mục tiêu hiện tại (giữ min 1 HP để không lỗi bộ đếm hạ quái)
+          if (opp && opp !== f && opp.state !== 'ko' && opp.state !== 'down' && Math.abs(opp.x - f.x) < 280) {
+            if (!opp.invuln && opp.isMob && (opp.kbResist || 0) < 0.5) {
+              opp.aiTele = 0;
+              opp.aiPending = null;
+              opp.vx = Math.sign(opp.x - f.x || f.facing) * 3.2;
+            }
+          }
+          if (api && api.spawnParticles) {
+            api.spawnParticles(f.x, f.y - 46, '#dc2626', 20, 7.8);
+            api.spawnParticles(f.x, f.y - 46, '#09090b', 12, 6.0);
+          }
+        }
+      },
+      ult: {
+        dmg: 96, kbX: 28, kbY: -11, mpCost: 70,
+        ultDuration: 135, hitFrames: [68, 78, 90, 102, 118],
+        label: 'THẦN TỊCH · KAMUSARI!',
+        onStart(f, opp, api) {
+          ensureHakiState(f);
+          f._hakiPulse = 40;
+          f._hakiSkyFlash = 45;
+          if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 50, '#dc2626', 26, 8);
+        }
+      }
+    },
+
+    onTick(f, opp, api) {
+      ensureHakiState(f);
+      if (f._obsCd > 0) f._obsCd--;
+      if (f._obsFlash > 0) f._obsFlash--;
+      if (f._hakiPulse > 0) f._hakiPulse--;
+      if (f._hakiSkyFlash > 0) f._hakiSkyFlash--;
+
+      // 1) Haki Quan Sát Độc Nhất (Future Sight): vừa mất máu đột ngột sẽ tự lóe mắt né nhịp kế
+      const obsCooldownMax = f.isBoss ? 720 : 360;
+      if (f.hp < f._lastHp && f._obsCd <= 0 && f.hp > 0 && f.state !== 'down' && f.state !== 'ko' && f.state !== 'ult') {
+        f._obsCd = obsCooldownMax;
+        f._obsFlash = 26;
+        f.invuln = Math.max(f.invuln || 0, 28);
+        // Phóng ngược rất nhẹ tạo cảm giác né lướt trong khoảnh khắc
+        const backDir = (opp && opp !== f) ? -Math.sign(opp.x - f.x || f.facing) : -f.facing;
+        f.vx = backDir * 8.5;
+        if (api && api.addFloatText) {
+          api.addFloatText(f.x, f.y - 114, '👁️ HAKI QUAN SÁT — NÉ ĐÒN!', '#fef08a', 13);
+        }
+        if (api && api.spawnParticles) {
+          api.spawnParticles(f.x, f.y - 52, '#facc15', 10, 5);
+          api.spawnParticles(f.x, f.y - 52, '#dc2626', 8, 4);
+        }
+      }
+      f._lastHp = f.hp;
+
+      // 2) Lưu tàn ảnh tốc độ cao khi chạy / lướt / tung chiêu
+      const fastState = f.state === 'run' || f.state === 'dash' || f.state === 'attack1' || f.state === 'attack2' || f.state === 'attack3' || f.state === 'skill1';
+      if (fastState && f.animTick % 2 === 0 && Math.abs(f.vx) > 3.2) {
+        f._afterimages.push({
+          x: f.x, y: f.y, facing: f.facing, state: f.state,
+          life: 10, maxLife: 10
+        });
+        if (f._afterimages.length > 9) f._afterimages.shift();
+      }
+      for (let i = f._afterimages.length - 1; i >= 0; i--) {
+        f._afterimages[i].life--;
+        if (f._afterimages[i].life <= 0) f._afterimages.splice(i, 1);
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      ensureHakiState(f);
+      const t = f.animTick || 0;
+
+      // Bầu trời chớp Haki Bá Vương khi kích hoạt Skill / Ult / bộc phát
+      if (f._hakiSkyFlash > 0) {
+        const a = Math.min(0.42, (f._hakiSkyFlash / 30) * 0.42);
+        ctx.save();
+        ctx.fillStyle = `rgba(69, 10, 10, ${a})`;
+        ctx.fillRect(0, 0, W, GROUND_Y);
+        const cx = isFinite(f.x) ? f.x : W / 2;
+        for (let i = 0; i < 4; i++) {
+          const ang = -Math.PI * 0.85 + i * 0.56 + Math.sin(t * 0.3 + i) * 0.1;
+          drawHakiBolt(ctx, cx, f.y - 54, cx + Math.cos(ang) * 320, Math.max(10, f.y - 54 + Math.sin(ang) * 280), 8, 22, 2.8, t + i * 17);
+        }
+        ctx.restore();
+      }
+
+      // Tàn ảnh đỏ-đen thể hiện tốc độ vượt trội
+      for (let i = 0; i < f._afterimages.length; i++) {
+        const gh = f._afterimages[i];
+        const a = (gh.life / gh.maxLife) * 0.38;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.translate(gh.x, gh.y);
+        ctx.scale(gh.facing, 1);
+        ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#09090b';
+        // Bóng dáng áo choàng tốc độ
+        ctx.beginPath();
+        ctx.moveTo(-10, -78);
+        ctx.lineTo(14, -74);
+        ctx.lineTo(10, -10);
+        ctx.lineTo(-34, -8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -78, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // Sóng áp suất Haki Bá Vương lan rộng dưới mặt đất
+      if (f._hakiPulse > 0 || f.state === 'skill2') {
+        const pr = f.state === 'skill2' ? (1 - (f.stateTick % 12) / 12) : (f._hakiPulse / 34);
+        const rad = 45 + (1 - pr) * 220;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.15, pr * 0.85);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(f.x, GROUND_Y + 1, rad, rad * 0.22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(f.x, GROUND_Y + 1, rad * 0.85, rad * 0.18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sóng chém Haki cực dài của Skill 1
+      if (f.state === 'skill1' && f.stateTick >= 3 && f.stateTick <= 13) {
+        const p = (f.stateTick - 3) / 10;
+        const sx = f.x + f.facing * (45 + p * 270);
+        ctx.save();
+        ctx.translate(sx, f.y - 46);
+        ctx.scale(f.facing, 1);
+        ctx.globalAlpha = 1 - p * 0.45;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 18;
+        ctx.beginPath(); ctx.arc(-40, 0, 74, -0.95, 0.95); ctx.stroke();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.arc(-40, 0, 74, -0.95, 0.95); ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(-34, 0, 72, -0.85, 0.85); ctx.stroke();
+        drawHakiBolt(ctx, -10, -56, 48, 34, 6, 14, 2.6, t);
+        ctx.restore();
+      }
+
+      // Hào quang Quan Sát (mắt vàng-đỏ) khi sẵn sàng tự né
+      if (f._obsCd <= 0 && f.state !== 'ko' && f.state !== 'down') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.ellipse(f.x, GROUND_Y + 2, 34, 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    },
+
+    drawPortrait(ctx) {
+      // Nền đỏ sậm & hào quang Bá Vương
+      const g = ctx.createRadialGradient(32, 26, 4, 32, 32, 42);
+      g.addColorStop(0, '#7f1d1d');
+      g.addColorStop(0.65, '#1c0508');
+      g.addColorStop(1, '#09090b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+
+      // Sét Haki góc chân dung
+      drawHakiBolt(ctx, 2, 56, 20, 4, 5, 6, 1.5, 3);
+      drawHakiBolt(ctx, 62, 10, 44, 58, 5, 6, 1.5, 11);
+
+      // Áo choàng đen & cổ áo trắng mở
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath(); ctx.moveTo(4, 64); ctx.lineTo(14, 42); ctx.lineTo(50, 42); ctx.lineTo(60, 64); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(18, 44, 28, 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(22, 42); ctx.lineTo(32, 56); ctx.lineTo(42, 42); ctx.closePath(); ctx.fill();
+
+      // Cổ & khuôn mặt
+      ctx.fillStyle = '#e7b590';
+      ctx.fillRect(26, 36, 12, 10);
+      ctx.beginPath(); ctx.arc(32, 28, 14, 0, Math.PI * 2); ctx.fill();
+
+      // Râu lún phún cằm
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.beginPath(); ctx.arc(32, 35, 10, 0.15, Math.PI - 0.15); ctx.fill();
+
+      // 3 vết sẹo đỏ song song trên mắt trái (biểu tượng Shanks)
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) {
+        const sx = 34 + i * 3.1;
+        ctx.beginPath(); ctx.moveTo(sx - 1, 18); ctx.lineTo(sx + 1, 34); ctx.stroke();
+      }
+
+      // Đôi mắt sắc lẹm ánh Haki đỏ
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(23, 25, 6, 3.5);
+      ctx.fillRect(35, 25, 6, 3.5);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(25, 25, 3, 3.5);
+      ctx.fillRect(37, 25, 3, 3.5);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(26, 25.5, 1.5, 2.5);
+      ctx.fillRect(38, 25.5, 1.5, 2.5);
+
+      // Miệng cười tự tin / nghiêm nghị
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(27, 35); ctx.quadraticCurveTo(33, 37, 38, 34); ctx.stroke();
+
+      // Mái tóc đỏ rực vuốt rối
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(14, 30);
+      ctx.lineTo(13, 18);
+      ctx.lineTo(22, 9);
+      ctx.lineTo(31, 12);
+      ctx.lineTo(36, 7);
+      ctx.lineTo(44, 12);
+      ctx.lineTo(50, 17);
+      ctx.lineTo(49, 32);
+      ctx.lineTo(43, 22);
+      ctx.lineTo(37, 26);
+      ctx.lineTo(32, 18);
+      ctx.lineTo(25, 24);
+      ctx.lineTo(19, 21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Viền khung đỏ rực V2
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, 61, 61);
+    },
+
+    drawSprite(ctx, f) {
+      ensureHakiState(f);
+      const t = f.animTick || 0;
+      const st = f.state || 'idle';
+      const isRun = st === 'run';
+      const isDash = st === 'dash';
+      const isAtk = st === 'attack1' || st === 'attack2' || st === 'attack3' || st === 'skill1' || st === 'skill2';
+      const infused = isAtk || isDash || st === 'guard' || (f._hakiStacks || 0) >= 3 || (f._hakiPulse || 0) > 0;
+      const bob = isRun ? Math.abs(Math.sin(t * 0.34)) * 4 : Math.sin(t * 0.14) * 1.8;
+
+      ctx.save();
+      // Nghiêng người theo hướng lao khi chạy/lướt cực nhanh
+      if (isDash) ctx.rotate(0.32);
+      else if (isRun) ctx.rotate(0.20);
+      else if (st === 'attack1' || st === 'skill1') ctx.rotate(0.24);
+      else if (st === 'hurt') ctx.rotate(-0.22);
+
+      // 1) Áo choàng đen dài phấp phới phía sau (viền đỏ thẫm bên trong)
+      const wave1 = Math.sin(t * (isRun || isDash ? 0.42 : 0.16)) * (isRun || isDash ? 12 : 5);
+      const capeBack = isRun || isDash ? -54 : -30;
+      ctx.fillStyle = '#09090b';
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -68 + bob);
+      ctx.lineTo(10, -68 + bob);
+      ctx.quadraticCurveTo(capeBack * 0.35, -36 + bob, capeBack + wave1, -12 + bob);
+      ctx.lineTo(capeBack + 14 + wave1 * 0.6, -2 + bob);
+      ctx.quadraticCurveTo(-4, -18 + bob, 4, -36 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Viền đỏ mặt trong áo choàng
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-8, -64 + bob);
+      ctx.quadraticCurveTo(capeBack * 0.35, -38 + bob, capeBack + 6 + wave1, -8 + bob);
+      ctx.stroke();
+
+      // Ống tay áo trái trống rỗng bay (Shanks chỉ còn tay phải!)
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-10, -63 + bob);
+      ctx.lineTo(-28 - wave1 * 0.4, -50 + bob);
+      ctx.lineTo(-23 - wave1 * 0.4, -40 + bob);
+      ctx.lineTo(-8, -52 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2) Chân & quần tối màu họa tiết + xăng-đan
+      const legSwing = isRun ? Math.sin(t * 0.38) * 11 : (isDash ? 12 : 0);
+      ctx.fillStyle = '#3f3f46';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.8;
+      // Chân sau
+      ctx.save();
+      ctx.translate(-5, -28 + bob);
+      ctx.rotate(-legSwing * 0.045);
+      rr(ctx, -5, 0, 10, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e7b590'; ctx.fillRect(-3.5, 20, 7, 7);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-4, 26, 11, 3.5);
+      ctx.restore();
+      // Chân trước
+      ctx.save();
+      ctx.translate(6, -28 + bob);
+      ctx.rotate(legSwing * 0.045);
+      ctx.fillStyle = '#52525b';
+      rr(ctx, -5, 0, 10, 22, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e7b590'; ctx.fillRect(-3.5, 20, 7, 7);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-4, 26, 11, 3.5);
+      ctx.restore();
+
+      // 3) Thân áo sơ mi trắng mở ngực & đai đỏ
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.8;
+      rr(ctx, -11, -67 + bob, 22, 38, 6);
+      ctx.fill(); ctx.stroke();
+      // Da ngực chữ V mở
+      ctx.fillStyle = '#e7b590';
+      ctx.beginPath(); ctx.moveTo(-4, -67 + bob); ctx.lineTo(6, -67 + bob); ctx.lineTo(1, -50 + bob); ctx.closePath(); ctx.fill();
+      // Đai đỏ ngang hông
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-12, -36 + bob, 24, 9);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(-18, -32 + bob, 8, 12);
+
+      // 4) Đầu, 3 vết sẹo, ánh mắt Haki & mái tóc đỏ rực
+      ctx.fillStyle = '#e7b590';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(1, -77 + bob, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      // Mắt Haki đỏ rực (lóe vàng khi Quan Sát kích hoạt)
+      ctx.fillStyle = (f._obsFlash || 0) > 0 ? '#fef08a' : (st === 'skill2' || isAtk ? '#ef4444' : '#09090b');
+      ctx.fillRect(4, -79 + bob, 5, 3);
+      // 3 vết sẹo đỏ chéo
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 1.1;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(2 + i * 2.2, -83 + bob);
+        ctx.lineTo(3.2 + i * 2.2, -73 + bob);
+        ctx.stroke();
+      }
+
+      // Tóc đỏ rực
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#450a0a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-12, -74 + bob);
+      ctx.lineTo(-14, -84 + bob);
+      ctx.lineTo(-4, -92 + bob);
+      ctx.lineTo(4, -88 + bob);
+      ctx.lineTo(10, -93 + bob);
+      ctx.lineTo(14, -81 + bob);
+      ctx.lineTo(8, -77 + bob);
+      ctx.lineTo(3, -84 + bob);
+      ctx.lineTo(-4, -79 + bob);
+      ctx.lineTo(-9, -71 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 5) Tay phải duy nhất & thanh kiếm Gryphon
+      ctx.save();
+      ctx.translate(8, -56 + bob);
+      let swAng = -0.35;
+      if (st === 'attack1') swAng = -1.6 + (f.stateTick / 8) * 2.8;
+      else if (st === 'attack2') swAng = 1.3 - (f.stateTick / 10) * 2.6;
+      else if (st === 'attack3') swAng = -2.2 + (f.stateTick / 14) * 3.8;
+      else if (st === 'skill1') swAng = -0.15;
+      else if (st === 'skill2') swAng = -1.15 + Math.sin(t * 0.5) * 0.12;
+      else if (st === 'guard') swAng = -1.45;
+      else if (isRun || isDash) swAng = -2.6; // Kéo ngược kiếm sau lưng khi lao tốc độ cao
+      ctx.rotate(swAng);
+
+      // Tay phải
+      ctx.fillStyle = '#e7b590';
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = 1.5;
+      rr(ctx, -2, -4, 15, 7, 3); ctx.fill(); ctx.stroke();
+      ctx.translate(13, 0);
+      drawGryphon(ctx, infused, t, (st === 'skill1' || st === 'skill2' || st === 'attack3') ? 2 : 1);
+      ctx.restore();
+
+      // Vệt chém đỏ-đen sắc lẹm khi tung chiêu
+      if (st === 'attack1' || st === 'attack2' || st === 'attack3') {
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = st === 'attack3' ? 14 : 9;
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath(); ctx.arc(14, -48 + bob, st === 'attack3' ? 88 : 66, -1.25, 1.05); ctx.stroke();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = st === 'attack3' ? 6 : 4;
+        ctx.beginPath(); ctx.arc(14, -48 + bob, st === 'attack3' ? 88 : 66, -1.25, 1.05); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Khiên Haki khi đỡ đòn (Guard)
+      if (st === 'guard') {
+        ctx.save();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(12, -46, 40, -1.2, 1.2); ctx.stroke();
+        drawHakiBolt(ctx, 20, -82, 26, -10, 5, 10, 2, t);
+        ctx.restore();
+      }
+
+      // Vòng Haki nhỏ quanh thân khi tích tầng Bá Khí >= 1
+      if ((f._hakiStacks || 0) >= 1 && !isAtk) {
+        const sc = f._hakiStacks;
+        for (let i = 0; i < Math.min(2, Math.ceil(sc / 2)); i++) {
+          if ((t + i * 7) % 10 < 5) {
+            const a = t * 0.14 + i * Math.PI;
+            drawHakiBolt(ctx, Math.cos(a) * 18, -46 + Math.sin(a) * 20, Math.cos(a + 1) * 28, -56 + Math.sin(a + 1) * 24, 4, 9, 1.4, t + i * 13);
+          }
+        }
+      }
+
+      // 5 chấm nhỏ hiển thị tầng Haki trên đầu vai
+      if ((f._hakiStacks || 0) > 0) {
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = i < f._hakiStacks ? '#ef4444' : 'rgba(255,255,255,0.22)';
+          ctx.beginPath();
+          ctx.arc(-16 + i * 8, -98 + bob, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, w, h) {
+      const tx = (target && isFinite(target.x)) ? Math.max(220, Math.min(w - 140, target.x)) : w * 0.68;
+      const ty = h * 0.56;
+
+      // PHA 1 (0 -> 0.28): Nền đen trắng manga · Đôi mắt Haki đỏ & trời nứt đôi
+      if (p < 0.28) {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, w, h);
+
+        // Speedlines chói lọi hội tụ về tâm
+        ctx.save();
+        for (let i = 0; i < 42; i++) {
+          const a = (i / 42) * Math.PI * 2 + tick * 0.04;
+          ctx.strokeStyle = i % 3 === 0 ? '#dc2626' : 'rgba(255,255,255,0.45)';
+          ctx.lineWidth = i % 3 === 0 ? 4 : 2;
+          ctx.beginPath();
+          ctx.moveTo(w / 2 + Math.cos(a) * 140, h / 2 + Math.sin(a) * 90);
+          ctx.lineTo(w / 2 + Math.cos(a) * 700, h / 2 + Math.sin(a) * 500);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Dải cận cảnh khuôn mặt & mắt đỏ Bá Vương
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(0, h * 0.26, w, h * 0.34);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, h * 0.26, w, 5);
+        ctx.fillRect(0, h * 0.60 - 5, w, 5);
+
+        // 3 vết sẹo lớn
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 5;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(w * 0.54 + i * 24, h * 0.27);
+          ctx.lineTo(w * 0.57 + i * 24, h * 0.59);
+          ctx.stroke();
+        }
+
+        // Con mắt Haki phát sáng chói
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.ellipse(w * 0.52, h * 0.43, 62, 18, -0.05, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath(); ctx.arc(w * 0.52, h * 0.43, 18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(w * 0.52, h * 0.43, 8, 0, Math.PI * 2); ctx.fill();
+
+        // Bầu trời nứt sét Bá Vương
+        drawHakiBolt(ctx, w * 0.1, h * 0.1, w * 0.9, h * 0.24, 12, 26, 4.5, tick);
+        drawHakiBolt(ctx, w * 0.15, h * 0.85, w * 0.85, h * 0.66, 12, 22, 4.2, tick + 5);
+
+        ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(0, h - 98, w, 74);
+        ctx.fillStyle = '#fef08a'; ctx.font = '900 32px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('HAKI BÁ VƯƠNG · TỐI THƯỢNG!!', w / 2, h - 56);
+        ctx.fillStyle = '#fca5a5'; ctx.font = '800 14px system-ui,sans-serif';
+        ctx.fillText('SHANKS V2 RÚT KIẾM GRYPHON...', w / 2, h - 34);
+        return;
+      }
+
+      // PHA 2 (0.28 -> 0.50): Tốc độ ánh sáng — chuỗi tàn ảnh xé ngang màn hình
+      if (p < 0.50) {
+        const sub = (p - 0.28) / 0.22;
+        ctx.fillStyle = sub > 0.72 ? '#450a0a' : '#09090b';
+        ctx.fillRect(0, 0, w, h);
+
+        // Vệt xé ngang của tốc độ vượt trội
+        for (let i = 0; i < 6; i++) {
+          const lx = w * (-0.2 + sub * 1.45) - i * 85;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.15, 0.9 - i * 0.14);
+          ctx.fillStyle = i === 0 ? '#dc2626' : '#7f1d1d';
+          ctx.fillRect(lx - 130, ty - 16 + i * 4, 210, 26 - i * 2);
+          ctx.restore();
+        }
+        // Thanh chém Gryphon chói sáng ngang giữa
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 24;
+        ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(w * Math.min(1, sub * 1.4), ty - 14); ctx.stroke();
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(w * Math.min(1, sub * 1.4), ty - 14); ctx.stroke();
+        drawHakiBolt(ctx, 0, ty, w, ty - 18, 16, 30, 4.5, tick * 2);
+
+        ctx.fillStyle = '#fff'; ctx.font = '900 34px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⚡ KAMUSARI!!', w / 2, h * 0.26);
+        return;
+      }
+
+      // PHA 3 & 4 (0.50 -> 1.0): Bùng nổ THẦN TỊCH — Sóng Haki đỏ-đen nuốt chửng mục tiêu
+      const sub = (p - 0.50) / 0.50;
+      const g = ctx.createRadialGradient(tx, ty, 20, tx, ty, w * 0.8);
+      g.addColorStop(0, sub < 0.18 ? '#fef08a' : '#dc2626');
+      g.addColorStop(0.45, '#450a0a');
+      g.addColorStop(1, '#09090b');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+
+      // Lưỡi sóng chém khổng lồ màu đen viền đỏ vàng
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(-0.18);
+      const waveR = 140 + sub * 320;
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 42 * (1 - sub * 0.35);
+      ctx.beginPath(); ctx.arc(-waveR * 0.35, 0, waveR, -1.1, 1.1); ctx.stroke();
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 22 * (1 - sub * 0.35);
+      ctx.beginPath(); ctx.arc(-waveR * 0.35, 0, waveR, -1.1, 1.1); ctx.stroke();
+      ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(-waveR * 0.30, 0, waveR, -0.95, 0.95); ctx.stroke();
+      ctx.restore();
+
+      // Loạt tia sét Haki Bá Vương dày đặc
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + sub * 1.4;
+        const r2 = 160 + (i % 3) * 120 + sub * 200;
+        drawHakiBolt(ctx, tx, ty, tx + Math.cos(a) * r2, ty + Math.sin(a) * r2, 9, 28, 4, tick + i * 19);
+      }
+
+      // Chớp trắng ngay khung đánh trúng (impact frame)
+      if (sub < 0.08 || (tick % 16 === 0 && sub < 0.72)) {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.38)';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Banner tên tuyệt chiêu
+      ctx.fillStyle = 'rgba(0,0,0,0.78)';
+      ctx.fillRect(0, h - 98, w, 74);
+      ctx.fillStyle = '#fef08a';
+      ctx.font = '900 32px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('👑 THẦN TỊCH · KAMUSARI!!', w / 2, h - 55);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '800 13px system-ui,sans-serif';
+      ctx.fillText('HAKI BÁ VƯƠNG QUÉT SẠCH CHIẾN TRƯỜNG', w / 2, h - 33);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
