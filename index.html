@@ -11441,6 +11441,590 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 40. ACE V2 (HỎA QUYỀN TỐI THƯỢNG) — MERA MERA NO MI, HAKI BÁ VƯƠNG & ENTEI
+// -------------------------------------------------------------------------
+(function registerAceV2() {
+  function pushAceFx(f, fx) {
+    if (!f.aceV2Fx) f.aceV2Fx = [];
+    f.aceV2Fx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+  }
+
+  function pushFlameGhost(f, x, y, facing) {
+    if (!f.flameGhosts) f.flameGhosts = [];
+    f.flameGhosts.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  // Vẽ nắm đấm Hỏa Quyền (Hiken) khổng lồ bùng cháy vàng-cam-đỏ
+  function drawFireFist(ctx, x, y, dir, scale, a) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir * scale, scale);
+    ctx.globalAlpha = a;
+
+    // Luồng lửa đuôi kéo dài phía sau nắm đấm
+    const tailG = ctx.createLinearGradient(-96, 0, 14, 0);
+    tailG.addColorStop(0, 'rgba(220, 38, 38, 0)');
+    tailG.addColorStop(0.45, 'rgba(234, 88, 12, 0.78)');
+    tailG.addColorStop(0.85, '#facc15');
+    tailG.addColorStop(1, '#ffffff');
+    ctx.fillStyle = tailG;
+    ctx.beginPath();
+    ctx.moveTo(-98, -2);
+    ctx.quadraticCurveTo(-40, -34, 16, -24);
+    ctx.lineTo(18, 24);
+    ctx.quadraticCurveTo(-40, 34, -98, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Viền lửa rực ngoài nắm đấm
+    const fg = ctx.createRadialGradient(8, 0, 4, 8, 0, 34);
+    fg.addColorStop(0, '#ffffff');
+    fg.addColorStop(0.4, '#fef08a');
+    fg.addColorStop(0.75, '#f97316');
+    fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(8, 0, 34, 0, Math.PI * 2); ctx.fill();
+
+    // Hình dáng các đốt ngón tay nắm đấm bùng lửa
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#c2410c';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-10, -16, 28, 32, 9); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.roundRect(10, -15 + i * 7.8, 11, 7, 3); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ quả cầu Mặt Trời Viêm Đế (Entei) với vành nhật hoa cuộn xoáy
+  function drawEnteiSun(ctx, x, y, r, tick) {
+    ctx.save();
+    ctx.translate(x, y);
+    const halo = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.48);
+    halo.addColorStop(0, '#ffffff');
+    halo.addColorStop(0.32, '#fef08a');
+    halo.addColorStop(0.6, '#f97316');
+    halo.addColorStop(0.84, 'rgba(220, 38, 38, 0.72)');
+    halo.addColorStop(1, 'rgba(127, 29, 29, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2); ctx.fill();
+
+    // Các dải lửa xoay quanh bề mặt Mặt Trời
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = Math.max(2, r * 0.06);
+    for (let i = 0; i < 3; i++) {
+      const ang = tick * 0.09 + (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.86, ang, ang + 1.35);
+      ctx.stroke();
+    }
+
+    // Lõi trắng chói lòa
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  registerStrawHat('ace_v2', {
+    name: 'ACE V2 (HỎA QUYỀN)',
+    shortName: 'ACE V2',
+    role: 'Râu Trắng · Hỏa Đế & Haki',
+    themeColor: '#f97316',
+    secondaryColor: '#dc2626',
+    speed: 6.4, jumpForce: 14.8, maxHp: 132,
+    skillLabels: { k: '🔥 HIKEN', u: '🌀 DAI ENKAI', i: '☀️ ENTEI' },
+    ultMeta: {
+      title: 'DAI ENKAI: ENTEI (VIÊM ĐẾ!!)',
+      shortTitle: 'Mặt Trời Viêm Đế',
+      subtitle: 'PORTGAS D. ACE V2 · HỎA QUYỀN BẤT DIỆT & HAKI BÁ VƯƠNG',
+      bg1: '#450a0a', bg2: '#f97316'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Tàn lửa quanh thân + Tia sét Haki Bá Vương đỏ-đen khi đủ MP tung Chiêu cuối!
+      if (f.mp >= 70 && f.animTick % 5 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 42,
+          f.y - 24 - Math.random() * 58,
+          Math.random() < 0.5 ? '#ef4444' : '#fde047',
+          2, 2.5
+        );
+      } else if (f.animTick % 6 === 0) {
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * 32,
+          f.y - 28 - Math.random() * 44,
+          Math.random() < 0.6 ? '#f97316' : '#fef08a',
+          1, 1.8
+        );
+      }
+
+      // 2. Lướt (L): Logia Flame Dash — Hóa thân vệt lửa rực cháy để lại bóng tàn ảnh!
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushFlameGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x - f.facing * 12, f.y - 36, f.stateTick % 4 === 0 ? '#f97316' : '#fde047', 3, 3.6);
+      }
+
+      // 3. Chiêu K (Hiken: Shin): Đánh trúng gắn ấn Bỏng Rát Hỏa Diễm làm chậm đối thủ!
+      if (f.state === 'skill1' && f.stateTick === 6) {
+        const dx = (opp.x - f.x) * f.facing;
+        if (dx > -15 && dx < 265 && opp.state !== 'guard') {
+          opp.vx *= 0.2;
+          f.burnDebuff = { x: opp.x, y: opp.y - 44, life: 92 };
+          api.spawnParticles(opp.x, opp.y - 44, '#f97316', 18, 6.4);
+          api.addFloatText(opp.x, opp.y - 108, '🔥 HỎA DIỄM THIÊU ĐỐT!', '#fde047', 13);
+        }
+      }
+
+      // 4. Chiêu U (Dai Enkai): Cột lửa xoáy 5 hit hút chặt đối thủ vào giữa tâm hỏa giới!
+      if (f.state === 'skill2' && f.stateTick >= 4 && f.stateTick <= 24) {
+        const focusX = f.x + f.facing * 64;
+        const dx = opp.x - focusX;
+        if (Math.abs(dx) < 148 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.28, 7.2);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushAceFx(f, { type: 'daiEnkai', x: focusX, y: api.GROUND_Y, dir: f.facing, life: 13, maxLife: 13 });
+          api.spawnParticles(focusX, f.y - 44, f.stateTick % 8 === 0 ? '#f97316' : '#fef08a', 6, 5.8);
+        }
+      }
+
+      // 5. Nội tại Bỏng Rát Hỏa Diễm (Ignite): Vòng lửa bám đốt & làm chậm nhẹ mục tiêu!
+      if (f.burnDebuff && f.burnDebuff.life > 0) {
+        f.burnDebuff.life--;
+        f.burnDebuff.x = opp.x;
+        f.burnDebuff.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.72;
+        if (f.burnDebuff.life % 8 === 0) {
+          api.spawnParticles(
+            opp.x + (Math.random() - 0.5) * 28,
+            opp.y - 26 - Math.random() * 40,
+            Math.random() < 0.55 ? '#f97316' : '#fef08a',
+            2, 2.4
+          );
+        }
+      }
+
+      // Cập nhật bóng lửa & hiệu ứng Mera Mera
+      if (f.flameGhosts && f.flameGhosts.length) {
+        for (let i = f.flameGhosts.length - 1; i >= 0; i--) {
+          f.flameGhosts[i].life--;
+          if (f.flameGhosts[i].life <= 0) f.flameGhosts.splice(i, 1);
+        }
+      }
+      if (f.aceV2Fx && f.aceV2Fx.length) {
+        for (let i = f.aceV2Fx.length - 1; i >= 0; i--) {
+          f.aceV2Fx[i].life--;
+          if (f.aceV2Fx[i].life <= 0) f.aceV2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    // Vẽ bóng lửa lướt, ấn Bỏng Rát Hỏa Diễm, Hỏa Quyền Hiken & Đại Hỏa Giới Dai Enkai
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Tàn ảnh hóa lửa khi lướt (L)
+      if (f.flameGhosts && f.flameGhosts.length) {
+        f.flameGhosts.forEach(g => {
+          const a = (g.life / g.maxLife) * 0.58;
+          ctx.save();
+          ctx.globalAlpha = a;
+          ctx.translate(Math.round(g.x), Math.round(g.y));
+          ctx.scale(g.facing, 1);
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath(); ctx.ellipse(0, -40, 22, 34, 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.ellipse(4, -44, 12, 22, 0.25, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      // 2. Ấn Bỏng Rát Hỏa Diễm (Ignite) bốc cháy quanh mục tiêu
+      if (f.burnDebuff && f.burnDebuff.life > 0) {
+        const bd = f.burnDebuff;
+        const a = Math.min(1, bd.life / 16);
+        ctx.save();
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.ellipse(bd.x, bd.y, 26, 38, 0, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          const ang = f.animTick * 0.24 + (i * Math.PI) / 2;
+          const fx = bd.x + Math.cos(ang) * 24;
+          const fy = bd.y + Math.sin(ang) * 30;
+          ctx.fillStyle = i % 2 ? '#fde047' : '#ef4444';
+          ctx.beginPath(); ctx.moveTo(fx - 5, fy + 4); ctx.lineTo(fx, fy - 12); ctx.lineTo(fx + 5, fy + 4); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 3. Các hiệu ứng chiến đấu Mera Mera no Mi & Haki Bá Vương
+      if (!f.aceV2Fx || !f.aceV2Fx.length) return;
+      f.aceV2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, a * 1.4);
+
+        if (fx.type === 'flameArc') {
+          // Vòng sóng đấm lửa nhanh (J1)
+          const cx = fx.x + fx.dir * (18 + prog * 48);
+          const r = 18 + prog * 38;
+          ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 9 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.45, r, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3.5 * a;
+          ctx.beginPath(); ctx.ellipse(cx, fx.y, r * 0.25, r * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'hotarubi') {
+          // Đom Đóm Lửa (Hotarubi) bung sáng hất nhẹ lên không (J2)!
+          const cx = fx.x + fx.dir * (34 + prog * 56);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i * Math.PI) / 3 + prog * 2.2;
+            const px = cx + Math.cos(ang) * (20 + prog * 26);
+            const py = fx.y + Math.sin(ang) * (18 + prog * 22);
+            ctx.fillStyle = i % 2 ? '#a3e635' : '#fef08a';
+            ctx.beginPath(); ctx.arc(px, py, 6.5 * a + 2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2 * a;
+            ctx.beginPath(); ctx.arc(px, py, 10 * a + 3, 0, Math.PI * 2); ctx.stroke();
+          }
+        } else if (fx.type === 'enjomo') {
+          // Tường Hỏa Giới Enjomo bùng nổ đẩy vừa tầm nối chiêu (J3)!
+          const cx = fx.x + fx.dir * (38 + prog * 68);
+          const colW = 34 + prog * 28;
+          const colH = 128 + prog * 36;
+          const eg = ctx.createLinearGradient(cx, GROUND_Y, cx, GROUND_Y - colH);
+          eg.addColorStop(0, '#fef08a');
+          eg.addColorStop(0.5, `rgba(249, 115, 22, ${a * 0.9})`);
+          eg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+          ctx.fillStyle = eg;
+          ctx.fillRect(cx - colW, GROUND_Y - colH, colW * 2, colH);
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4 * a;
+          ctx.beginPath(); ctx.ellipse(cx, GROUND_Y, colW * 1.15, 14, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (fx.type === 'hiken') {
+          // HIKEN: SHIN — Cú đấm Hỏa Quyền khổng lồ lao xuyên thẳng 260px (Chiêu K)!
+          const hx = fx.x + fx.dir * (34 + prog * 220);
+          drawFireFist(ctx, hx, fx.y, fx.dir, 1.38, a);
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4.5 * a;
+          ctx.beginPath(); ctx.moveTo(fx.x, fx.y + 42); ctx.lineTo(hx, fx.y + 42); ctx.stroke();
+        } else if (fx.type === 'daiEnkai') {
+          // DAI ENKAI — Cột lốc lửa xoáy & tia sét Haki Bá Vương đỏ-đen (Chiêu U)!
+          const h = 135 + prog * 45;
+          const topW = 54 + prog * 26;
+          ctx.fillStyle = `rgba(234, 88, 12, ${a * 0.54})`;
+          ctx.beginPath();
+          ctx.moveTo(fx.x - 20, GROUND_Y + 2);
+          ctx.lineTo(fx.x - topW, GROUND_Y - h);
+          ctx.lineTo(fx.x + topW, GROUND_Y - h);
+          ctx.lineTo(fx.x + 20, GROUND_Y + 2);
+          ctx.closePath(); ctx.fill();
+          for (let k = 0; k < 4; k++) {
+            const wy = GROUND_Y - 18 - k * 32 - prog * 14;
+            ctx.strokeStyle = k % 2 ? '#fef08a' : '#ef4444'; ctx.lineWidth = 4.5 * a;
+            ctx.beginPath(); ctx.ellipse(fx.x, wy, 22 + k * 12, 9, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (f.animTick % 3 === 0) {
+            drawBolt(ctx, fx.x - 42, GROUND_Y - 24, fx.x + 42, GROUND_Y - 110, '#18181b', 5, 16);
+            drawBolt(ctx, fx.x - 42, GROUND_Y - 24, fx.x + 42, GROUND_Y - 110, '#ef4444', 2.5, 16);
+          }
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Đấm Hỏa Quyền nhanh giữ sát mục tiêu
+      attack1: {
+        dur: 12, active: [3, 8], dmg: 8, reach: 96, lunge: 2.8, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 3, next: 'attack2',
+        onStart(f) {
+          pushAceFx(f, { type: 'flameArc', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, life: 11, maxLife: 11 });
+        }
+      },
+      // J2: HOTARUBI — Đom Đóm Lửa bùng nổ xoay cước hất nhẹ lên không
+      attack2: {
+        dur: 14, active: [4, 9], dmg: 10, reach: 112, lunge: 3.5, kbX: 2.0, kbY: -4.4, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushAceFx(f, { type: 'hotarubi', x: f.x + f.facing * 18, y: f.y - 48, dir: f.facing, life: 14, maxLife: 14 });
+        }
+      },
+      // J3: ENJOMO (Hỏa Giới) — Bùng tường lửa đẩy vừa tầm nối K/U & gắn ấn Bỏng Rát!
+      attack3: {
+        dur: 20, active: [5, 13], dmg: 16, reach: 138, lunge: 4.8, kbX: 6.5, kbY: -5.6, mpGain: 13, hitstop: 7, shake: 7, next: null,
+        onStart(f, opp, api) {
+          pushAceFx(f, { type: 'enjomo', x: f.x, dir: f.facing, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 68, api.GROUND_Y - 22, '#f97316', 18, 6.2);
+          if (Math.abs(opp.x - f.x) < 168 && opp.state !== 'guard') {
+            f.burnDebuff = { x: opp.x, y: opp.y - 44, life: 84 };
+          }
+        }
+      },
+
+      // K: HIKEN: SHIN (Hỏa Quyền Tối Thượng) — Cột nắm đấm lửa lao xuyên 260px, gắn Bỏng Rát & hất tung, nối thẳng J1!
+      skill1: {
+        dur: 19, active: [4, 13], dmg: 18, reach: 260, kbX: 1.2, kbY: -6.8, mpCost: 20, mpGain: 6,
+        hitstop: 6, shake: 7, next: 'attack1',
+        label: '🔥 HIKEN: HỎA QUYỀN!!',
+        onStart(f, opp, api) {
+          pushAceFx(f, { type: 'hiken', x: f.x + f.facing * 20, y: f.y - 48, dir: f.facing, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 36, f.y - 48, '#f97316', 18, 6.6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: DAI ENKAI (Viêm Giới) — Lốc lửa xoáy & tia Haki đỏ-đen 5 hit hút chặt đối thủ vào giữa, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 28, active: [4, 24], dmg: 5, reach: 152, lunge: 5.5, kbX: 1.1, kbY: -3.4,
+        mpCost: 34, hitstop: 2, shake: 6, multiHit: 4, next: 'attack1',
+        label: '🌀 DAI ENKAI!!',
+        onStart(f, opp, api) {
+          pushAceFx(f, { type: 'daiEnkai', x: f.x + f.facing * 64, y: api.GROUND_Y, dir: f.facing, life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 62, f.y - 46, '#fef08a', 18, 6.6);
+        }
+      },
+
+      // I: DAI ENKAI: ENTEI (Mặt Trời Viêm Đế!)
+      ult: { dmg: 60, kbX: 26, kbY: -13, mpCost: 70, ultDuration: 126, hitFrames: [60, 72, 84, 96, 114] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#450a0a'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang lửa vàng-cam quanh khung ảnh
+      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Mũ cao bồi cam đặc trưng + Dây hạt xanh & 2 huy hiệu mặt cười/mếu!
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(14, 4, 36, 12);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(5, 14, 54, 6);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(14, 12, 36, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(24, 11, 3.5, 0, Math.PI * 2); ctx.arc(40, 11, 3.5, 0, Math.PI * 2); ctx.fill();
+      // Tóc đen rối phủ trán
+      ctx.fillStyle = '#09090b'; ctx.fillRect(12, 19, 40, 9);
+      // Khuôn mặt rám nắng + Tàn nhang trên hai má + Nụ cười tự tin!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(17, 22, 30, 26);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(21, 27, 6, 4); ctx.fillRect(37, 27, 6, 4);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(23, 28, 2, 2); ctx.fillRect(39, 28, 2, 2);
+      // Tàn nhang đặc trưng của Ace
+      ctx.fillStyle = '#9a3412';
+      [20, 23, 26, 38, 41, 44].forEach(fx => ctx.fillRect(fx, 34, 1.5, 1.5));
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 39, 14, 4);
+      // Vai trần cơ bắp + Vòng cổ hạt đỏ biểu tượng của Ace!
+      ctx.fillStyle = '#e5b899'; ctx.fillRect(8, 48, 48, 16);
+      ctx.fillStyle = '#dc2626';
+      for (let bx = 18; bx <= 46; bx += 5.6) {
+        ctx.beginPath(); ctx.arc(bx, 50, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.46) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.46) * 12) : 0;
+
+      // 1. Khi Lướt (L): Biến thành vệt lửa rực cháy Logia!
+      if (f.state === 'dash') {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.ellipse(0, -40, 36, 20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.ellipse(6, -40, 20, 11, 0, 0, Math.PI * 2); ctx.fill();
+        return;
+      }
+
+      // 2. Khi Chiêu U (Dai Enkai): Ace gồng lửa trong vòng xoáy Viêm Giới!
+      if (f.state === 'skill2') {
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, -46, 34 + Math.sin(t * 0.9) * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, -46, 26, t * 0.4, t * 0.4 + Math.PI * 1.3); ctx.stroke();
+      }
+
+      // 3. Quần short đen viền cam + Túi hông & bốt đen đặc trưng của Ace!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(-9 - leg, -22 + bob, 7, 14); ctx.fillRect(3 + leg, -22 + bob, 7, 14);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-10 - leg, -10 + bob, 9, 10); ctx.fillRect(2 + leg, -10 + bob, 9, 10);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-12, -36 + bob, 24, 18); // quần đen
+      ctx.fillStyle = '#f97316'; ctx.fillRect(-13, -36 + bob, 26, 4);  // thắt lưng cam chữ A
+
+      // 4. Thân trên trần cơ bắp + Vòng cổ hạt đỏ rực biểu tượng!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(-12, -60 + bob, 24, 24);
+      ctx.fillStyle = '#dc2626';
+      for (let bx = -10; bx <= 10; bx += 5) {
+        ctx.beginPath(); ctx.arc(bx, -58 + bob, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 5. Đầu + Tóc đen rối + Tàn nhang + Mũ cao bồi cam dây hạt xanh!
+      ctx.fillStyle = '#f1c29b'; ctx.fillRect(-9, -76 + bob, 19, 17);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-11, -80 + bob, 22, 7);
+      ctx.fillStyle = '#09090b'; ctx.fillRect(4, -71 + bob, 4, 3); // mắt rực chí
+      ctx.fillStyle = '#9a3412'; ctx.fillRect(1, -66 + bob, 3, 2); // tàn nhang
+      // Mũ cao bồi cam iconic
+      ctx.fillStyle = '#ea580c'; ctx.fillRect(-11, -89 + bob, 22, 10);
+      ctx.fillStyle = '#f97316'; ctx.fillRect(-19, -81 + bob, 38, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(-4, -84 + bob, 2.5, 0, Math.PI * 2); ctx.arc(4, -84 + bob, 2.5, 0, Math.PI * 2); ctx.fill();
+
+      // 6. Cánh tay bùng cháy Hỏa Quyền (khi tung chiêu!)
+      const atk = f.state.startsWith('attack') || f.state === 'skill1';
+      if (atk) {
+        const reach = f.state === 'skill1' ? 46 : 38;
+        ctx.fillStyle = '#f97316'; ctx.fillRect(10, -53 + bob, reach, 11);
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(10 + reach, -48 + bob, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(10 + reach, -48 + bob, 15, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#f1c29b'; ctx.fillRect(11, -54 + bob, 8, 16);
+        // Vòng tay đỏ-vàng đặc trưng + ngọn lửa nhỏ trên lòng bàn tay
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.arc(16, -38 + bob, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt PORTGAS D. ACE V2 — Mũ cam, tàn nhang, Haki Bá Vương & Mặt Trời Viêm Đế mini!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#c2410c'); g.addColorStop(0.52, '#450a0a'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(253,224,71,0.52)', 38);
+
+        // Tia sét Haki Bá Vương đỏ-đen chằng chịt phía sau lưng Ace V2!
+        for (let i = 0; i < 8; i++) {
+          const ex = i % 2 ? 12 : W - 12;
+          const ey = 30 + i * 50;
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#09090b', 7, 24);
+          drawBolt(ctx, W / 2, H / 2, ex, ey, '#ef4444', 3.5, 24);
+        }
+
+        // Vầng Mặt Trời Viêm Đế (Entei) đang tụ phía sau đầu Ace
+        drawEnteiSun(ctx, W / 2, H / 2 - 120, 88 + cp * 38, tick);
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 30); ctx.scale(1 + cp * 0.14, 1 + cp * 0.14);
+
+        // Vai trần vạm vỡ + Vòng cổ hạt đỏ rực biểu tượng!
+        ctx.fillStyle = '#e5b899'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-155, 165); ctx.lineTo(-115, 42); ctx.lineTo(115, 42); ctx.lineTo(155, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Chuỗi hạt đỏ cỡ lớn trước cổ
+        for (let i = -3; i <= 3; i++) {
+          ANIME_FX.inkCircle(ctx, i * 26, 62 + Math.abs(i) * 4, 14, '#dc2626', 4);
+        }
+
+        // Mũ cao bồi cam đặc trưng với dây hạt xanh & 2 huy hiệu mặt cười/mếu!
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.moveTo(-88, -54); ctx.lineTo(88, -54); ctx.lineTo(68, -124); ctx.lineTo(-68, -124); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath(); ctx.ellipse(0, -52, 138, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ANIME_FX.inkCircle(ctx, -38, -82, 16, '#38bdf8', 3.5);
+        ANIME_FX.inkCircle(ctx, 38, -82, 16, '#38bdf8', 3.5);
+        // Nét mặt cười / mặt mếu trên huy hiệu
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-38, -80, 7, 0.2, Math.PI - 0.2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(38, -75, 7, Math.PI + 0.2, -0.2); ctx.stroke();
+
+        // Tóc đen rối phủ trán + Khuôn mặt cel-shaded rám nắng + Tàn nhang + Nụ cười bất khuất!
+        ctx.fillStyle = '#f1c29b';
+        ctx.beginPath(); ctx.moveTo(-58, -44); ctx.lineTo(58, -44); ctx.lineTo(52, 46); ctx.lineTo(0, 68); ctx.lineTo(-52, 46); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.moveTo(-64, -46); ctx.lineTo(-42, -16); ctx.lineTo(-22, -40); ctx.lineTo(0, -14); ctx.lineTo(22, -40); ctx.lineTo(42, -16); ctx.lineTo(64, -46); ctx.closePath(); ctx.fill();
+
+        // Đôi mắt rực lửa kiêu hãnh + Tia ngang ánh vàng!
+        [-26, 26].forEach(ex => {
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(ex, -10, 15, 8, ex < 0 ? 0.14 : -0.14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(ex, -10, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(ex, -10, 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = 'rgba(253,224,71,0.88)'; ctx.fillRect(-210, -12, 420, 4);
+
+        // Tàn nhang hai má
+        ctx.fillStyle = '#9a3412';
+        [-40, -32, -24, 24, 32, 40].forEach(fx => {
+          ctx.beginPath(); ctx.arc(fx, 14 + (Math.abs(fx) === 32 ? 5 : 0), 2.8, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Nụ cười tự tin chuẩn Ace
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-34, 30); ctx.quadraticCurveTo(0, 56, 34, 30); ctx.quadraticCurveTo(0, 38, -34, 30); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Quả cầu Viêm Đế nhỏ bùng cháy ngay trước ngực
+        drawEnteiSun(ctx, 0, 108, 28 + cp * 18, tick);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'DAI ENKAI: ENTEI!!', 'PORTGAS D. ACE V2 · CẢM ƠN VÌ ĐÃ YÊU THƯƠNG TA!!', '#fde047', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-CAM HỎA ĐẾ
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#f97316', 'burst'); return; }
+
+      // CẢNH 3: ĐẠI HỎA GIỚI CUỘN LỬA -> MẶT TRỜI VIÊM ĐẾ (ENTEI) GIÁNG XUỐNG NỔ TUNG TOÀN SÂN!!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.46) {
+        const sp = fp / 0.46;
+        // Nền Đại Hỏa Giới rực đỏ bao trùm cả màn hình
+        ctx.fillStyle = `rgba(154, 52, 18, ${0.42 + sp * 0.28})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Các vòng xoáy lửa Dai Enkai cuộn xiết quanh mục tiêu
+        for (let k = 0; k < 5; k++) {
+          ctx.strokeStyle = k % 2 ? '#fef08a' : '#f97316';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.ellipse(tx, 370 - k * 56, 70 + k * 42 + Math.sin(tick * 0.5 + k) * 14, 18, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Siêu Mặt Trời VIÊM ĐẾ (ENTEI) khổng lồ lao thẳng từ trên trời xuống!
+        const sunY = 48 + sp * (ty - 48);
+        const sunR = 72 + sp * 68;
+        drawEnteiSun(ctx, tx, sunY, sunR, tick);
+        drawBolt(ctx, tx - sunR, sunY, tx + sunR, 375, '#09090b', 6, 20);
+        drawBolt(ctx, tx - sunR, sunY, tx + sunR, 375, '#ef4444', 3, 20);
+      } else {
+        // KÍCH NỔ MẶT TRỜI VIÊM ĐẾ: CỘT LỬA VÔ CỰC + SÉT HAKI BÁ VƯƠNG RUNG CHUYỂN CHIẾN TRƯỜNG!
+        const ep = (fp - 0.46) / 0.54;
+        const colW = 135 + ep * 115;
+        const capR = 160 + ep * 280;
+
+        // Cột lửa nhật thực thiêu đốt thẳng lên trời
+        const cg = ctx.createLinearGradient(tx - colW, 0, tx + colW, 0);
+        cg.addColorStop(0, 'rgba(220, 38, 38, 0)');
+        cg.addColorStop(0.24, `rgba(249, 115, 22, ${(1 - ep * 0.28) * 0.92})`);
+        cg.addColorStop(0.5, '#ffffff');
+        cg.addColorStop(0.76, `rgba(254, 240, 138, ${(1 - ep * 0.28) * 0.92})`);
+        cg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(tx - colW, 0, colW * 2, 388);
+
+        // Quầng nổ Mặt Trời Entei rực sáng trung tâm
+        const bg = ctx.createRadialGradient(tx, 230, 24, tx, 230, capR);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.3, '#fef08a');
+        bg.addColorStop(0.62, '#f97316');
+        bg.addColorStop(0.86, '#dc2626');
+        bg.addColorStop(1, 'rgba(69, 10, 10, 0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 230, capR, 0, Math.PI * 2); ctx.fill();
+
+        // Sét Haki Bá Vương đỏ-đen bắn xé toạc bầu trời lửa!
+        for (let b = 0; b < 8; b++) {
+          const bx = b % 2 ? 0 : W;
+          const by = 24 + b * 46;
+          drawBolt(ctx, tx, 230, bx, by, '#09090b', 8, 28);
+          drawBolt(ctx, tx, 230, bx, by, b % 2 ? '#fde047' : '#ef4444', 4, 28);
+        }
+
+        // Sóng xung kích Hỏa Đế & tàn tro nổ khắp mặt sàn
+        ctx.strokeStyle = `rgba(254, 240, 138, ${1 - ep})`; ctx.lineWidth = 18 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 95 + ep * 470, 28 + ep * 78, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(239, 68, 68, ${1 - ep})`; ctx.lineWidth = 10 * (1 - ep) + 2;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 65 + ep * 390, 20 + ep * 54, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#f97316', 32);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'VIÊM ĐẾ (ENTEI) — HỎA QUYỀN BẤT DIỆT!!', 'Ý CHÍ HỎA DIỄM CHÁY MÃI TRÊN ĐẠI HẢI TRÌNH', '#fef08a', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
