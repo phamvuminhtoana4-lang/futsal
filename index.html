@@ -262,11 +262,11 @@
 </div>
 
 <script>
- // =========================================================================
-// CHƠI NHIỀU NGƯỜI TRÊN 1 PC (2–3P: PVP & RAID BOSS) — BẢN VIẾT LẠI AN TOÀN
+// =========================================================================
+// CHƠI NHIỀU NGƯỜI TRÊN 1 PC (2–3P: PVP · RAID · ∞ RAID VÔ HẠN) — BẢN V3
 // Dán ngay dưới hàm function registerStrawHat(...) và trên các nhân vật
 // =========================================================================
-(function initLocalMultiArenaV2() {
+(function initLocalMultiArenaV3() {
   if (window.__LMA_LOADED__) return;
   window.__LMA_LOADED__ = true;
 
@@ -274,6 +274,7 @@
   const GRAVITY = 0.78;
   const MAX_MP = 100;
   const REVIVE_FRAMES = 90;
+  const BEST_KEY = 'lma_endless_best_v1';
 
   // Lưu lại mọi nhân vật đi qua window.registerStrawHat (không đụng biến const)
   const captured = new Map();
@@ -297,6 +298,22 @@
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function loadBest() {
+    try {
+      const raw = localStorage.getItem(BEST_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        return { bestWave: Math.max(0, d.bestWave | 0), bestKills: Math.max(0, d.bestKills | 0) };
+      }
+    } catch (_) {}
+    return { bestWave: 0, bestKills: 0 };
+  }
+  function saveBest(bestWave, bestKills) {
+    try {
+      localStorage.setItem(BEST_KEY, JSON.stringify({ bestWave: bestWave | 0, bestKills: bestKills | 0 }));
+    } catch (_) {}
   }
 
   function drawRoundRect(ctx, x, y, w, h, r) {
@@ -420,10 +437,8 @@
 
   function discoverRoster() {
     const found = new Map();
-    // 1) Lấy trực tiếp các tướng đã bắt được qua registerStrawHat
     captured.forEach((v, k) => { found.set(k, v); });
 
-    // 2) Quét an toàn các tên biến phổ biến (không dùng eval)
     try { if (typeof ROSTER !== 'undefined') extractFromContainer(ROSTER, found); } catch (_) {}
     try { if (typeof STRAW_HATS !== 'undefined') extractFromContainer(STRAW_HATS, found); } catch (_) {}
     try { if (typeof CHARACTERS !== 'undefined') extractFromContainer(CHARACTERS, found); } catch (_) {}
@@ -438,7 +453,6 @@
     try { if (typeof SH_REGISTRY !== 'undefined') extractFromContainer(SH_REGISTRY, found); } catch (_) {}
     try { if (typeof window.__MY_ROSTER__ !== 'undefined') extractFromContainer(window.__MY_ROSTER__, found); } catch (_) {}
 
-    // 3) Quét dự phòng các thuộc tính trên window nếu vẫn ít tướng
     if (found.size < 2) {
       const ban = new Set(['window', 'self', 'document', 'frames', 'parent', 'top', 'globalThis', 'location', 'history', 'navigator', 'screen', 'performance', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'crypto', 'chrome', 'visualViewport', 'customElements']);
       try {
@@ -461,6 +475,57 @@
       return String(a.shortName || a.name || a.id).localeCompare(String(b.shortName || b.name || b.id), 'vi');
     });
     return list.length > 0 ? { list, isFallback: false } : { list: buildFallbackChars(), isFallback: true };
+  }
+
+  // ---- KHO BUFF ĐỘI CHO CHẾ ĐỘ RAID VÔ HẠN ----
+  const BUFF_POOL = [
+    { id: 'dmg', icon: '⚔️', title: 'Sức Mạnh +15%', desc: 'Cả đội tăng 15% sát thương mọi đòn đánh', color: '#f97316',
+      apply(m) { m.teamBuffs.dmgMult *= 1.15; } },
+    { id: 'hp', icon: '💚', title: 'Sinh Lực +25 Max HP', desc: 'Tăng 25 HP tối đa & hồi ngay 60% HP cả đội', color: '#22c55e',
+      apply(m) {
+        m.fighters.forEach(p => {
+          if (p.isBoss) return;
+          p.maxHp += 25;
+          p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * 0.6));
+        });
+      } },
+    { id: 'mp', icon: '⚡', title: 'Hồi MP +30%', desc: 'Tăng 30% tốc hồi MP & nạp ngay +40 MP', color: '#38bdf8',
+      apply(m) {
+        m.teamBuffs.mpRegenMult *= 1.3;
+        m.fighters.forEach(p => { if (!p.isBoss) p.mp = Math.min(p.maxMp, p.mp + 40); });
+      } },
+    { id: 'def', icon: '🛡️', title: 'Giáp Haki +12%', desc: 'Giảm 12% sát thương nhận từ Boss (tối đa 55%)', color: '#94a3b8',
+      apply(m) { m.teamBuffs.dmgTakenMult = Math.max(0.45, m.teamBuffs.dmgTakenMult * 0.88); } },
+    { id: 'ult', icon: '🔥', title: 'Tuyệt Chiêu +25%', desc: 'Tăng 25% sát thương Ulti (I / Num0 / Y)', color: '#ef4444',
+      apply(m) { m.teamBuffs.ultMult *= 1.25; } },
+    { id: 'ls', icon: '🩸', title: 'Hút Máu +6%', desc: 'Mỗi đòn đánh trúng hồi lại 6% DMG (tối đa 24%)', color: '#e11d48',
+      apply(m) { m.teamBuffs.lifesteal = Math.min(0.24, m.teamBuffs.lifesteal + 0.06); } },
+    { id: 'spd', icon: '💨', title: 'Thân Pháp +10%', desc: 'Tăng tốc chạy & giảm hồi chiêu Lướt', color: '#a855f7',
+      apply(m) { m.teamBuffs.spdMult = Math.min(1.55, m.teamBuffs.spdMult * 1.10); } },
+    { id: 'rev', icon: '✨', title: 'Cứu Đồng Đội ×1.5', desc: 'Rút ngắn thời gian đứng cứu bạn bị gục', color: '#facc15',
+      apply(m) { m.teamBuffs.reviveMult = Math.min(3.5, m.teamBuffs.reviveMult * 1.5); } }
+  ];
+
+  function rollBuffChoices() {
+    const pool = BUFF_POOL.slice();
+    const out = [];
+    while (out.length < 3 && pool.length > 0) {
+      const idx = Math.floor(Math.random() * pool.length);
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  }
+
+  function formatBuffSummary(tb) {
+    const parts = [];
+    if (tb.dmgMult > 1.001) parts.push(`DMG +${Math.round((tb.dmgMult - 1) * 100)}%`);
+    if (tb.ultMult > 1.001) parts.push(`ULT +${Math.round((tb.ultMult - 1) * 100)}%`);
+    if (tb.dmgTakenMult < 0.999) parts.push(`GIÁP ${Math.round((1 - tb.dmgTakenMult) * 100)}%`);
+    if (tb.lifesteal > 0.001) parts.push(`HÚT MÁU ${Math.round(tb.lifesteal * 100)}%`);
+    if (tb.mpRegenMult > 1.001) parts.push(`MP +${Math.round((tb.mpRegenMult - 1) * 100)}%`);
+    if (tb.spdMult > 1.001) parts.push(`TỐC +${Math.round((tb.spdMult - 1) * 100)}%`);
+    if (tb.reviveMult > 1.001) parts.push(`CỨU ×${tb.reviveMult.toFixed(1)}`);
+    return parts.join(' · ');
   }
 
   const SCHEMES = {
@@ -514,6 +579,8 @@
     let overlayOpen = false;
     let screen = 'lobby';
     let rafId = 0;
+    let match = null;
+    let chooseBuffFn = null;
 
     function onKeyDown(e) {
       if (!overlayOpen) return;
@@ -522,6 +589,14 @@
       if (screen === 'fight' && GAME_CODES.has(e.code)) {
         if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); showLobby(); return; }
         e.preventDefault(); e.stopPropagation();
+        if (match && match.phase === 'buff') {
+          if (!e.repeat && match.buffLock <= 0 && chooseBuffFn) {
+            if (e.code === 'Digit1' || e.code === 'Numpad1' || e.code === 'KeyJ') chooseBuffFn(0);
+            else if (e.code === 'Digit2' || e.code === 'Numpad2' || e.code === 'KeyK') chooseBuffFn(1);
+            else if (e.code === 'Digit3' || e.code === 'Numpad3' || e.code === 'KeyU') chooseBuffFn(2);
+          }
+          return;
+        }
         if (!e.repeat) keysPressed.add(e.code);
         keysDown.add(e.code);
       } else if (e.code === 'Escape' && screen !== 'lobby') {
@@ -620,6 +695,8 @@
       .lma-btn{background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:7px 13px;font-weight:700;font-size:12px;cursor:pointer}
       .lma-btn:hover{background:#334155}
       .lma-btn.active{background:#e11d48;border-color:#fda4af;color:#fff}
+      .lma-btn.endless-btn{border-color:#a855f7}
+      .lma-btn.endless-btn.active{background:linear-gradient(135deg,#7e22ce,#f59e0b);border-color:#fef08a}
       .lma-btn.primary{background:linear-gradient(135deg,#16a34a,#0ea5e9);border:none;color:#fff;font-size:14px;padding:10px 26px;border-radius:10px;font-weight:900}
       .lma-btn.danger{background:#7f1d1d;border-color:#ef4444}
       .lma-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:12px}
@@ -633,24 +710,34 @@
       .lma-note{font-size:12px;color:#cbd5e1;background:#020617;border:1px solid #334155;border-radius:8px;padding:8px 10px;line-height:1.45}
       .lma-pad-badge{font-size:12px;padding:4px 10px;border-radius:999px;background:#1e293b;border:1px solid #475569;color:#94a3b8}
       .lma-pad-badge.ok{background:#064e3b;border-color:#10b981;color:#a7f3d0}
-      #lma-canvas{width:100%;max-width:1100px;aspect-ratio:960/500;background:#020617;border:2px solid #475569;border-radius:12px;display:block}
+      #lma-stage{position:relative;width:100%;max-width:1100px;display:none}
+      #lma-canvas{width:100%;aspect-ratio:960/500;background:#020617;border:2px solid #475569;border-radius:12px;display:block}
+      #lma-buff-overlay{position:absolute;inset:0;background:rgba(2,6,23,.82);border-radius:12px;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px;z-index:5}
+      #lma-buff-overlay.show{display:flex}
+      .lma-buff-title{font-weight:900;font-size:22px;color:#fef08a;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.8)}
+      .lma-buff-sub{font-size:13px;color:#86efac;text-align:center}
+      .lma-buff-grid{display:grid;grid-template-columns:repeat(3,minmax(160px,240px));gap:12px;width:100%;justify-content:center}
+      @media(max-width:640px){.lma-buff-grid{grid-template-columns:1fr}}
+      .lma-buff-card{background:#0f172a;border:2px solid #64748b;border-radius:12px;padding:14px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;cursor:pointer;color:#f8fafc;transition:transform .12s}
+      .lma-buff-card:hover{transform:translateY(-4px);background:#1e293b}
+      .lma-buff-key{font-size:11px;font-weight:800;color:#cbd5e1;background:#1e293b;border:1px solid #475569;border-radius:6px;padding:2px 8px}
       .lma-hud-legend{width:100%;max-width:1100px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:12px;color:#cbd5e1}
       .lma-chip{background:#0f172a;border:1px solid #334155;border-radius:8px;padding:4px 10px}
-      .lma-res-box{background:#0f172a;border:2px solid #fef08a;border-radius:16px;padding:22px 28px;text-align:center;max-width:560px;width:100%;display:flex;flex-direction:column;gap:12px}
+      .lma-res-box{background:#0f172a;border:2px solid #fef08a;border-radius:16px;padding:22px 28px;text-align:center;max-width:580px;width:100%;display:flex;flex-direction:column;gap:12px}
     `;
     document.head.appendChild(style);
 
     const launchBtn = document.createElement('button');
     launchBtn.id = 'lma-launch-btn';
     launchBtn.type = 'button';
-    launchBtn.textContent = '🎮 RAID / PVP (2–3P)';
+    launchBtn.textContent = '🎮 RAID / PVP / VÔ HẠN';
     document.body.appendChild(launchBtn);
 
     const overlay = document.createElement('div');
     overlay.id = 'lma-overlay';
     overlay.innerHTML = `
       <div class="lma-top">
-        <div class="lma-title">⚔️ RAID &amp; PVP CÙNG BẠN TRÊN 1 PC</div>
+        <div class="lma-title">⚔️ RAID · PVP · ∞ RAID VÔ HẠN TRÊN 1 PC</div>
         <div class="lma-row">
           <span id="lma-pad-status" class="lma-pad-badge">🎮 Tay cầm: 0 (bấm 1 nút để nhận)</span>
           <button type="button" id="lma-back-lobby" class="lma-btn" style="display:none">⚙️ Đổi tướng / Chế độ</button>
@@ -666,12 +753,14 @@
               <button type="button" class="lma-btn" data-mode="pvp3">PvP 1v1v1 (3P)</button>
               <button type="button" class="lma-btn" data-mode="raid2">Raid Boss (2P)</button>
               <button type="button" class="lma-btn" data-mode="raid3">Raid Boss (3P)</button>
+              <button type="button" class="lma-btn endless-btn" data-mode="endless2">∞ Raid Vô Hạn (2P)</button>
+              <button type="button" class="lma-btn endless-btn" data-mode="endless3">∞ Raid Vô Hạn (3P)</button>
             </div>
             <div id="lma-diff-wrap" class="lma-row" style="display:none">
-              <strong style="color:#fca5a5;font-size:13px">Độ khó Boss:</strong>
+              <strong style="color:#fca5a5;font-size:13px">Độ khó:</strong>
               <select id="lma-diff" class="lma-select" style="width:auto">
-                <option value="3">Thường (×3 HP)</option>
-                <option value="5" selected>Khó (×5 HP)</option>
+                <option value="3" selected>Thường (×3 HP)</option>
+                <option value="5">Khó (×5 HP)</option>
                 <option value="7">Ác Mộng (×7 HP)</option>
               </select>
             </div>
@@ -682,6 +771,7 @@
             <button type="button" class="lma-btn" data-preset="wp">Chữ + Tay cầm</button>
             <button type="button" class="lma-btn" data-preset="np">Số + Tay cầm</button>
             <button type="button" class="lma-btn" data-preset="wnp">Chữ + Số + Tay cầm (3P)</button>
+            <span id="lma-best-badge" style="margin-left:auto;font-size:12px;color:#fef08a;font-weight:800"></span>
           </div>
           <div id="lma-roster-note" class="lma-note"></div>
           <div id="lma-cards" class="lma-grid"></div>
@@ -692,14 +782,23 @@
             <b>Phím chữ:</b> W/Space nhảy · A/D đi · S đỡ · J đánh · K chiêu 1 · U chiêu 2 · I Ulti · L/Shift trái lướt &nbsp;|&nbsp;
             <b>Phím số/Mũi tên:</b> ↑ nhảy · ←/→ đi · ↓ đỡ · Num1/1 đánh · Num2/2 chiêu 1 · Num3/3 chiêu 2 · Num0/Num4/4 Ulti · Num5/5/Shift phải lướt &nbsp;|&nbsp;
             <b>Tay cầm:</b> Cần trái/D-pad đi &amp; nhảy · ↓/LB/LT đỡ · A đánh · B chiêu 1 · X chiêu 2 · Y Ulti · RB/RT lướt.
+            <br><span style="color:#c084fc"><b>∞ Raid Vô Hạn:</b></span> Boss nối tiếp không giới hạn, mạnh dần mỗi ải · mỗi <b>3 ải</b> xuất hiện <b>👑 SIÊU BOSS</b> (ưu tiên tướng V2) · qua mỗi ải cả đội được tự hồi sinh, hồi máu và <b>chọn 1 trong 3 Buff Đội</b> (bấm <code>1/2/3</code>, <code>J/K/U</code>, nút <code>A/B/X</code> trên tay cầm hoặc click chuột).
           </div>
         </div>
 
-        <canvas id="lma-canvas" width="960" height="500" style="display:none"></canvas>
+        <div id="lma-stage">
+          <canvas id="lma-canvas" width="960" height="500"></canvas>
+          <div id="lma-buff-overlay">
+            <div id="lma-buff-title" class="lma-buff-title"></div>
+            <div id="lma-buff-sub" class="lma-buff-sub"></div>
+            <div id="lma-buff-grid" class="lma-buff-grid"></div>
+            <div id="lma-buff-timer" style="font-size:12px;color:#cbd5e1"></div>
+          </div>
+        </div>
         <div id="lma-legend" class="lma-hud-legend" style="display:none"></div>
 
         <div id="lma-result" class="lma-res-box" style="display:none">
-          <h2 id="lma-res-title" style="margin:0;color:#fef08a;font-size:28px"></h2>
+          <h2 id="lma-res-title" style="margin:0;color:#fef08a;font-size:26px"></h2>
           <div id="lma-res-sub" style="font-size:14px;color:#e2e8f0;line-height:1.6"></div>
           <div class="lma-row" style="justify-content:center">
             <button type="button" id="lma-rematch" class="lma-btn primary">🔁 Chơi lại</button>
@@ -717,9 +816,16 @@
     const elCards = overlay.querySelector('#lma-cards');
     const elDiffWrap = overlay.querySelector('#lma-diff-wrap');
     const elDiff = overlay.querySelector('#lma-diff');
+    const elBestBadge = overlay.querySelector('#lma-best-badge');
     const elNote = overlay.querySelector('#lma-roster-note');
     const elStart = overlay.querySelector('#lma-start-btn');
+    const elStage = overlay.querySelector('#lma-stage');
     const elCanvas = overlay.querySelector('#lma-canvas');
+    const elBuffOv = overlay.querySelector('#lma-buff-overlay');
+    const elBuffTitle = overlay.querySelector('#lma-buff-title');
+    const elBuffSub = overlay.querySelector('#lma-buff-sub');
+    const elBuffGrid = overlay.querySelector('#lma-buff-grid');
+    const elBuffTimer = overlay.querySelector('#lma-buff-timer');
     const elLegend = overlay.querySelector('#lma-legend');
     const elResult = overlay.querySelector('#lma-result');
     const elResTitle = overlay.querySelector('#lma-res-title');
@@ -736,18 +842,27 @@
         { charId: '', scheme: 'num',  color: '#fbbf24', label: 'P2' },
         { charId: '', scheme: 'pad0', color: '#34d399', label: 'P3' }
       ],
-      bossId: ''
+      bossId: '__random__'
     };
-    let match = null;
 
-    function getActivePlayerCount() { return (mode === 'pvp3' || mode === 'raid3') ? 3 : 2; }
-    function isRaid() { return mode === 'raid2' || mode === 'raid3'; }
+    function getActivePlayerCount() { return (mode === 'pvp3' || mode === 'raid3' || mode === 'endless3') ? 3 : 2; }
+    function isEndless() { return mode === 'endless2' || mode === 'endless3'; }
+    function isRaid() { return mode === 'raid2' || mode === 'raid3' || isEndless(); }
     function getChar(id) { return rosterData.list.find(c => c.id === id) || rosterData.list[0]; }
 
-    function drawMiniPortrait(canvas, charDef) {
+    function drawMiniPortrait(canvas, charDef, isRandom) {
       const c = canvas.getContext('2d');
       c.clearRect(0, 0, 64, 64);
       c.save();
+      if (isRandom) {
+        c.fillStyle = '#3b0764'; c.fillRect(0, 0, 64, 64);
+        c.strokeStyle = '#facc15'; c.lineWidth = 3;
+        c.beginPath(); c.arc(32, 32, 27, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#fef08a'; c.font = '900 30px system-ui,sans-serif'; c.textAlign = 'center';
+        c.fillText('?', 32, 43);
+        c.restore();
+        return;
+      }
       try {
         if (charDef && typeof charDef.drawPortrait === 'function') charDef.drawPortrait(c);
         else {
@@ -777,6 +892,11 @@
         btn.classList.toggle('active', btn.dataset.mode === mode);
       });
       elDiffWrap.style.display = isRaid() ? 'flex' : 'none';
+      const best = loadBest();
+      elBestBadge.textContent = (best.bestWave > 0 || best.bestKills > 0)
+        ? `🏆 Kỷ lục Vô Hạn: Ải ${best.bestWave} · ${best.bestKills} Boss`
+        : '';
+
       if (rosterData.isFallback) {
         elNote.innerHTML = '⚠️ Chưa tự dò thấy bảng tướng của <code>index.html</code> nên đang dùng 3 tướng dự phòng. Hãy kiểm tra vị trí dán (nằm ngay dưới <code>function registerStrawHat(...)</code> và phía trên các nhân vật).';
       } else {
@@ -814,35 +934,42 @@
         const selScheme = card.querySelector('.lma-scheme');
         selChar.value = s.charId;
         selScheme.value = s.scheme;
-        drawMiniPortrait(pc, getChar(s.charId));
-        selChar.addEventListener('change', () => { s.charId = selChar.value; drawMiniPortrait(pc, getChar(s.charId)); });
+        drawMiniPortrait(pc, getChar(s.charId), false);
+        selChar.addEventListener('change', () => { s.charId = selChar.value; drawMiniPortrait(pc, getChar(s.charId), false); });
         selScheme.addEventListener('change', () => { s.scheme = selScheme.value; });
         elCards.appendChild(card);
       }
 
       if (isRaid()) {
-        if (!cfg.bossId || !rosterData.list.some(c => c.id === cfg.bossId)) {
+        if (!isEndless() && (!cfg.bossId || cfg.bossId === '__random__' || !rosterData.list.some(c => c.id === cfg.bossId))) {
           cfg.bossId = rosterData.list[0].id;
+        }
+        if (isEndless() && cfg.bossId !== '__random__' && !rosterData.list.some(c => c.id === cfg.bossId)) {
+          cfg.bossId = '__random__';
         }
         const bCard = document.createElement('div');
         bCard.className = 'lma-card';
-        bCard.style.borderColor = '#ef4444';
+        bCard.style.borderColor = isEndless() ? '#a855f7' : '#ef4444';
+        const bossOptions = (isEndless() ? `<option value="__random__">🎲 Ngẫu nhiên xoay vòng</option>` : '') + charOpts;
         bCard.innerHTML = `
           <div class="lma-card-head">
             <canvas width="64" height="64" class="lma-portrait"></canvas>
             <div>
-              <div style="font-weight:900;color:#f87171;font-size:15px">👑 BOSS</div>
-              <div style="font-size:11px;color:#fca5a5">Cuồng nộ ở 50% HP</div>
+              <div style="font-weight:900;color:${isEndless() ? '#d8b4fe' : '#f87171'};font-size:15px">${isEndless() ? '∞ BOSS VÔ HẠN' : '👑 BOSS'}</div>
+              <div style="font-size:11px;color:#fca5a5">${isEndless() ? 'Siêu Boss mỗi 3 ải (ưu tiên V2)' : 'Cuồng nộ ở 50% HP'}</div>
             </div>
           </div>
-          <label style="font-size:11px;color:#cbd5e1">Chọn Boss</label>
-          <select class="lma-select lma-boss">${charOpts}</select>
+          <label style="font-size:11px;color:#cbd5e1">${isEndless() ? 'Boss mở màn (Ải 1)' : 'Chọn Boss'}</label>
+          <select class="lma-select lma-boss">${bossOptions}</select>
         `;
         const pc = bCard.querySelector('.lma-portrait');
         const selBoss = bCard.querySelector('.lma-boss');
         selBoss.value = cfg.bossId;
-        drawMiniPortrait(pc, getChar(cfg.bossId));
-        selBoss.addEventListener('change', () => { cfg.bossId = selBoss.value; drawMiniPortrait(pc, getChar(cfg.bossId)); });
+        drawMiniPortrait(pc, getChar(cfg.bossId), cfg.bossId === '__random__');
+        selBoss.addEventListener('change', () => {
+          cfg.bossId = selBoss.value;
+          drawMiniPortrait(pc, getChar(cfg.bossId), cfg.bossId === '__random__');
+        });
         elCards.appendChild(bCard);
       }
     }
@@ -851,7 +978,8 @@
       screen = 'lobby';
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       elLobby.style.display = 'flex';
-      elCanvas.style.display = 'none';
+      elStage.style.display = 'none';
+      elBuffOv.classList.remove('show');
       elLegend.style.display = 'none';
       elResult.style.display = 'none';
       elBackLobby.style.display = 'none';
@@ -870,6 +998,7 @@
       overlayOpen = false;
       overlay.classList.remove('open');
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      elBuffOv.classList.remove('show');
       keysDown.clear(); keysPressed.clear();
     }
     window.openLocalMultiArena = openArena;
@@ -879,12 +1008,15 @@
       const maxHp = Math.round((def.maxHp || 150) * mult);
       return {
         slotId: opts.slotId, label: opts.label, color: opts.color,
-        team: opts.team, scheme: opts.scheme || null, isBoss: !!opts.isBoss,
+        team: opts.team, scheme: opts.scheme || null,
+        isBoss: !!opts.isBoss, isSuperBoss: !!opts.isSuperBoss,
+        dmgMult: opts.dmgMult || 1,
+        enrageAt: opts.isSuperBoss ? 0.6 : 0.5,
         def, x: opts.x, y: GROUND_Y, vx: 0, vy: 0, facing: opts.facing || 1,
         hp: maxHp, maxHp, mp: opts.isBoss ? 30 : 25, maxMp: MAX_MP,
         state: 'idle', stateTick: 0, animTick: 0,
-        jumpsLeft: 2, dashCd: 0, invuln: 0, hurtFlash: 0,
-        comboBuf: null, _hitSet: new Set(), _lastOpp: null,
+        jumpsLeft: 2, dashCd: 0, invuln: opts.invuln || 0, hurtFlash: 0,
+        comboBuf: null, _hitSet: new Set(), _lastOpp: null, _lsAcc: 0,
         dmgDealt: 0, reviveProg: 0, enraged: false,
         aiCd: 25, aiLockTick: 0, aiTele: 0, aiPending: null
       };
@@ -907,9 +1039,143 @@
     function addFloatText(x, y, text, color, size) {
       if (!match) return;
       match.floats.push({ x, y, text: String(text), color: color || '#fef08a', size: size || 13, life: 42, maxLife: 42 });
-      if (match.floats.length > 40) match.floats.shift();
+      if (match.floats.length > 44) match.floats.shift();
     }
     const apiObj = { W, H, GROUND_Y, spawnParticles, addFloatText, SFX: safeSFX };
+
+    function pickEndlessBossDef(wave, isSuper) {
+      if (wave === 1 && cfg.bossId && cfg.bossId !== '__random__') {
+        const chosen = getChar(cfg.bossId);
+        match.usedBossIds.add(chosen.id);
+        match.lastBossId = chosen.id;
+        return chosen;
+      }
+      const list = rosterData.list;
+      let pool = list.filter(c => !match.usedBossIds.has(c.id));
+      if (pool.length === 0) {
+        match.usedBossIds.clear();
+        pool = list.filter(c => c.id !== match.lastBossId);
+        if (pool.length === 0) pool = list.slice();
+      }
+      if (isSuper) {
+        const v2Unused = pool.filter(c => /_v2$|v2/i.test(c.id || ''));
+        if (v2Unused.length > 0) pool = v2Unused;
+        else {
+          const v2Any = list.filter(c => /_v2$|v2/i.test(c.id || '') && c.id !== match.lastBossId);
+          if (v2Any.length > 0) pool = v2Any;
+        }
+      }
+      const picked = pool[Math.floor(Math.random() * pool.length)] || list[0];
+      match.usedBossIds.add(picked.id);
+      match.lastBossId = picked.id;
+      return picked;
+    }
+
+    function spawnWaveBoss(wave) {
+      const isSuper = (wave % 3 === 0);
+      const baseMult = parseInt(elDiff.value, 10) || 3;
+      const pScale = getActivePlayerCount() === 3 ? 1.25 : 1.0;
+      const hpMult = (baseMult + (wave - 1) * 0.55) * pScale * (isSuper ? 1.28 : 1.0);
+      const dmgMult = (1 + Math.min(1.4, (wave - 1) * 0.08)) * (isSuper ? 1.12 : 1.0);
+      const def = pickEndlessBossDef(wave, isSuper);
+
+      const boss = makeFighter(def, {
+        slotId: 'BOSS_' + wave,
+        label: isSuper ? 'SIÊU BOSS' : 'BOSS',
+        color: isSuper ? '#facc15' : '#ef4444',
+        team: 'BOSS', isBoss: true, isSuperBoss: isSuper,
+        hpMult, dmgMult, x: 770, facing: -1, invuln: 36
+      });
+      match.fighters.push(boss);
+      match.bannerTimer = 85;
+      match.bannerTitle = isSuper ? `👑 SIÊU BOSS · ẢI ${wave}!!` : `∞ ẢI ${wave} · BẮT ĐẦU!`;
+      match.bannerSub = `${def.shortName || def.name} (${boss.maxHp} HP · DMG ×${dmgMult.toFixed(2)})`;
+      spawnParticles(boss.x, GROUND_Y - 50, isSuper ? '#facc15' : '#ef4444', 26, 7);
+      beep(isSuper ? 220 : 320, 0.2, 0.07);
+    }
+
+    function renderBuffOverlay() {
+      const lastWasSuper = (match.wave % 3 === 0);
+      elBuffTitle.textContent = `🎉 VƯỢT ẢI ${match.wave}${lastWasSuper ? ' (SIÊU BOSS!)' : ''} — CHỌN 1 BUFF CHO ĐỘI`;
+      elBuffSub.textContent = `Đã tự hồi sinh đồng đội (55% HP), hồi +${lastWasSuper ? 40 : 25}% HP & +25 MP!`;
+      elBuffGrid.innerHTML = '';
+      const keyLabels = ['Phím 1 / J / Pad A', 'Phím 2 / K / Pad B', 'Phím 3 / U / Pad X'];
+      match.buffChoices.forEach((b, idx) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'lma-buff-card';
+        card.style.borderColor = b.color;
+        card.innerHTML = `
+          <div style="font-size:32px;line-height:1">${b.icon}</div>
+          <div style="font-weight:900;font-size:15px;color:${b.color}">${esc(b.title)}</div>
+          <div style="font-size:12px;color:#cbd5e1;line-height:1.35">${esc(b.desc)}</div>
+          <div class="lma-buff-key">${keyLabels[idx]}</div>
+        `;
+        card.addEventListener('click', () => {
+          if (match && match.phase === 'buff' && match.buffLock <= 0) chooseBuff(idx);
+        });
+        elBuffGrid.appendChild(card);
+      });
+      elBuffOv.classList.add('show');
+    }
+
+    function chooseBuff(idx) {
+      if (!match || match.phase !== 'buff') return;
+      const b = match.buffChoices[idx] || match.buffChoices[0];
+      if (!b) return;
+      b.apply(match);
+      match.teamBuffs.picks.push(b.icon + ' ' + b.title);
+      elBuffOv.classList.remove('show');
+      addFloatText(W / 2, 165, `${b.icon} ĐỘI NHẬN: ${b.title}!`, b.color, 17);
+      beep(620, 0.14, 0.06);
+
+      match.wave++;
+      if (match.wave > match.bestWaveNow) {
+        match.bestWaveNow = match.wave;
+        if (match.wave > match.prevBest.bestWave) match.newRecord = true;
+        saveBest(match.bestWaveNow, match.bestKillsNow);
+      }
+      spawnWaveBoss(match.wave);
+      match.phase = 'fight';
+      keysPressed.clear();
+    }
+    chooseBuffFn = chooseBuff;
+
+    function onEndlessBossDefeated() {
+      match.bossesDefeated++;
+      if (match.bossesDefeated > match.bestKillsNow) {
+        match.bestKillsNow = match.bossesDefeated;
+        saveBest(match.bestWaveNow, match.bestKillsNow);
+      }
+      const healPct = (match.wave % 3 === 0) ? 0.40 : 0.25;
+      match.ultCaster = null;
+      match.ultTarget = null;
+      match.hitstop = 0;
+
+      // Xóa Boss cũ khỏi sàn đấu & hồi phục cả đội
+      match.fighters = match.fighters.filter(f => !f.isBoss);
+      match.fighters.forEach(p => {
+        if (p.state === 'down' || p.state === 'ko') {
+          p.hp = Math.round(p.maxHp * 0.55);
+          p.reviveProg = 0;
+        } else {
+          p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp * healPct));
+        }
+        p.mp = Math.min(p.maxMp, p.mp + 25);
+        p.state = 'idle'; p.stateTick = 0; p.comboBuf = null;
+        p.vx = 0; p.vy = 0; p.y = GROUND_Y; p.jumpsLeft = 2;
+        p.x = Math.min(p.x, 560);
+        p.invuln = 60; p.hurtFlash = 0; p._hitSet.clear(); p._lastOpp = null;
+      });
+
+      match.buffChoices = rollBuffChoices();
+      match.phase = 'buff';
+      match.buffLock = 50;   // khóa ~0.8s tránh bấm nhầm lúc Boss vừa chết
+      match.buffTimer = 420; // 7 giây tự chọn
+      match.buffLastSec = -1;
+      keysPressed.clear();
+      renderBuffOverlay();
+    }
 
     function pickTarget(f) {
       const enemies = match.fighters.filter(o => o !== f && o.team !== f.team && o.state !== 'ko' && o.state !== 'down');
@@ -950,7 +1216,12 @@
 
     function applyDamage(att, tgt, dmg, kbX, kbY, shake, hitstop) {
       if (!tgt || tgt.invuln > 0 || tgt.state === 'ko' || tgt.state === 'down') return;
-      let finalDmg = Math.max(1, Math.round(dmg));
+      let raw = dmg;
+      if (att.isBoss) raw *= (att.dmgMult || 1);
+      else raw *= match.teamBuffs.dmgMult * (att.state === 'ult' ? match.teamBuffs.ultMult : 1);
+      if (!tgt.isBoss) raw *= match.teamBuffs.dmgTakenMult;
+
+      let finalDmg = Math.max(1, Math.round(raw));
       const guarding = tgt.state === 'guard';
       if (guarding) {
         finalDmg = Math.max(1, Math.round(finalDmg * 0.22));
@@ -962,7 +1233,7 @@
         tgt.vx = att.facing * (kbX || 2.5);
         tgt.vy = Math.min(tgt.vy, kbY || -2.2);
         if (tgt.state !== 'ult' && !tgt.isBoss) { tgt.state = 'hurt'; tgt.stateTick = 0; }
-        else if (tgt.isBoss && kbX >= 7) { tgt.vx *= 0.45; }
+        else if (tgt.isBoss && kbX >= 7) { tgt.vx *= (tgt.isSuperBoss ? 0.28 : 0.45); }
         addFloatText(tgt.x + (Math.random() - 0.5) * 18, tgt.y - 78, `-${finalDmg}`, att.isBoss ? '#fca5a5' : '#fef08a', finalDmg >= 16 ? 15 : 12);
         spawnParticles(tgt.x, tgt.y - 46, att.def.themeColor || '#f43f5e', Math.min(14, 5 + Math.round(finalDmg * 0.4)), 5);
         safeSFX.hit();
@@ -970,6 +1241,17 @@
       tgt.hp = Math.max(0, tgt.hp - finalDmg);
       att.dmgDealt += finalDmg;
       tgt.mp = Math.min(tgt.maxMp, tgt.mp + 2);
+
+      // Hút máu cho đội khi chọn Buff Hút Máu
+      if (!att.isBoss && match.teamBuffs.lifesteal > 0 && att.hp < att.maxHp) {
+        att._lsAcc += finalDmg * match.teamBuffs.lifesteal;
+        if (att._lsAcc >= 1) {
+          const heal = Math.floor(att._lsAcc);
+          att._lsAcc -= heal;
+          att.hp = Math.min(att.maxHp, att.hp + heal);
+        }
+      }
+
       if (hitstop && !guarding) match.hitstop = Math.max(match.hitstop, Math.min(6, hitstop));
       if (shake) match.shake = Math.max(match.shake, Math.min(11, shake));
       if (tgt.hp <= 0) {
@@ -992,9 +1274,9 @@
       const dist = Math.abs(dx);
       boss.facing = dx >= 0 ? 1 : -1;
 
-      if (!boss.enraged && boss.hp <= boss.maxHp * 0.5) {
+      if (!boss.enraged && boss.hp <= boss.maxHp * (boss.enrageAt || 0.5)) {
         boss.enraged = true;
-        addFloatText(boss.x, boss.y - 122, '🔥 BOSS CUỒNG NỘ!!', '#ef4444', 18);
+        addFloatText(boss.x, boss.y - 122, boss.isSuperBoss ? '🔥 SIÊU BOSS CUỒNG NỘ!!' : '🔥 BOSS CUỒNG NỘ!!', '#ef4444', 18);
         spawnParticles(boss.x, boss.y - 46, '#ef4444', 28, 7.5);
         match.shake = 12;
         match.fighters.forEach(p => {
@@ -1014,7 +1296,8 @@
       }
 
       if (boss.aiCd > 0) boss.aiCd--;
-      const aggro = boss.enraged ? 1.3 : 1.0;
+      const waveBoost = isEndless() ? Math.min(0.45, (match.wave - 1) * 0.04) : 0;
+      const aggro = (boss.enraged ? 1.3 : 1.0) + waveBoost + (boss.isSuperBoss ? 0.15 : 0);
 
       if (dist > 115) {
         if (dx < 0) out.left = true; else out.right = true;
@@ -1025,16 +1308,16 @@
       if (boss.aiCd <= 0 && (boss.state === 'idle' || boss.state === 'run')) {
         const ultCost = (boss.def.moves && boss.def.moves.ult && boss.def.moves.ult.mpCost) || 70;
         if (boss.mp >= ultCost && dist < 340 && Math.random() < (boss.enraged ? 0.05 : 0.028)) {
-          boss.aiTele = 30; boss.aiPending = 'ult'; boss.aiCd = 110;
+          boss.aiTele = 30; boss.aiPending = 'ult'; boss.aiCd = 105;
           addFloatText(boss.x, boss.y - 114, '⚠️ SẮP ULTI — ĐỠ/LƯỚT!', '#fca5a5', 14);
         } else if (boss.mp >= 30 && dist < 210 && Math.random() < 0.04 * aggro) {
-          boss.aiTele = 18; boss.aiPending = 's2'; boss.aiCd = boss.enraged ? 58 : 80;
+          boss.aiTele = 18; boss.aiPending = 's2'; boss.aiCd = boss.enraged ? 54 : 76;
           addFloatText(boss.x, boss.y - 108, '⚠️ CẨN THẬN!', '#fde047', 12);
         } else if (boss.mp >= 22 && dist < 320 && dist > 90 && Math.random() < 0.045 * aggro) {
-          boss.aiTele = 20; boss.aiPending = 's1'; boss.aiCd = boss.enraged ? 52 : 75;
+          boss.aiTele = 20; boss.aiPending = 's1'; boss.aiCd = boss.enraged ? 48 : 72;
           addFloatText(boss.x, boss.y - 108, '⚠️ CHIÊU XA!', '#fde047', 12);
         } else if (dist < 135 && Math.random() < 0.09 * aggro) {
-          out.atk = true; boss.aiCd = boss.enraged ? 18 : 26;
+          out.atk = true; boss.aiCd = boss.enraged ? 17 : 25;
         }
       } else if (boss.state === 'attack1' || boss.state === 'attack2') {
         if (dist < 145 && Math.random() < 0.08 * aggro) out.atk = true;
@@ -1052,9 +1335,10 @@
       if (f.state === 'down') {
         f.vx *= 0.8; f.vy += GRAVITY; f.y = Math.min(GROUND_Y, f.y + f.vy);
         const rescuer = match.fighters.find(o => o !== f && o.team === f.team && o.state !== 'down' && o.state !== 'ko' && Math.abs(o.x - f.x) < 62 && Math.abs(o.y - f.y) < 60);
+        const need = Math.max(20, Math.round(REVIVE_FRAMES / match.teamBuffs.reviveMult));
         if (rescuer) {
           f.reviveProg++;
-          if (f.reviveProg >= REVIVE_FRAMES) {
+          if (f.reviveProg >= need) {
             f.state = 'idle'; f.stateTick = 0; f.hp = Math.round(f.maxHp * 0.5); f.invuln = 90; f.reviveProg = 0;
             addFloatText(f.x, f.y - 98, '💚 HỒI SINH!', '#86efac', 15);
             spawnParticles(f.x, f.y - 40, '#86efac', 18, 5);
@@ -1067,12 +1351,13 @@
 
       const opp = pickTarget(f);
       f._lastOpp = opp;
-      f.mp = Math.min(f.maxMp, f.mp + (f.isBoss ? (f.enraged ? 0.14 : 0.10) : 0.08));
+      const mpRegen = f.isBoss ? (f.enraged ? 0.14 : 0.10) : (0.08 * match.teamBuffs.mpRegenMult);
+      f.mp = Math.min(f.maxMp, f.mp + mpRegen);
 
       if (match.ultCaster && match.ultCaster !== f) return;
 
       const inp = f.isBoss ? updateBossAI(f, opp) : readScheme(f.scheme);
-      const spd = (f.def.speed || 5.8) * (f.isBoss ? (f.enraged ? 1.12 : 0.96) : 1.0);
+      const spd = (f.def.speed || 5.8) * (f.isBoss ? (f.enraged ? 1.12 : 0.96) : match.teamBuffs.spdMult);
       const jmp = f.def.jumpForce || 14.5;
 
       if (f.state === 'ult') {
@@ -1128,7 +1413,7 @@
               if (dx > -26 && dx < reach && Math.abs(t.y - f.y) < 120) {
                 f._hitSet.add(key);
                 applyDamage(f, t, m.dmg || 10, m.kbX || 2, m.kbY || -2, m.shake || 4, m.hitstop || 3);
-                if (m.mpGain) f.mp = Math.min(f.maxMp, f.mp + m.mpGain / mh);
+                if (m.mpGain) f.mp = Math.min(f.maxMp, f.mp + (m.mpGain / mh) * (f.isBoss ? 1 : match.teamBuffs.mpRegenMult));
               }
             });
           }
@@ -1142,12 +1427,14 @@
         }
       } else {
         if (inp.ult && startMove(f, 'ult', opp)) return;
-        else if (inp.s2 && startMove(f, 'skill2', opp)) { /* bắt đầu chiêu 2 */ }
-        else if (inp.s1 && startMove(f, 'skill1', opp)) { /* bắt đầu chiêu 1 */ }
-        else if (inp.atk && startMove(f, 'attack1', opp)) { /* bắt đầu đánh */ }
+        else if (inp.s2 && startMove(f, 'skill2', opp)) { /* chiêu 2 */ }
+        else if (inp.s1 && startMove(f, 'skill1', opp)) { /* chiêu 1 */ }
+        else if (inp.atk && startMove(f, 'attack1', opp)) { /* đánh thường */ }
         else if (inp.dash && f.dashCd <= 0) {
           if (inp.left) f.facing = -1; else if (inp.right) f.facing = 1;
-          f.state = 'dash'; f.stateTick = 0; f.dashCd = 24; f.invuln = 9; f.vx = f.facing * 13.8;
+          f.state = 'dash'; f.stateTick = 0;
+          f.dashCd = f.isBoss ? 24 : Math.max(11, Math.round(24 / match.teamBuffs.spdMult));
+          f.invuln = 9; f.vx = f.facing * 13.8;
           safeSFX.dash();
         } else if (inp.guard && f.y >= GROUND_Y - 1) {
           f.state = 'guard'; f.vx *= 0.6;
@@ -1183,7 +1470,12 @@
 
     function checkMatchEnd() {
       if (!match || match.ended) return;
-      if (isRaid()) {
+      if (isEndless()) {
+        const boss = match.fighters.find(f => f.isBoss);
+        const alivePlayers = match.fighters.filter(f => !f.isBoss && f.state !== 'down' && f.state !== 'ko');
+        if (alivePlayers.length === 0) finishMatch(false, boss);
+        else if (boss && boss.hp <= 0) onEndlessBossDefeated();
+      } else if (isRaid()) {
         const boss = match.fighters.find(f => f.isBoss);
         const alivePlayers = match.fighters.filter(f => !f.isBoss && f.state !== 'down' && f.state !== 'ko');
         if (boss && boss.hp <= 0) finishMatch(true, boss);
@@ -1197,10 +1489,31 @@
     function finishMatch(arg1, bossRef) {
       match.ended = true;
       screen = 'result';
+      elBuffOv.classList.remove('show');
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       elResult.style.display = 'flex';
       const secs = ((match.frame || 0) / 60).toFixed(1);
-      if (isRaid()) {
+
+      if (isEndless()) {
+        const players = match.fighters.filter(f => !f.isBoss).sort((a, b) => b.dmgDealt - a.dmgDealt);
+        const total = Math.max(1, players.reduce((s, p) => s + p.dmgDealt, 0));
+        if (match.wave > match.bestWaveNow) match.bestWaveNow = match.wave;
+        if (match.wave > match.prevBest.bestWave) match.newRecord = true;
+        saveBest(match.bestWaveNow, match.bestKillsNow);
+
+        elResTitle.textContent = match.newRecord
+          ? `🏆 KỶ LỤC MỚI — DỪNG TẠI ẢI ${match.wave}!`
+          : `💀 KẾT THÚC RAID VÔ HẠN (ẢI ${match.wave})`;
+        elResTitle.style.color = match.newRecord ? '#fef08a' : '#fca5a5';
+        const buffTxt = match.teamBuffs.picks.length
+          ? `<div style="margin-top:8px;font-size:12px;color:#c084fc"><b>Buff đã lấy:</b> ${esc(match.teamBuffs.picks.slice(-6).join(' · '))}${match.teamBuffs.picks.length > 6 ? ' ...' : ''}</div>`
+          : '';
+        elResSub.innerHTML =
+          `Đã hạ: <b>${match.bossesDefeated} Boss</b> · Kỷ lục: <b>Ải ${match.bestWaveNow}</b> · Thời gian: <b>${secs}s</b><br>` +
+          (bossRef ? `Gục trước: <b style="color:#fca5a5">${esc(bossRef.def.shortName || bossRef.def.name)} (${bossRef.hp}/${bossRef.maxHp} HP)</b><br><br>` : '<br>') +
+          players.map((p, i) => `${i === 0 ? '👑 MVP ' : ''}<b style="color:${p.color}">${esc(p.label)} (${esc(p.def.shortName || p.def.name)})</b>: ${p.dmgDealt} DMG (${Math.round(p.dmgDealt / total * 100)}%)`).join('<br>') +
+          buffTxt;
+      } else if (isRaid()) {
         const won = !!arg1;
         const players = match.fighters.filter(f => !f.isBoss).sort((a, b) => b.dmgDealt - a.dmgDealt);
         const total = Math.max(1, players.reduce((s, p) => s + p.dmgDealt, 0));
@@ -1221,17 +1534,25 @@
 
     function drawArenaBg() {
       const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-      if (isRaid()) { g.addColorStop(0, '#1e0a1a'); g.addColorStop(0.65, '#450a0a'); g.addColorStop(1, '#7c2d12'); }
-      else { g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#1e3a5f'); g.addColorStop(1, '#0c4a6e'); }
+      if (isEndless()) {
+        const isSuper = (match.wave % 3 === 0);
+        g.addColorStop(0, isSuper ? '#2e0219' : '#1e1b4b');
+        g.addColorStop(0.65, isSuper ? '#581c87' : '#3b0764');
+        g.addColorStop(1, isSuper ? '#991b1b' : '#4c1d95');
+      } else if (isRaid()) {
+        g.addColorStop(0, '#1e0a1a'); g.addColorStop(0.65, '#450a0a'); g.addColorStop(1, '#7c2d12');
+      } else {
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.55, '#1e3a5f'); g.addColorStop(1, '#0c4a6e');
+      }
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND_Y);
-      ctx.fillStyle = isRaid() ? 'rgba(248,113,113,0.22)' : 'rgba(254,240,138,0.20)';
+      ctx.fillStyle = isEndless() ? 'rgba(250,204,21,0.18)' : (isRaid() ? 'rgba(248,113,113,0.22)' : 'rgba(254,240,138,0.20)');
       ctx.beginPath(); ctx.arc(W * 0.5, 130, 88, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = isRaid() ? '#2c0b0e' : '#0b2545';
+      ctx.fillStyle = isEndless() ? '#1a0a2e' : (isRaid() ? '#2c0b0e' : '#0b2545');
       ctx.fillRect(0, GROUND_Y - 56, W, 56);
       const fg = ctx.createLinearGradient(0, GROUND_Y, 0, H);
       fg.addColorStop(0, '#334155'); fg.addColorStop(0.18, '#1e293b'); fg.addColorStop(1, '#020617');
       ctx.fillStyle = fg; ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-      ctx.strokeStyle = isRaid() ? '#ef4444' : '#38bdf8'; ctx.lineWidth = 3;
+      ctx.strokeStyle = isEndless() ? '#c084fc' : (isRaid() ? '#ef4444' : '#38bdf8'); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y); ctx.stroke();
     }
 
@@ -1258,19 +1579,56 @@
         ctx.fillRect(bx + 10, by + 39, (barW - 20) * mpR, 8);
       });
 
+      // Huy hiệu Ải Vô Hạn ở giữa phía trên
+      if (isEndless()) {
+        const isSuper = (match.wave % 3 === 0);
+        const pw = 360, px = (W - pw) / 2, py = 76;
+        ctx.fillStyle = 'rgba(2,6,23,0.84)'; ctx.strokeStyle = isSuper ? '#facc15' : '#a855f7'; ctx.lineWidth = 2;
+        drawRoundRect(ctx, px, py, pw, 24, 999); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isSuper ? '#fef08a' : '#e9d5ff';
+        ctx.font = '900 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`∞ ẢI ${match.wave}${isSuper ? ' [SIÊU BOSS]' : ''}  ·  ĐÃ HẠ: ${match.bossesDefeated}  ·  KỶ LỤC: Ải ${match.bestWaveNow}`, W / 2, py + 16);
+
+        const bTxt = formatBuffSummary(match.teamBuffs);
+        if (bTxt) {
+          ctx.fillStyle = 'rgba(2,6,23,0.75)';
+          drawRoundRect(ctx, (W - 680) / 2, H - 84, 680, 18, 6); ctx.fill();
+          ctx.fillStyle = '#c4b5fd'; ctx.font = '700 11px system-ui,sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('BUFF ĐỘI: ' + bTxt, W / 2, H - 71);
+        }
+      }
+
       const boss = match.fighters.find(f => f.isBoss);
       if (boss) {
         const bw = 680, bx = (W - bw) / 2, by = H - 62;
-        ctx.fillStyle = 'rgba(2,6,23,0.86)'; ctx.strokeStyle = boss.enraged ? '#ef4444' : '#f59e0b'; ctx.lineWidth = 2.5;
+        ctx.fillStyle = 'rgba(2,6,23,0.86)';
+        ctx.strokeStyle = boss.enraged ? '#ef4444' : (boss.isSuperBoss ? '#facc15' : '#f59e0b');
+        ctx.lineWidth = 2.5;
         drawRoundRect(ctx, bx, by, bw, 46, 10); ctx.fill(); ctx.stroke();
         ctx.fillStyle = boss.enraged ? '#fca5a5' : '#fef08a';
         ctx.font = '900 13px system-ui,sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText(`👑 ${boss.def.shortName || boss.def.name}${boss.enraged ? ' [CUỒNG NỘ]' : ''}`, bx + 12, by + 17);
+        const tag = boss.isSuperBoss ? '👑 SIÊU BOSS' : '👑 BOSS';
+        ctx.fillText(`${tag}${isEndless() ? ' Ải ' + match.wave : ''} · ${boss.def.shortName || boss.def.name}${boss.enraged ? ' [CUỒNG NỘ]' : ''}`, bx + 12, by + 17);
         ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
         ctx.fillText(`${boss.hp} / ${boss.maxHp} HP`, bx + bw - 12, by + 17);
         ctx.fillStyle = '#0f172a'; ctx.fillRect(bx + 12, by + 24, bw - 24, 14);
-        ctx.fillStyle = boss.enraged ? '#dc2626' : '#f59e0b';
+        ctx.fillStyle = boss.enraged ? '#dc2626' : (boss.isSuperBoss ? '#a855f7' : '#f59e0b');
         ctx.fillRect(bx + 12, by + 24, (bw - 24) * Math.max(0, boss.hp / boss.maxHp), 14);
+      }
+
+      // Banner mở màn Ải mới
+      if (match.bannerTimer > 0 && match.phase === 'fight') {
+        const a = Math.min(1, match.bannerTimer / 20);
+        ctx.save(); ctx.globalAlpha = a;
+        ctx.fillStyle = 'rgba(2,6,23,0.78)';
+        ctx.fillRect(0, 178, W, 68);
+        ctx.strokeStyle = (match.wave % 3 === 0) ? '#facc15' : '#a855f7'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 178); ctx.lineTo(W, 178); ctx.moveTo(0, 246); ctx.lineTo(W, 246); ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.font = '900 26px system-ui,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(match.bannerTitle || '', W / 2, 210);
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '700 13px system-ui,sans-serif';
+        ctx.fillText(match.bannerSub || '', W / 2, 232);
+        ctx.restore();
       }
     }
 
@@ -1293,19 +1651,24 @@
       match.fighters.forEach(f => {
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,0.42)';
-        ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 3, f.isBoss ? 32 : 22, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 3, f.isSuperBoss ? 38 : (f.isBoss ? 32 : 22), 7, 0, 0, Math.PI * 2); ctx.fill();
+        if (f.isSuperBoss) {
+          ctx.strokeStyle = 'rgba(250,204,21,0.55)'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y + 1, 46 + Math.sin(match.frame * 0.25) * 4, 11, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         if (f.isBoss && f.aiTele > 0) {
           ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 54 + Math.sin(match.frame * 0.6) * 8, 13, 0, 0, Math.PI * 2); ctx.stroke();
         }
         if (f.state === 'down') {
+          const need = Math.max(20, Math.round(REVIVE_FRAMES / match.teamBuffs.reviveMult));
           ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.arc(f.x, f.y - 26, 30, -Math.PI / 2, -Math.PI / 2 + (f.reviveProg / REVIVE_FRAMES) * Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(f.x, f.y - 26, 30, -Math.PI / 2, -Math.PI / 2 + (f.reviveProg / need) * Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 0.45;
         }
         ctx.translate(Math.round(f.x), Math.round(f.y));
         if (f.state === 'down' || f.state === 'ko') ctx.rotate(f.facing * 1.45);
-        const sc = f.isBoss ? 1.2 : 1;
+        const sc = f.isSuperBoss ? 1.32 : (f.isBoss ? 1.2 : 1);
         ctx.scale(f.facing * sc, sc);
         if (f.hurtFlash > 0 && f.hurtFlash % 2 === 0) ctx.globalAlpha = 0.62;
         if (f.state === 'guard') {
@@ -1319,8 +1682,8 @@
 
         ctx.save();
         ctx.font = '900 11px system-ui,sans-serif'; ctx.textAlign = 'center';
-        ctx.fillStyle = f.isBoss ? '#fca5a5' : f.color;
-        ctx.fillText(f.isBoss ? '👑 BOSS' : f.label, f.x, f.y - (f.isBoss ? 124 : 100));
+        ctx.fillStyle = f.isSuperBoss ? '#fef08a' : (f.isBoss ? '#fca5a5' : f.color);
+        ctx.fillText(f.isSuperBoss ? '👑 SIÊU BOSS' : (f.isBoss ? '👑 BOSS' : f.label), f.x, f.y - (f.isSuperBoss ? 136 : (f.isBoss ? 124 : 100)));
         ctx.restore();
       });
 
@@ -1369,7 +1732,35 @@
 
     function gameLoop() {
       if (!overlayOpen || screen !== 'fight' || !match) return;
+
+      if (match.phase === 'buff') {
+        if (match.buffLock > 0) match.buffLock--;
+        match.buffTimer--;
+        const sec = Math.max(0, Math.ceil(match.buffTimer / 60));
+        if (sec !== match.buffLastSec) {
+          match.buffLastSec = sec;
+          elBuffTimer.textContent = match.buffLock > 0
+            ? 'Đang mở khóa chọn buff...'
+            : `Tự động chọn ô #1 sau ${sec}s`;
+        }
+        // Đọc tay cầm liên tục để đồng bộ trạng thái nút, chỉ nhận chọn sau khi hết khóa
+        for (let i = 0; i < 3; i++) {
+          const pd = readPad(i);
+          if (match.buffLock <= 0) {
+            if (pd.atk) { chooseBuff(0); break; }
+            if (pd.s1)  { chooseBuff(1); break; }
+            if (pd.s2)  { chooseBuff(2); break; }
+          }
+        }
+        if (match.phase === 'buff' && match.buffTimer <= 0) chooseBuff(0);
+        keysPressed.clear();
+        renderFrame();
+        if (screen === 'fight') rafId = requestAnimationFrame(gameLoop);
+        return;
+      }
+
       match.frame++;
+      if (match.bannerTimer > 0) match.bannerTimer--;
       if (match.hitstop > 0) match.hitstop--;
       else {
         match.fighters.forEach(stepFighter);
@@ -1396,7 +1787,23 @@
           scheme: s.scheme, x: xs[i], facing: isRaid() ? 1 : (i === 0 ? 1 : -1)
         }));
       }
-      if (isRaid()) {
+
+      const prevBest = loadBest();
+      match = {
+        fighters, particles: [], floats: [], frame: 0, hitstop: 0, shake: 0,
+        ultCaster: null, ultTarget: null, ended: false,
+        phase: 'fight', wave: 1, bossesDefeated: 0,
+        usedBossIds: new Set(), lastBossId: null,
+        bannerTimer: 0, bannerTitle: '', bannerSub: '',
+        buffChoices: [], buffTimer: 0, buffLock: 0, buffLastSec: -1,
+        prevBest, bestWaveNow: Math.max(prevBest.bestWave, isEndless() ? 1 : 0),
+        bestKillsNow: prevBest.bestKills, newRecord: false,
+        teamBuffs: { dmgMult: 1, ultMult: 1, mpRegenMult: 1, dmgTakenMult: 1, spdMult: 1, reviveMult: 1, lifesteal: 0, picks: [] }
+      };
+
+      if (isEndless()) {
+        spawnWaveBoss(1);
+      } else if (isRaid()) {
         const hpMult = parseInt(elDiff.value, 10) || 5;
         fighters.push(makeFighter(getChar(cfg.bossId), {
           slotId: 'BOSS', label: 'BOSS', color: '#ef4444',
@@ -1404,7 +1811,6 @@
         }));
       }
 
-      match = { fighters, particles: [], floats: [], frame: 0, hitstop: 0, shake: 0, ultCaster: null, ultTarget: null, ended: false };
       elLegend.innerHTML = fighters.filter(f => !f.isBoss).map(f => {
         const sc = SCHEMES[f.scheme];
         return `<span class="lma-chip" style="border-color:${f.color}"><b style="color:${f.color}">${esc(f.label)}</b>: ${esc(sc ? sc.short : '')}</span>`;
@@ -1413,7 +1819,8 @@
       screen = 'fight';
       elLobby.style.display = 'none';
       elResult.style.display = 'none';
-      elCanvas.style.display = 'block';
+      elBuffOv.classList.remove('show');
+      elStage.style.display = 'block';
       elLegend.style.display = 'flex';
       elBackLobby.style.display = 'inline-block';
       keysDown.clear(); keysPressed.clear();
@@ -1434,10 +1841,12 @@
     overlay.querySelectorAll('[data-preset]').forEach(btn => {
       btn.addEventListener('click', () => {
         const p = btn.dataset.preset;
-        if (p === 'wn') { if (getActivePlayerCount() === 3) mode = isRaid() ? 'raid2' : 'pvp2'; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'num'; }
-        if (p === 'wp') { if (getActivePlayerCount() === 3) mode = isRaid() ? 'raid2' : 'pvp2'; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'pad0'; }
-        if (p === 'np') { if (getActivePlayerCount() === 3) mode = isRaid() ? 'raid2' : 'pvp2'; cfg.slots[0].scheme = 'num';  cfg.slots[1].scheme = 'pad0'; }
-        if (p === 'wnp') { mode = isRaid() ? 'raid3' : 'pvp3'; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'num'; cfg.slots[2].scheme = 'pad0'; }
+        const target2 = isEndless() ? 'endless2' : (isRaid() ? 'raid2' : 'pvp2');
+        const target3 = isEndless() ? 'endless3' : (isRaid() ? 'raid3' : 'pvp3');
+        if (p === 'wn')  { if (getActivePlayerCount() === 3) mode = target2; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'num'; }
+        if (p === 'wp')  { if (getActivePlayerCount() === 3) mode = target2; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'pad0'; }
+        if (p === 'np')  { if (getActivePlayerCount() === 3) mode = target2; cfg.slots[0].scheme = 'num';  cfg.slots[1].scheme = 'pad0'; }
+        if (p === 'wnp') { mode = target3; cfg.slots[0].scheme = 'wasd'; cfg.slots[1].scheme = 'num'; cfg.slots[2].scheme = 'pad0'; }
         renderLobby();
       });
     });
@@ -1446,7 +1855,6 @@
   if (document.body) mount();
   else document.addEventListener('DOMContentLoaded', mount, { once: true });
 })();
- 
  // -------------------------------------------------------------------------
 // BỘ 5 CHẾ ĐỘ CHƠI MỞ RỘNG (TỰ ĐỘNG ÁP DỤNG CHO TOÀN BỘ DÀN NHÂN VẬT)
 // Chèn ngay SAU dấu } kết thúc hàm function registerStrawHat(...) { ... }
