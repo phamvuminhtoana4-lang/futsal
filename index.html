@@ -4503,6 +4503,421 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+ // -------------------------------------------------------------------------
+// 25. ZORO V2 (KING OF HELL) — DIÊM VƯƠNG TAM KIẾM PHÁI & COMBO SIÊU MƯỢT
+// -------------------------------------------------------------------------
+(function registerZoroV2() {
+  function pushSlash(f, slash) {
+    if (!f.slashArcs) f.slashArcs = [];
+    f.slashArcs.push(Object.assign({ life: 16, maxLife: 16 }, slash));
+  }
+
+  function pushGhost(f, x, y, facing) {
+    if (!f.afterimages) f.afterimages = [];
+    f.afterimages.push({ x, y, facing, life: 14, maxLife: 14 });
+  }
+
+  registerStrawHat('zoro_v2', {
+    name: 'ZORO V2 (KING OF HELL)',
+    shortName: 'ZORO V2',
+    role: 'Diêm Vương · Siêu Combo',
+    themeColor: '#10b981',
+    secondaryColor: '#ef4444',
+    speed: 6.1, jumpForce: 14.3, maxHp: 124,
+    skillLabels: { k: '⚡ SHISHI', u: '🌪️ TATSUMAKI', i: '🐉 DRAGON CUT' },
+    ultMeta: {
+      title: '103 MERCIES: DRAGON DAMNATION!!',
+      shortTitle: 'Bách Tam Phi Long',
+      subtitle: 'DIÊM VƯƠNG TAM KIẾM PHÁI · HAKI BÁ VƯƠNG ENMA',
+      bg1: '#022c22', bg2: '#10b981'
+    },
+
+    onTick(f, opp, api) {
+      // 1. Hào quang khói lửa xanh lục Diêm Vương bốc nhẹ quanh thanh Enma
+      if (f.animTick % 7 === 0) {
+        api.spawnParticles(f.x + (Math.random() - 0.5) * 26, f.y - 24 - Math.random() * 44, Math.random() < 0.72 ? '#10b981' : '#09090b', 1, 1.8);
+      }
+
+      // 2. Cập nhật bóng mờ khi Lướt (L) hoặc dùng kỹ năng
+      if (f.state === 'dash' && f.stateTick % 2 === 0) {
+        pushGhost(f, f.x, f.y, f.facing);
+        api.spawnParticles(f.x, f.y - 34, '#34d399', 2, 2.5);
+      }
+      if (f.afterimages && f.afterimages.length) {
+        for (let i = f.afterimages.length - 1; i >= 0; i--) {
+          f.afterimages[i].life--;
+          if (f.afterimages[i].life <= 0) f.afterimages.splice(i, 1);
+        }
+      }
+
+      // 3. Cập nhật vệt kiếm khí anime mượt mà
+      if (f.slashArcs && f.slashArcs.length) {
+        for (let i = f.slashArcs.length - 1; i >= 0; i--) {
+          f.slashArcs[i].life--;
+          if (f.slashArcs[i].life <= 0) f.slashArcs.splice(i, 1);
+        }
+      }
+
+      // 4. Hiệu ứng Lốc Xoáy Rồng Đen (U): Hút nhẹ mục tiêu vào tâm để ăn trọn 5 hit cực mượt!
+      if (f.tornadoFx && f.tornadoFx.life > 0) {
+        f.tornadoFx.life--;
+        f.tornadoFx.x = f.x + f.facing * 26;
+      }
+      if (f.state === 'skill2' && f.stateTick >= 5 && f.stateTick <= 24) {
+        const center = f.x + f.facing * 36;
+        const dx = opp.x - center;
+        if (Math.abs(dx) < 135 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.22, 6);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 3 === 0) {
+          api.spawnParticles(center + (Math.random() - 0.5) * 60, f.y - 16 - Math.random() * 80, Math.random() < 0.65 ? '#34d399' : '#ef4444', 3, 4);
+        }
+      }
+    },
+
+    // Vẽ bóng mờ, vệt chém lục hỏa & lốc xoáy Rồng Đen ngay trên sân đấu
+    drawField(ctx, f, W, H, GROUND_Y) {
+      // 1. Bóng mờ lục bảo mượt mà
+      if (f.afterimages && f.afterimages.length) {
+        f.afterimages.forEach(a => {
+          ctx.save();
+          ctx.globalAlpha = (a.life / a.maxLife) * 0.52;
+          ctx.translate(Math.round(a.x), Math.round(a.y));
+          ctx.scale(a.facing, 1);
+          ctx.fillStyle = '#059669';
+          ctx.fillRect(-13, -72, 26, 70);
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(6, -50, 44, 4);
+          ctx.fillRect(6, -38, 44, 4);
+          ctx.restore();
+        });
+      }
+
+      // 2. Lốc xoáy Diêm Vương Kokujō Ō Tatsumaki (Chiêu U)
+      if (f.tornadoFx && f.tornadoFx.life > 0) {
+        const tf = f.tornadoFx;
+        const a = Math.min(1, tf.life / 10);
+        const spin = (tf.maxLife - tf.life) * 0.45;
+        ctx.save();
+        ctx.globalAlpha = a;
+        // Trụ lốc xanh-đen
+        const tg = ctx.createLinearGradient(tf.x - 58, GROUND_Y, tf.x + 58, GROUND_Y - 190);
+        tg.addColorStop(0, 'rgba(2, 44, 34, 0.72)');
+        tg.addColorStop(0.5, 'rgba(16, 185, 129, 0.58)');
+        tg.addColorStop(1, 'rgba(167, 243, 208, 0.15)');
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.moveTo(tf.x - 30, GROUND_Y + 2);
+        ctx.lineTo(tf.x - 74, GROUND_Y - 190);
+        ctx.lineTo(tf.x + 74, GROUND_Y - 190);
+        ctx.lineTo(tf.x + 30, GROUND_Y + 2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Các vòng kiếm khí xoắn ốc bay lên
+        for (let i = 0; i < 6; i++) {
+          const yy = GROUND_Y - 14 - i * 30 - ((spin * 18) % 26);
+          const rx = 28 + i * 9 + Math.sin(spin + i) * 6;
+          ctx.strokeStyle = i % 2 === 0 ? '#34d399' : '#09090b';
+          ctx.lineWidth = i % 2 === 0 ? 4 : 6;
+          ctx.beginPath();
+          ctx.ellipse(tf.x, yy, rx, 9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // Sét Haki Bá Vương đỏ-đen quấn quanh lốc
+        if (tf.life % 3 === 0) {
+          drawBolt(ctx, tf.x - 36, GROUND_Y - 10, tf.x + 36, GROUND_Y - 175, '#ef4444', 3, 18);
+        }
+        ctx.restore();
+      }
+
+      // 3. Hệ thống vệt chém anime đa lớp (lõi đen + lục bảo + trắng sáng)
+      if (f.slashArcs && f.slashArcs.length) {
+        f.slashArcs.forEach(s => {
+          const a = s.life / s.maxLife;
+          ctx.save();
+          ctx.globalAlpha = a;
+          if (s.type === 'arc') {
+            ctx.translate(s.x, s.y);
+            ctx.scale(s.dir, 1);
+            ctx.rotate(s.rot || 0);
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = (s.w || 14) * a + 4;
+            ctx.beginPath(); ctx.arc(0, 0, s.r, s.a0, s.a1); ctx.stroke();
+            ctx.strokeStyle = s.color || '#10b981'; ctx.lineWidth = (s.w || 14) * a;
+            ctx.beginPath(); ctx.arc(0, 0, s.r, s.a0, s.a1); ctx.stroke();
+            ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = Math.max(2, (s.w || 14) * 0.35 * a);
+            ctx.beginPath(); ctx.arc(0, 0, s.r + 2, s.a0 + 0.12, s.a1 - 0.12); ctx.stroke();
+          } else if (s.type === 'line') {
+            // Đường kiếm chớp ngang Shishi Sonson!
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = 18 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 10 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.5 * a;
+            ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+            if (a > 0.45) drawBolt(ctx, s.x1, s.y1, s.x2, s.y2, '#ef4444', 3, 14);
+          } else if (s.type === 'cross') {
+            // Dấu chém chữ X Quỷ Trảm Onigiri!
+            const len = s.r || 66;
+            [[-1, -1, 1, 1], [-1, 1, 1, -1]].forEach(([dx0, dy0, dx1, dy1]) => {
+              ctx.strokeStyle = '#09090b'; ctx.lineWidth = 16 * a;
+              ctx.beginPath(); ctx.moveTo(s.x + dx0 * len, s.y + dy0 * len * 0.65); ctx.lineTo(s.x + dx1 * len, s.y + dy1 * len * 0.65); ctx.stroke();
+              ctx.strokeStyle = '#34d399'; ctx.lineWidth = 9 * a;
+              ctx.beginPath(); ctx.moveTo(s.x + dx0 * len, s.y + dy0 * len * 0.65); ctx.lineTo(s.x + dx1 * len, s.y + dy1 * len * 0.65); ctx.stroke();
+              ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3 * a;
+              ctx.beginPath(); ctx.moveTo(s.x + dx0 * len, s.y + dy0 * len * 0.65); ctx.lineTo(s.x + dx1 * len, s.y + dy1 * len * 0.65); ctx.stroke();
+            });
+          }
+          ctx.restore();
+        });
+      }
+    },
+
+    moves: {
+      // J1: Chém ngang tốc độ cao — đẩy cực nhẹ để dính chặt mục tiêu
+      attack1: {
+        dur: 13, active: [3, 8], dmg: 7, reach: 94, lunge: 2.5, kbX: 1.8, kbY: -1.8, mpGain: 9, hitstop: 3, shake: 2, next: 'attack2',
+        onStart(f) {
+          pushSlash(f, { type: 'arc', x: f.x + f.facing * 18, y: f.y - 44, dir: f.facing, r: 62, a0: -1.15, a1: 0.95, w: 12, life: 12, maxLife: 12 });
+        }
+      },
+      // J2: Song kiếm hất lên kèm tia sét Haki đỏ-xanh
+      attack2: {
+        dur: 15, active: [4, 10], dmg: 9, reach: 102, lunge: 3.8, kbX: 2.0, kbY: -4.0, mpGain: 10, hitstop: 4, shake: 4, next: 'attack3',
+        onStart(f) {
+          pushSlash(f, { type: 'arc', x: f.x + f.facing * 20, y: f.y - 42, dir: f.facing, r: 68, a0: -1.35, a1: 0.75, rot: -0.25, w: 14, color: '#34d399', life: 14, maxLife: 14 });
+          pushSlash(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 46, dir: f.facing, r: 54, a0: -0.8, a1: 1.25, w: 8, color: '#ef4444', life: 12, maxLife: 12 });
+        }
+      },
+      // J3: ONI GIRI (Quỷ Trảm Diêm Vương) — Lướt chém chữ X bật nhẹ vừa tầm nối thẳng K hoặc U!
+      attack3: {
+        dur: 21, active: [5, 13], dmg: 14, reach: 122, lunge: 11.5, kbX: 5.8, kbY: -5.2, mpGain: 13, hitstop: 6, shake: 6, next: null,
+        onStart(f, opp, api) {
+          pushGhost(f, f.x, f.y, f.facing);
+          pushSlash(f, { type: 'cross', x: f.x + f.facing * 64, y: f.y - 44, r: 64, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x + f.facing * 45, f.y - 44, '#10b981', 10, 5);
+        }
+      },
+
+      // K: SHISHI SONSON (Sư Tử Ca Ca) — Lướt chớp xuyên lưng đối thủ, tự quay đầu chém khựng & nối thẳng J1!
+      skill1: {
+        dur: 16, active: [3, 10], dmg: 14, reach: 118, kbX: 1.6, kbY: -4.2, mpCost: 20, mpGain: 6, hitstop: 5, shake: 6,
+        next: 'attack1',
+        label: '⚡ SHISHI SONSON!!',
+        onStart(f, opp, api) {
+          const oldX = f.x, oldY = f.y - 44;
+          pushGhost(f, f.x, f.y, f.facing);
+          api.spawnParticles(oldX, oldY, '#10b981', 10, 5);
+
+          // Lướt xuyên qua sau lưng nếu đối thủ trong tầm 270px, xa hơn thì lướt tới áp sát
+          const dx = opp.x - f.x;
+          let targetX;
+          if (Math.abs(dx) <= 270) {
+            const passDir = dx >= 0 ? 1 : -1;
+            targetX = opp.x + passDir * 56;
+            if (targetX < 52 || targetX > api.W - 52) targetX = opp.x - passDir * 56;
+          } else {
+            targetX = f.x + Math.sign(dx) * 220;
+          }
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          // Thêm bóng mờ giữa đường đi cho hiệu ứng lướt siêu mượt
+          pushGhost(f, (oldX + targetX) * 0.5, f.y, dx >= 0 ? 1 : -1);
+          f.x = targetX;
+          f.y = Math.min(api.GROUND_Y, opp.y);
+          f.vy = 0;
+          f.onGround = f.y >= api.GROUND_Y;
+          f.facing = opp.x >= f.x ? 1 : -1;
+
+          pushSlash(f, { type: 'line', x1: oldX, y1: oldY, x2: f.x, y2: f.y - 44, life: 18, maxLife: 18 });
+          api.spawnParticles(f.x, f.y - 44, '#34d399', 14, 6);
+          api.SFX.dash();
+        }
+      },
+
+      // U: KOKUJŌ Ō TATSUMAKI (Lốc Xoáy Rồng Đen) — Chém xoáy 5 hit hút mục tiêu giữ trên không, nối thẳng J1 hoặc Ulti!
+      skill2: {
+        dur: 30, active: [5, 25], dmg: 5, reach: 132, lunge: 4.5, kbX: 1.2, kbY: -3.2,
+        mpCost: 34, hitstop: 2, shake: 5, multiHit: 4, next: 'attack1',
+        label: '🌪️ KOKUJŌ TATSUMAKI!!',
+        onStart(f, opp, api) {
+          f.tornadoFx = { x: f.x + f.facing * 26, life: 28, maxLife: 28 };
+          pushSlash(f, { type: 'arc', x: f.x + f.facing * 22, y: f.y - 54, dir: f.facing, r: 84, a0: -1.4, a1: 1.4, w: 16, life: 20, maxLife: 20 });
+          api.spawnParticles(f.x + f.facing * 24, f.y - 36, '#10b981', 16, 6);
+        }
+      },
+
+      // I: KING OF HELL — 103 MERCIES DRAGON DAMNATION!
+      ult: { dmg: 55, kbX: 23, kbY: -11, mpCost: 70, ultDuration: 122, hitFrames: [62, 74, 86, 98, 112] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#022c22'; ctx.fillRect(0, 0, 64, 64);
+      // Hào quang lửa xanh Enma sau đầu
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      // Khăn bandana đen buộc trán cực ngầu (dạng nghiêm túc!)
+      ctx.fillStyle = '#111827'; ctx.fillRect(12, 4, 40, 20);
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(16, 22, 32, 26);
+      // Vết sẹo mắt trái nhắm + Mắt phải bừng sáng Haki đỏ rực!
+      ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(23, 22); ctx.lineTo(23, 39); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(36, 28, 8, 5);
+      ctx.fillStyle = '#fff'; ctx.fillRect(39, 29, 3, 3);
+      // Ngậm thanh Wado Ichimonji chuôi trắng trong miệng
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(10, 39, 44, 5);
+      ctx.fillStyle = '#10b981'; ctx.fillRect(26, 38, 12, 7);
+      // Áo choàng Onigashima xanh rêu đậm + Đai đỏ
+      ctx.fillStyle = '#064e3b'; ctx.fillRect(6, 48, 52, 16);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(12, 34, 3, 7); // 3 khuyên tai vàng
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick;
+      const bob = f.state === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (f.state === 'run' ? Math.abs(Math.round(Math.sin(t * 0.45) * 4)) : 0);
+      const leg = f.state === 'run' ? Math.round(Math.sin(t * 0.45) * 12) : 0;
+      const coatWave = Math.round(Math.sin(t * 0.24) * 5);
+
+      // Vầng lửa xanh Diêm Vương tỏa quanh người
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.beginPath(); ctx.ellipse(0, -40 + bob, 24 + Math.sin(t * 0.4) * 3, 38, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Vạt áo dài Onigashima xanh đen bay phấp phới
+      ctx.fillStyle = '#064e3b';
+      ctx.beginPath(); ctx.moveTo(-14, -54 + bob); ctx.lineTo(-32 - coatWave, -8); ctx.lineTo(-8, -14); ctx.closePath(); ctx.fill();
+
+      // Quần đen + Áo choàng xanh rêu + Đai bụng xanh & dải lụa đỏ
+      ctx.fillStyle = '#111827'; ctx.fillRect(-10 - leg, -28 + bob, 9, 28); ctx.fillRect(2 + leg, -28 + bob, 9, 28);
+      ctx.fillStyle = '#065f46'; ctx.fillRect(-14, -56 + bob, 28, 30);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(-14, -32 + bob, 28, 6);
+      // Đầu buộc khăn đen + Mắt Haki đỏ
+      ctx.fillStyle = '#f4c7a1'; ctx.fillRect(-9, -74 + bob, 19, 18);
+      ctx.fillStyle = '#111827'; ctx.fillRect(-12, -82 + bob, 24, 11);
+      ctx.fillRect(-20, -78 + bob, 9, 4); // dải khăn bay sau gáy
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(4, -67 + bob, 4, 3);
+
+      // 3 Thanh Kiếm bọc Haki Đen & Lửa Xanh Lục Enma!
+      const atk = f.state.startsWith('attack') || f.state === 'skill1' || f.state === 'skill2';
+      const bladeLen = atk ? 56 : 42;
+      // 1. Thanh Wado ngậm miệng
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(6, -60 + bob, bladeLen - 4, 3);
+      ctx.fillStyle = '#34d399'; ctx.fillRect(10, -61 + bob, bladeLen - 8, 1.5);
+      // 2. Thanh Enma tay phải (rực lửa xanh + tia đỏ!)
+      ctx.fillStyle = '#09090b'; ctx.fillRect(10, -47 + bob, bladeLen, 4);
+      ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.5; ctx.strokeRect(10, -48 + bob, bladeLen, 6);
+      // 3. Thanh Sandai Kitetsu tay trái chĩa ngược hoặc chém song song
+      ctx.fillStyle = '#09090b';
+      if (atk) {
+        ctx.fillRect(8, -35 + bob, bladeLen - 2, 4);
+        ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2; ctx.strokeRect(8, -36 + bob, bladeLen - 2, 6);
+      } else {
+        ctx.fillRect(-34, -44 + bob, 28, 3);
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.5; ctx.strokeRect(-34, -45 + bob, 28, 5);
+      }
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: Cận mặt Zoro V2 khăn đen mắt Haki đỏ + Lửa xanh Diêm Vương & 3 thanh kiếm!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 480);
+        g.addColorStop(0, '#065f46'); g.addColorStop(0.55, '#022c22'); g.addColorStop(1, '#000');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(52,211,153,0.48)', 34);
+
+        // Sét Haki Bá Vương đỏ-đen & lục hỏa quét quanh màn hình
+        for (let i = 0; i < 7; i++) {
+          drawBolt(ctx, W / 2, H / 2, (i % 2 ? 20 : W - 20), 40 + i * 60, i % 2 ? '#ef4444' : '#10b981', 5, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 24); ctx.scale(1 + cp * 0.16, 1 + cp * 0.16);
+        // Áo choàng xanh rêu đậm + Lửa xanh Diêm Vương bốc sau vai
+        for (let i = -3; i <= 3; i++) {
+          ANIME_FX.inkCircle(ctx, i * 44, 52 + Math.sin(tick * 0.5 + i) * 12, 34, 'rgba(16,185,129,0.75)', 4);
+        }
+        ctx.fillStyle = '#064e3b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-136, 165); ctx.lineTo(-96, 54); ctx.lineTo(96, 54); ctx.lineTo(136, 165); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Đầu quấn khăn bandana đen + Khuôn mặt sắc lạnh cel-shaded
+        ctx.fillStyle = '#111827';
+        ctx.beginPath(); ctx.arc(0, -44, 72, Math.PI, 0); ctx.lineTo(72, -24); ctx.lineTo(-72, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f4c7a1';
+        ctx.beginPath(); ctx.moveTo(-58, -28); ctx.lineTo(58, -28); ctx.lineTo(48, 54); ctx.lineTo(0, 76); ctx.lineTo(-48, 54); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Mắt trái có vết sẹo dài nhắm nghiền | Mắt phải lóe tia Haki Bá Vương đỏ rực!
+        ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-26, -34); ctx.lineTo(-26, 24); ctx.stroke();
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(-40, -6); ctx.lineTo(-12, -4); ctx.stroke();
+
+        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(28, -6, 16, 8, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(28, -6, 5.5, 0, Math.PI * 2); ctx.fill();
+        // Tia lóe đỏ sắc bén từ mắt phải
+        ctx.fillStyle = 'rgba(239,68,68,0.85)'; ctx.fillRect(28, -9, 190, 5);
+
+        // Thanh Wado Ichimonji ngậm ngang miệng bốc khói lục bảo
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 4;
+        ctx.fillRect(-195, 28, 390, 14); ctx.strokeRect(-195, 28, 390, 14);
+        ctx.fillStyle = '#10b981'; ctx.fillRect(-18, 22, 36, 26); ctx.strokeRect(-18, 22, 36, 26);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'KING OF HELL: DRAGON DAMNATION!!', 'ZORO V2 · DIÊM VƯƠNG TAM KIẾM PHÁI', '#34d399', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME ĐEN-TRẮNG-LỤC KIỂU TOEI
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#10b981', 'slash'); return; }
+
+      // CẢNH 3: Hỏa Long Lục Bảo & Tam Kiếm Chém Cắt Chéo Toàn Màn Hình + Vụ Nổ Haki Đỏ-Lục!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x, ty = target.y - 44;
+
+      if (fp < 0.48) {
+        // 3 Đường kiếm chớp liên hoàn tốc độ cực cao + Bóng lửa xanh lục
+        const cuts = [
+          { x1: 20, y1: 350, x2: W - 20, y2: 110, c: '#10b981' },
+          { x1: W - 20, y1: 340, x2: 20, y2: 120, c: '#34d399' },
+          { x1: 0, y1: ty, x2: W, y2: ty - 30, c: '#ef4444' }
+        ];
+        cuts.forEach((c, idx) => {
+          if (fp >= idx * 0.13) {
+            ctx.strokeStyle = '#09090b'; ctx.lineWidth = 34;
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+            ctx.strokeStyle = c.c; ctx.lineWidth = 18;
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2); ctx.stroke();
+          }
+        });
+      } else {
+        // BÙNG NỔ PHI LONG LỤC HỎA & CỘT KIẾM KHÍ DIÊM VƯƠNG!
+        const ep = (fp - 0.48) / 0.52;
+        // Sóng rồng lửa xanh lục cuộn chéo xuyên qua đối thủ
+        ctx.save();
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 72 * (1 - ep * 0.35);
+        ctx.beginPath(); ctx.moveTo(tx - 320, 400); ctx.quadraticCurveTo(tx, 190, tx + 320, 40); ctx.stroke();
+        ctx.strokeStyle = '#10b981'; ctx.lineWidth = 44 * (1 - ep * 0.35);
+        ctx.beginPath(); ctx.moveTo(tx - 320, 400); ctx.quadraticCurveTo(tx, 190, tx + 320, 40); ctx.stroke();
+        ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = 14 * (1 -ep * 0.35);
+        ctx.beginPath(); ctx.moveTo(tx - 320, 400); ctx.quadraticCurveTo(tx, 190, tx + 320, 40); ctx.stroke();
+        ctx.restore();
+
+        // Sét Haki Bá Vương đỏ-đen & lục bảo nổ tung từ tâm
+        for (let b = 0; b < 7; b++) {
+          drawBolt(ctx, tx, ty, tx + (Math.random() - 0.5) * 420, 40 + Math.random() * 340, b % 2 ? '#ef4444' : '#34d399', 5, 26);
+        }
+        ctx.strokeStyle = `rgba(52,211,153,${1 - ep})`; ctx.lineWidth = 14 * (1 - ep) + 3;
+        ctx.beginPath(); ctx.ellipse(tx, 382, 70 + ep * 420, 22 + ep * 68, 0, 0, Math.PI * 2); ctx.stroke();
+        ANIME_FX.debris(ctx, tx, 380, ep, '#065f46', 22);
+      }
+
+      ANIME_FX.banner(ctx, W, H, 'BÁCH TAM TÌNH PHI LONG THỊ CỰC!!', 'DIÊM VƯƠNG TAM KIẾM PHÁI', '#34d399', 0.5);
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
