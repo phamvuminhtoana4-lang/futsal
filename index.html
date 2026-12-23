@@ -2364,6 +2364,272 @@
   else document.addEventListener('DOMContentLoaded', mount, { once: true });
 })();
  // -------------------------------------------------------------------------
+// AUTO WATCH MODE (P1 TỰ ĐÁNH · KẾT HỢP 1P vs CPU = XEM AI vs AI)
+// -------------------------------------------------------------------------
+(function installAutoWatchMode() {
+  if (window.__AUTO_WATCH_INSTALLED__) return;
+  window.__AUTO_WATCH_INSTALLED__ = true;
+
+  let enabled = false;
+  let swapSide = false; // Bật nếu engine chạy P2 trước P1
+  let aiTick = 0;
+  let lastAtkTick = -99;
+  let lastDashTick = -99;
+  let lastGuardTick = -99;
+  const lastPair = { a: null, b: null };
+
+  const heldKeys = new Set();
+  const tapTimers = {};
+
+  // Bộ phím chuẩn của P1 (khớp bộ chiêu J/K/U/I/L của Helmeppo V1 & V2)
+  const KEY_MAP = {
+    a: { key: 'a', code: 'KeyA', keyCode: 65 },
+    d: { key: 'd', code: 'KeyD', keyCode: 68 },
+    w: { key: 'w', code: 'KeyW', keyCode: 87 },
+    s: { key: 's', code: 'KeyS', keyCode: 83 },
+    j: { key: 'j', code: 'KeyJ', keyCode: 74 },
+    k: { key: 'k', code: 'KeyK', keyCode: 75 },
+    u: { key: 'u', code: 'KeyU', keyCode: 85 },
+    i: { key: 'i', code: 'KeyI', keyCode: 73 },
+    l: { key: 'l', code: 'KeyL', keyCode: 76 }
+  };
+
+  function sendKey(type, k) {
+    const info = KEY_MAP[k];
+    if (!info) return;
+    const ev = new KeyboardEvent(type, {
+      key: info.key,
+      code: info.code,
+      keyCode: info.keyCode,
+      which: info.keyCode,
+      bubbles: true,
+      cancelable: true
+    });
+    try {
+      Object.defineProperty(ev, 'keyCode', { get: () => info.keyCode });
+      Object.defineProperty(ev, 'which', { get: () => info.keyCode });
+    } catch (e) {}
+    (document.body || window).dispatchEvent(ev);
+  }
+
+  function pressKey(k) {
+    if (!heldKeys.has(k)) {
+      heldKeys.add(k);
+      sendKey('keydown', k);
+    }
+  }
+
+  function releaseKey(k) {
+    if (heldKeys.has(k)) {
+      heldKeys.delete(k);
+      sendKey('keyup', k);
+    }
+  }
+
+  function tapKey(k, frames) {
+    pressKey(k);
+    tapTimers[k] = Math.max(tapTimers[k] || 0, frames || 3);
+  }
+
+  function releaseAll() {
+    for (const k of Array.from(heldKeys)) releaseKey(k);
+    for (const k of Object.keys(tapTimers)) delete tapTimers[k];
+  }
+
+  function tickTaps() {
+    for (const k of Object.keys(tapTimers)) {
+      tapTimers[k]--;
+      if (tapTimers[k] <= 0) {
+        releaseKey(k);
+        delete tapTimers[k];
+      }
+    }
+  }
+
+  function isMyFighter(f, opp) {
+    try { if (typeof p1 !== 'undefined' && f === p1) return !swapSide; } catch (e) {}
+    try { if (typeof P1 !== 'undefined' && f === P1) return !swapSide; } catch (e) {}
+    try { if (typeof player1 !== 'undefined' && f === player1) return !swapSide; } catch (e) {}
+    if (f.isP1 === true || f.player === 1 || f.slot === 1 || f.side === 'left' || f.id === 'p1') return !swapSide;
+    if (f.isP2 === true || f.player === 2 || f.slot === 2 || f.side === 'right' || f.id === 'p2') return swapSide;
+    if (lastPair.a !== f && lastPair.a !== opp) {
+      lastPair.a = f;
+      lastPair.b = opp;
+    }
+    const isFirst = f === lastPair.a;
+    return swapSide ? !isFirst : isFirst;
+  }
+
+  function runAutoAI(f, opp) {
+    if (!enabled) return;
+    if (!isMyFighter(f, opp)) return;
+
+    tickTaps();
+    aiTick++;
+
+    const st = f.state || 'idle';
+    const ost = opp.state || 'idle';
+    if (
+      f.hp <= 0 || opp.hp <= 0 ||
+      st === 'ko' || st === 'dead' ||
+      ost === 'ko' || ost === 'dead'
+    ) {
+      releaseAll();
+      return;
+    }
+
+    // Đang trong hoạt ảnh Ulti thì thả phím để không kẹt
+    if (st === 'ult' || ost === 'ult') {
+      releaseKey('a'); releaseKey('d');
+      return;
+    }
+
+    const dx = opp.x - f.x;
+    const dist = Math.abs(dx);
+    const moveKey = dx >= 0 ? 'd' : 'a';
+    const oppMoveKey = dx >= 0 ? 'a' : 'd';
+    const mp = typeof f.mp === 'number' ? f.mp : 0;
+    const encoreReady = (f.hlm2UltReady || 0) > 0; // Hỗ trợ riêng Ulti Lượt 2 Helmeppo V2!
+
+    // 1. Ưu tiên áp sát rồi tung Tái Trảm Lượt 2 của Helmeppo V2 khi mở (0 MP)
+    if (encoreReady) {
+      if (dist <= 165 && aiTick - lastAtkTick > 10) {
+        releaseKey('a'); releaseKey('d');
+        tapKey('i', 4);
+        lastAtkTick = aiTick;
+        return;
+      }
+      if (dist > 165 && dist <= 360 && mp >= 22 && aiTick - lastAtkTick > 12) {
+        tapKey('k', 4);
+        lastAtkTick = aiTick;
+        return;
+      }
+    }
+
+    // 2. Di chuyển áp sát / giữ cự ly đánh
+    if (dist > 145) {
+      releaseKey(oppMoveKey);
+      pressKey(moveKey);
+      if (dist > 230 && aiTick - lastDashTick > 42) {
+        tapKey('l', 3);
+        lastDashTick = aiTick;
+      }
+    } else if (dist < 58 && Math.random() < 0.15) {
+      releaseKey(moveKey);
+      pressKey(oppMoveKey);
+    } else {
+      releaseKey('a');
+      releaseKey('d');
+    }
+
+    // 3. Phản xạ đỡ đòn khi địch đang ra chiêu sát người
+    const oppAttacking = ost.startsWith('attack') || ost === 'skill1' || ost === 'skill2';
+    if (oppAttacking && dist < 165 && aiTick - lastGuardTick > 38 && Math.random() < 0.32) {
+      releaseKey('a'); releaseKey('d');
+      tapKey('s', 12);
+      lastGuardTick = aiTick;
+      return;
+    }
+
+    // 4. Xoay chiêu I / U / K / J
+    if (aiTick - lastAtkTick < 11) return;
+
+    if (mp >= 70 && dist <= 230 && Math.random() < 0.45) {
+      tapKey('i', 4);
+      lastAtkTick = aiTick;
+    } else if (mp >= 26 && dist <= 210 && Math.random() < 0.36) {
+      tapKey('u', 4);
+      lastAtkTick = aiTick;
+    } else if (mp >= 22 && dist >= 95 && dist <= 345 && Math.random() < 0.42) {
+      tapKey('k', 4);
+      lastAtkTick = aiTick;
+    } else if (dist <= 165) {
+      tapKey('j', 3);
+      lastAtkTick = aiTick;
+      if (Math.random() < 0.08) tapKey('w', 4);
+    }
+  }
+
+  // Bọc registerStrawHat để theo dõi mọi nhân vật đăng ký bên dưới
+  if (typeof registerStrawHat === 'function' && !registerStrawHat.__autoWrapped) {
+    const origRegister = registerStrawHat;
+    const wrapped = function (id, def) {
+      if (def && typeof def === 'object') {
+        const origOnTick = def.onTick;
+        def.onTick = function (f, opp, api) {
+          if (typeof origOnTick === 'function') origOnTick.call(this, f, opp, api);
+          if (f && opp) runAutoAI(f, opp);
+        };
+      }
+      return origRegister.call(this, id, def);
+    };
+    wrapped.__autoWrapped = true;
+    try {
+      registerStrawHat = wrapped;
+    } catch (e) {
+      console.warn('Không bọc được registerStrawHat (có thể khai báo bằng const). Hãy gửi Phần 4 để ghép trực tiếp.');
+    }
+    if (window.registerStrawHat === origRegister) {
+      try { window.registerStrawHat = wrapped; } catch (e) {}
+    }
+  }
+
+  // Tạo thanh nút bấm nổi ngay giữa phía trên 2 nhân vật
+  let btnRef = null;
+  let swapRef = null;
+
+  function syncUI() {
+    if (!btnRef || !swapRef) return;
+    btnRef.textContent = enabled ? '🤖 TỰ ĐÁNH: BẬT (F2)' : '🤖 TỰ ĐÁNH: TẮT (F2)';
+    btnRef.style.background = enabled ? '#14532d' : '#0f172a';
+    btnRef.style.borderColor = enabled ? '#4ade80' : '#facc15';
+    btnRef.style.color = enabled ? '#dcfce7' : '#fef08a';
+    swapRef.style.display = enabled ? 'inline-block' : 'none';
+    swapRef.textContent = swapSide ? '⇄ Đang lái: Bên 2' : '⇄ Đang lái: Bên 1';
+  }
+
+  function toggleAuto() {
+    enabled = !enabled;
+    if (!enabled) releaseAll();
+    syncUI();
+  }
+
+  function mountUI() {
+    if (document.getElementById('autoWatchBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'autoWatchBar';
+    bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;gap:6px;align-items:center;font-family:Arial,sans-serif;';
+
+    btnRef = document.createElement('button');
+    btnRef.style.cssText = 'padding:6px 12px;border-radius:999px;border:2px solid #facc15;background:#0f172a;color:#fef08a;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.45);';
+    btnRef.addEventListener('click', () => { toggleAuto(); btnRef.blur(); });
+
+    swapRef = document.createElement('button');
+    swapRef.style.cssText = 'padding:6px 10px;border-radius:999px;border:2px solid #38bdf8;background:#0f172a;color:#e0f2fe;font-weight:800;font-size:11px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.45);';
+    swapRef.addEventListener('click', () => {
+      releaseAll();
+      swapSide = !swapSide;
+      syncUI();
+      swapRef.blur();
+    });
+
+    bar.appendChild(btnRef);
+    bar.appendChild(swapRef);
+    document.body.appendChild(bar);
+    syncUI();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F2') {
+      e.preventDefault();
+      toggleAuto();
+    }
+  });
+
+  if (document.body) mountUI();
+  else window.addEventListener('DOMContentLoaded', mountUI);
+})();
+ // -------------------------------------------------------------------------
 // BỘ 5 CHẾ ĐỘ CHƠI MỞ RỘNG (TỰ ĐỘNG ÁP DỤNG CHO TOÀN BỘ DÀN NHÂN VẬT)
 // Chèn ngay SAU dấu } kết thúc hàm function registerStrawHat(...) { ... }
 // Phím tắt: [M] ẩn/hiện thanh chế độ | [R] reset HP/MP trong Phòng Tập
@@ -35386,6 +35652,1616 @@ registerStrawHat('katakuri', {
       }
     }
   });
+})();
+ // -------------------------------------------------------------------------
+// 58. THIẾU TÁ HELMEPPO (SWORD · SONG KIẾM KUKRI & HAKI PHẢN KIẾM)
+// -------------------------------------------------------------------------
+(function registerHelmeppo() {
+  function pushHlmFx(f, fx) {
+    if (!f.hlmFx) f.hlmFx = [];
+    f.hlmFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushHlmGhost(f, x, y, facing, isMax) {
+    if (!f.hlmGhosts) f.hlmGhosts = [];
+    f.hlmGhosts.push({ x, y, facing, isMax: !!isMax, life: 12, maxLife: 12 });
+  }
+
+  // Vẽ lưỡi đao cong đặc trưng Kukri của Helmeppo
+  function drawKukri(ctx, x, y, angle, scale, edgeCol, haki) {
+    const sc = scale || 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(sc, sc);
+
+    // Chuôi cầm đen viền vàng Hải Quân
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-10, -2.6, 10, 5.2);
+    ctx.strokeRect(-10, -2.6, 10, 5.2);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, -4.5, 2.8, 9);
+
+    // Thân lưỡi cong hướng xuống (kiểu Kukri chuẩn)
+    ctx.fillStyle = haki ? '#09090b' : '#cbd5e1';
+    ctx.strokeStyle = edgeCol || '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(2.8, -3.2);
+    ctx.quadraticCurveTo(14, -6.5, 27, 4.5);
+    ctx.quadraticCurveTo(16, 11.5, 10, 4.2);
+    ctx.lineTo(2.8, 3.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sống sáng mép lưỡi kiếm
+    ctx.strokeStyle = edgeCol || '#fef08a';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(5, -1.6);
+    ctx.quadraticCurveTo(15, -3.8, 24.5, 4);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Vết chém chữ X song kiếm Kukri
+  function drawCrossSlash(ctx, cx, cy, size, rot, a, c1, c2) {
+    const s = Math.max(14, size);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+
+    for (const ang of [-Math.PI / 4, Math.PI / 4]) {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = Math.max(2, 16 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s, 0);
+      ctx.quadraticCurveTo(0, -s * 0.14, s, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = c1 || '#6366f1';
+      ctx.lineWidth = Math.max(1.5, 8.5 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.94, 0);
+      ctx.quadraticCurveTo(0, -s * 0.12, s * 0.94, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = c2 || '#fef08a';
+      ctx.lineWidth = Math.max(1, 3.2 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.84, 0);
+      ctx.quadraticCurveTo(0, -s * 0.08, s * 0.84, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Vòng sóng xung kích thép
+  function drawRingHlm(ctx, cx, cy, r, a, c1, c2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 13 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = c1 || '#6366f1';
+    ctx.lineWidth = Math.max(1.4, 6.5 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = c2 || '#facc15';
+    ctx.lineWidth = Math.max(1, 2.8 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  registerStrawHat('helmeppo', {
+    name: 'HELMEPPO (SWORD)',
+    shortName: 'HELMEPPO',
+    role: 'SWORD · Song Kiếm Kukri & Soru',
+    themeColor: '#4f46e5',
+    secondaryColor: '#facc15',
+    speed: 7.7, jumpForce: 15.6, maxHp: 146,
+    skillLabels: { k: '⚔️ KUKRI CROSS', u: '🌀 BÃO KUKRI', i: '⚡ KUKRI STORM' },
+    ultMeta: {
+      title: 'SWORD: KUKRI STORM!!',
+      shortTitle: 'Song Kiếm Đoạn Mệnh',
+      subtitle: 'THIẾU TÁ HELMEPPO (SWORD) · CẶP BÀI TRÙNG CỦA ANH HÙNG COBY',
+      bg1: '#1e1b4b', bg2: '#d97706'
+    },
+
+    onTick(f, opp, api) {
+      const maxHp = f.maxHp || 146;
+      const st = f.state || 'idle';
+
+      // Khởi tạo sạch đầu trận
+      if (f.animTick <= 1 || typeof f.hlmFocus !== 'number') {
+        f.hlmFocus = 30;
+        f.hlmMark = null;
+        f.hlmPopped = false;
+        f.hlmPrevOppHp = opp.hp || 0;
+        f.hlmPrevSelfHp = f.hp || maxHp;
+        f.hlmParryCd = 0;
+        f.hlmGuardChipCd = 0;
+        f.hlmBonusUsed = 0;
+        f.hlmSkill1Boost = false;
+        f.hlmUltBoost = false;
+      }
+
+      // Phát hiện sang hiệp mới
+      if ((opp.hp || 0) > f.hlmPrevOppHp + 20 || (f.hp || 0) > f.hlmPrevSelfHp + 30) {
+        f.hlmFocus = 30;
+        f.hlmMark = null;
+        f.hlmPopped = false;
+        f.hlmUltBoost = false;
+      }
+
+      if (f.hlmParryCd > 0) f.hlmParryCd--;
+      if (f.hlmGuardChipCd > 0) f.hlmGuardChipCd--;
+
+      const lowHp = f.hp < maxHp * 0.55;
+      const isMax = f.hlmFocus >= 70;
+
+      // Tự tích thanh FOCUS (nhanh hơn khi dưới 55% HP để bám đuổi đồng đội!)
+      if (f.hp > 0 && st !== 'ko' && st !== 'dead' && f.animTick % (lowHp ? 17 : 28) === 0) {
+        f.hlmFocus = Math.min(100, f.hlmFocus + 1);
+      }
+
+      // 1. Nội tại HAKI PHẢN KIẾM: Khi FOCUS >= 40, bắt chéo song kiếm gạt nhẹ 3 DMG đòn thường <= 22 DMG
+      if (
+        f.hp > 0 && f.hp < f.hlmPrevSelfHp &&
+        f.hlmPrevSelfHp - f.hp <= 22 &&
+        f.hlmParryCd <= 0 && f.hlmFocus >= 40
+      ) {
+        f.hp = Math.min(maxHp, f.hp + 3);
+        f.hlmFocus = Math.max(0, f.hlmFocus - 6);
+        f.hlmParryCd = 130;
+        pushHlmFx(f, { type: 'cross', x: f.x + f.facing * 24, y: f.y - 48, size: 44, rot: 0, c1: '#38bdf8', c2: '#fef08a', life: 13, maxLife: 13 });
+        api.spawnParticles(f.x + f.facing * 20, f.y - 48, '#facc15', 10, 5.4);
+        api.spawnParticles(f.x + f.facing * 20, f.y - 48, '#818cf8', 8, 4.8);
+        api.addFloatText(f.x, f.y - 120, '⚔️ PHẢN KIẾM KUKRI!', '#fde047', 11);
+      }
+
+      // 2. Tia lửa ánh thép tím-xanh-vàng quanh cặp Kukri
+      if (f.animTick % (isMax ? 3 : 7) === 0) {
+        const col = Math.random() < 0.45 ? '#818cf8' : (Math.random() < 0.7 ? '#facc15' : '#38bdf8');
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * (isMax ? 54 : 38),
+          f.y - 24 - Math.random() * 58,
+          col,
+          isMax ? 2 : 1,
+          isMax ? 3.8 : 2.4
+        );
+      }
+
+      // 3. Lướt (L): Tốc biến Soru kèm vệt kính visor tím-vàng
+      if (st === 'dash' && f.stateTick % 2 === 0) {
+        pushHlmGhost(f, f.x, f.y, f.facing, isMax);
+        api.spawnParticles(f.x - f.facing * 16, f.y - 34, isMax ? '#facc15' : '#818cf8', 3, 4.8);
+      }
+
+      // 4. Chiêu U (Bão Kukri): Hút nhẹ địch 210px & xoay vòng song kiếm 5 hit!
+      if (st === 'skill2' && f.stateTick >= 4 && f.stateTick <= 22) {
+        const dx = opp.x - (f.x + f.facing * 56);
+        if (Math.abs(opp.x - f.x) < 210 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.22, 5.4);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushHlmFx(f, {
+            type: 'spinBlade',
+            x: f.x + f.facing * 24,
+            y: f.y - 46 + (Math.random() - 0.5) * 26,
+            dir: f.facing,
+            rot: f.stateTick * 0.7,
+            col: Math.random() < 0.5 ? '#818cf8' : '#38bdf8',
+            life: 11, maxLife: 11
+          });
+          api.spawnParticles(f.x + (Math.random() - 0.5) * 90, f.y - 46, '#facc15', 4, 5.6);
+        }
+      }
+
+      // 5. Bào 2 MP khi đối thủ đỡ J3 hoặc K
+      if (
+        opp.state === 'guard' && f.hlmGuardChipCd <= 0 &&
+        (st === 'attack3' || st === 'skill1') &&
+        Math.abs(opp.x - f.x) < 195 && f.stateTick >= 3 && f.stateTick <= 11
+      ) {
+        f.hlmGuardChipCd = 16;
+        if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - 2);
+        pushHlmFx(f, { type: 'ring', x: (f.x + opp.x) / 2, y: opp.y - 48, r: 34, c1: '#818cf8', c2: '#facc15', flat: false, life: 12, maxLife: 12 });
+        api.spawnParticles((f.x + opp.x) / 2, opp.y - 48, '#facc15', 10, 5.4);
+        api.addFloatText(opp.x, opp.y - 114, '⚔️ CẮT GIÁP -2 MP', '#fde047', 11);
+      }
+
+      // 6. Chiêu cuối (I): Bật cường hóa Song Kiếm Đoạn Mệnh khi FOCUS >= 55 hoặc có dấu KHÓA CHÉO!
+      if (st === 'ult') {
+        if (f.stateTick === 1) {
+          f.hlmUltBoost = f.hlmFocus >= 55 || !!(f.hlmMark && f.hlmMark.life > 0);
+          if (f.hlmUltBoost) {
+            f.hlmFocus = Math.max(0, f.hlmFocus - 25);
+            api.addFloatText(f.x, f.y - 126, '⚔️ KUKRI STORM — CỰC ĐẠI!!', '#fde047', 14);
+          }
+        }
+        if (f.stateTick === 112 && f.hlmUltBoost && opp.hp > 1) {
+          opp.hp = Math.max(1, opp.hp - 13);
+          if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 7);
+          f.hlmPrevOppHp = opp.hp;
+          api.spawnParticles(opp.x, opp.y - 48, '#facc15', 22, 8.0);
+          api.spawnParticles(opp.x, opp.y - 48, '#818cf8', 20, 7.6);
+          api.spawnParticles(opp.x, opp.y - 48, '#38bdf8', 14, 7.0);
+          api.addFloatText(opp.x, opp.y - 128, '✖️ +13 DMG SONG KIẾM!! -7 MP', '#fef08a', 15);
+        }
+      }
+
+      // 7. Xác nhận trúng đòn thật -> Nổ dấu KHÓA CHÉO / bonus KUKRI MAX!
+      if (
+        (opp.hp || 0) < f.hlmPrevOppHp &&
+        f.hlmPrevOppHp - (opp.hp || 0) < 48 &&
+        (st.startsWith('attack') || st === 'skill1' || st === 'skill2')
+      ) {
+        const maxBonus = st === 'skill2' ? 2 : 1;
+        if (f.hlmBonusUsed < maxBonus) {
+          f.hlmBonusUsed++;
+
+          if (st === 'skill1' && !f.hlmPopped && f.hlmMark && f.hlmMark.life > 0) {
+            f.hlmPopped = true;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 8);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 6);
+            pushHlmFx(f, { type: 'cross', x: opp.x, y: opp.y - 46, size: 78, rot: 0, c1: '#6366f1', c2: '#fef08a', life: 16, maxLife: 16 });
+            api.spawnParticles(opp.x, opp.y - 46, '#facc15', 18, 7.4);
+            api.spawnParticles(opp.x, opp.y - 46, '#818cf8', 16, 7.0);
+            api.addFloatText(opp.x, opp.y - 126, '✖️ PHÁ KHÓA CHÉO!! +8 DMG -6 MP', '#fde047', 14);
+          }
+
+          if (st === 'skill1' && f.hlmSkill1Boost) {
+            f.hlmSkill1Boost = false;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 5);
+            api.addFloatText(opp.x, opp.y - 144, '⚡ HAKI XUYÊN CẮT!! +5 DMG', '#bae6fd', 13);
+          } else if (isMax && st !== 'skill1') {
+            const extra = st === 'attack3' ? 5 : (st === 'skill2' ? 2 : 3);
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - extra);
+            api.spawnParticles(opp.x, opp.y - 46, '#facc15', 10, 5.8);
+            api.addFloatText(opp.x, opp.y - 116, `⚔️ KUKRI MAX! +${extra} DMG`, '#fef08a', 12);
+          }
+        }
+
+        if (st === 'attack3' || st === 'skill1' || st === 'skill2') {
+          f.hlmMark = { x: opp.x, y: opp.y - 44, life: 128 };
+        }
+      }
+
+      f.hlmPrevOppHp = opp.hp || 0;
+      f.hlmPrevSelfHp = f.hp || 0;
+
+      // Duy trì ấn KHÓA CHÉO chữ X làm chậm nhẹ địch
+      if (f.hlmMark && f.hlmMark.life > 0) {
+        f.hlmMark.life--;
+        f.hlmMark.x = opp.x;
+        f.hlmMark.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.68;
+        if (f.hlmMark.life % 10 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 30, opp.y - 34, Math.random() < 0.5 ? '#818cf8' : '#facc15', 2, 2.6);
+        }
+      }
+
+      if (f.hlmGhosts && f.hlmGhosts.length) {
+        for (let i = f.hlmGhosts.length - 1; i >= 0; i--) {
+          f.hlmGhosts[i].life--;
+          if (f.hlmGhosts[i].life <= 0) f.hlmGhosts.splice(i, 1);
+        }
+      }
+      if (f.hlmFx && f.hlmFx.length) {
+        for (let i = f.hlmFx.length - 1; i >= 0; i--) {
+          f.hlmFx[i].life--;
+          if (f.hlmFx[i].life <= 0) f.hlmFx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      const foc = f.hlmFocus || 0;
+      const isMax = foc >= 70;
+      const accent = isMax ? '#facc15' : '#818cf8';
+
+      // Vòng kiếm khí dưới chân
+      ctx.save();
+      ctx.globalAlpha = isMax ? 0.78 : 0.52;
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 40, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, 40, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Thanh FOCUS trên đầu
+      ctx.save();
+      const bx = f.x - 28, by = f.y - 110;
+      ctx.fillStyle = 'rgba(9,9,11,0.85)';
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
+      ctx.fillRect(bx, by, 56, 7);
+      ctx.fillStyle = isMax ? '#facc15' : (foc >= 40 ? '#818cf8' : '#38bdf8');
+      ctx.fillRect(bx + 1, by + 1, Math.round(54 * (foc / 100)), 5);
+      ctx.strokeRect(bx, by, 56, 7);
+      if (isMax) {
+        ctx.font = '900 9px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('KUKRI MAX', f.x, by - 4);
+      }
+      ctx.restore();
+
+      // Bóng mờ Soru
+      if (f.hlmGhosts) f.hlmGhosts.forEach(g => {
+        ctx.save();
+        ctx.globalAlpha = (g.life / g.maxLife) * 0.52;
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(g.x - 13, g.y - 80, 26, 78);
+        ctx.strokeStyle = g.isMax ? '#facc15' : '#818cf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(g.x - 13, g.y - 80, 26, 78);
+        ctx.restore();
+      });
+
+      // Dấu KHÓA CHÉO chữ X xoay nhẹ trên người đối thủ
+      if (f.hlmMark && f.hlmMark.life > 0) {
+        const mk = f.hlmMark;
+        const a = Math.min(1, mk.life / 20);
+        drawCrossSlash(ctx, mk.x, mk.y, 32, f.animTick * 0.04, a * 0.85, '#818cf8', '#facc15');
+      }
+
+      if (!f.hlmFx) return;
+      f.hlmFx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+
+        if (fx.type === 'arcSlash') {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, fx.flip ? -1 : 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 16 * a);
+          ctx.beginPath(); ctx.arc(0, 0, 58 + prog * 30, -0.95, 0.85); ctx.stroke();
+          ctx.strokeStyle = fx.col || '#818cf8'; ctx.lineWidth = Math.max(1.4, 8.5 * a);
+          ctx.beginPath(); ctx.arc(2, 0, 58 + prog * 30, -0.88, 0.78); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = Math.max(1, 3.2 * a);
+          ctx.beginPath(); ctx.arc(4, 0, 58 + prog * 30, -0.75, 0.65); ctx.stroke();
+        } else if (fx.type === 'spinBlade') {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, 1);
+          drawKukri(ctx, Math.cos(fx.rot) * 46, Math.sin(fx.rot) * 28, fx.rot + 1.2, 1.35, fx.col || '#facc15', true);
+          drawKukri(ctx, -Math.cos(fx.rot) * 46, -Math.sin(fx.rot) * 28, fx.rot + 4.3, 1.35, '#38bdf8', true);
+          drawRingHlm(ctx, 0, 0, 44 + prog * 28, a * 0.75, fx.col || '#818cf8', '#fef08a', false);
+        } else if (fx.type === 'crossDash') {
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#09090b', 18 * a + 3, 20);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#6366f1', 9 * a + 2, 16);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#facc15', 3.5 * a + 1, 12);
+          drawCrossSlash(ctx, fx.x2 + fx.dir * 38, fx.y, 76 + prog * 48, 0, a, fx.isMax ? '#facc15' : '#6366f1', '#ffffff');
+          drawRingHlm(ctx, fx.x2 + fx.dir * 34, GROUND_Y - 2, 42 + prog * 88, a, '#818cf8', '#facc15', true);
+        } else if (fx.type === 'cross') {
+          drawCrossSlash(ctx, fx.x, fx.y, fx.size + prog * 38, fx.rot || 0, a, fx.c1, fx.c2);
+        } else if (fx.type === 'ring') {
+          drawRingHlm(ctx, fx.x, fx.y, fx.r + prog * 80, a, fx.c1, fx.c2, fx.flat);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      // J1: Kukri Ngang nhanh tay
+      attack1: {
+        dur: 10, active: [2, 6], dmg: 11, reach: 144, lunge: 4.8, kbX: 2.0, kbY: -1.8,
+        mpGain: 9, hitstop: 2, shake: 4, next: 'attack2',
+        onStart(f) {
+          f.hlmBonusUsed = 0;
+          f.hlmFocus = Math.min(100, (f.hlmFocus || 0) + 11);
+          pushHlmFx(f, { type: 'arcSlash', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, flip: false, col: '#38bdf8', life: 11, maxLife: 11 });
+        }
+      },
+      // J2: Song Trảm Xoay hất tung
+      attack2: {
+        dur: 12, active: [3, 8], dmg: 14, reach: 154, lunge: 5.4, kbX: 2.4, kbY: -5.2,
+        mpGain: 10, hitstop: 3, shake: 5, next: 'attack3',
+        onStart(f) {
+          f.hlmBonusUsed = 0;
+          f.hlmFocus = Math.min(100, (f.hlmFocus || 0) + 12);
+          pushHlmFx(f, { type: 'arcSlash', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, flip: true, col: '#818cf8', life: 12, maxLife: 12 });
+        }
+      },
+      // J3: Thập Tự Phá Giáp — bổ chéo chữ X, bào MP & gắn dấu KHÓA CHÉO!
+      attack3: {
+        dur: 18, active: [4, 11], dmg: 21, reach: 176, lunge: 6.4, kbX: 6.8, kbY: -6.0,
+        mpGain: 13, hitstop: 6, shake: 9, next: null,
+        onStart(f, opp, api) {
+          f.hlmBonusUsed = 0;
+          f.hlmGuardChipCd = 0;
+          f.hlmFocus = Math.min(100, (f.hlmFocus || 0) + 16);
+          pushHlmFx(f, { type: 'cross', x: f.x + f.facing * 52, y: f.y - 46, size: 68, rot: 0, c1: '#6366f1', c2: '#fef08a', life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#facc15', 14, 6.8);
+          api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#818cf8', 14, 6.6);
+        }
+      },
+
+      // K: KUKRI CROSS — Tốc biến Soru 335px chém chữ X & nổ dấu KHÓA CHÉO!
+      skill1: {
+        dur: 19, active: [3, 12], dmg: 22, reach: 196, lunge: 0, kbX: 5.8, kbY: -6.0,
+        mpCost: 22, mpGain: 8, hitstop: 7, shake: 11, next: 'attack1',
+        label: '⚔️ KUKRI CROSS!!',
+        onStart(f, opp, api) {
+          f.hlmBonusUsed = 0;
+          f.hlmGuardChipCd = 0;
+          f.hlmPopped = false;
+
+          if ((f.hlmFocus || 0) >= 55) {
+            f.hlmFocus = Math.max(0, f.hlmFocus - 25);
+            f.hlmSkill1Boost = true;
+          } else {
+            f.hlmFocus = Math.min(100, (f.hlmFocus || 0) + 13);
+            f.hlmSkill1Boost = false;
+          }
+
+          const oldX = f.x;
+          const dx = opp.x - f.x;
+          const dir = dx >= 0 ? 1 : -1;
+          let targetX = Math.abs(dx) <= 335 ? opp.x - dir * 66 : f.x + dir * 255;
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          for (let i = 0; i < 4; i++) {
+            pushHlmGhost(f, oldX + ((targetX - oldX) * i) / 4, f.y, dir, f.hlmSkill1Boost);
+          }
+
+          f.x = targetX;
+          f.facing = opp.x >= f.x ? 1 : -1;
+          pushHlmFx(f, { type: 'crossDash', x1: oldX, x2: f.x, y: f.y - 48, dir: f.facing, isMax: f.hlmSkill1Boost, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#facc15', 18, 7.4);
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#818cf8', 16, 7.0);
+          api.SFX.dash();
+        }
+      },
+
+      // U: Bão Kukri — Vũ điệu song kiếm xoay liên hoàn 5 hit!
+      skill2: {
+        dur: 26, active: [4, 22], dmg: 6, reach: 210, lunge: 2.4, kbX: 1.2, kbY: -3.6,
+        mpCost: 26, hitstop: 2, shake: 8, multiHit: 5, next: 'attack1',
+        label: '🌀 BÃO KUKRI!!',
+        onStart(f, opp, api) {
+          f.hlmBonusUsed = 0;
+          f.hlmFocus = Math.min(100, (f.hlmFocus || 0) + 14);
+          api.addFloatText(f.x, f.y - 120, '🌀 SONG KIẾM LIÊN TRẢM!!', '#fde047', 14);
+          api.SFX.dash();
+        }
+      },
+
+      // I: SWORD: KUKRI STORM (76 DMG gốc, +13 DMG -7 MP khi FOCUS >= 55 hoặc có dấu KHÓA CHÉO!)
+      ult: { dmg: 76, kbX: 33, kbY: -15, mpCost: 70, ultDuration: 132, hitFrames: [56, 68, 80, 94, 118] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#818cf8'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+
+      // Áo choàng trắng + cầu vai vàng + quân phục Hải Quân xanh đen
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(4, 45, 13, 7); ctx.fillRect(47, 45, 13, 7);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(19, 46, 26, 18);
+      ctx.fillStyle = '#6366f1'; ctx.fillRect(29, 46, 6, 16);
+
+      // Khuôn mặt Helmeppo sắc lạnh sau timeskip
+      ctx.fillStyle = '#f3cbb0'; ctx.fillRect(20, 18, 24, 28);
+      // Tóc vàng rẽ gai đặc trưng
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(14, 27); ctx.lineTo(13, 13); ctx.lineTo(24, 10); ctx.lineTo(32, 6);
+      ctx.lineTo(42, 10); ctx.lineTo(51, 13); ctx.lineTo(50, 27);
+      ctx.lineTo(44, 21); ctx.lineTo(32, 24); ctx.lineTo(20, 21);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Kính đen visor che ngang mắt đầy khí chất SWORD!
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(18, 25, 28, 9, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(254,240,138,0.85)';
+      ctx.fillRect(21, 27, 9, 2.2);
+      ctx.fillRect(34, 27, 9, 2.2);
+
+      // Nụ cười tự tin góc cạnh
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(26, 40); ctx.lineTo(39, 38); ctx.stroke();
+
+      // Mũi lưỡi Kukri vắt chéo góc dưới
+      drawKukri(ctx, 44, 52, -0.7, 0.72, '#38bdf8', false);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick, st = f.state || 'idle';
+      const isMax = (f.hlmFocus || 0) >= 70;
+      const bob = st === 'idle' ? Math.round(Math.sin(t * 0.15) * 2) : (st === 'run' ? Math.abs(Math.round(Math.sin(t * 0.5) * 4)) : 0);
+      const leg = st === 'run' ? Math.round(Math.sin(t * 0.5) * 13) : 0;
+      const wave = Math.round(Math.sin(t * 0.28) * 6);
+
+      // 1. Áo choàng Chính Nghĩa trắng viền vàng Hải Quân
+      ctx.save();
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = isMax ? '#facc15' : '#4f46e5';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-12, -58 + bob);
+      ctx.lineTo(-42 - wave, -10 + bob);
+      ctx.lineTo(-8, -16 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-16, -62 + bob, 12, 6);
+      ctx.restore();
+
+      // 2. Chân & bốt đen sĩ quan
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-9 - leg, -27 + bob, 8, 27);
+      ctx.fillRect(2 + leg, -27 + bob, 8, 27);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-10 - leg, -8 + bob, 10, 8);
+      ctx.fillRect(2 + leg, -8 + bob, 11, 8);
+
+      // 3. Quân phục xanh đen SWORD + đai vàng
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = isMax ? '#facc15' : '#6366f1';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(-12, -59 + bob, 24, 33, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6366f1'; ctx.fillRect(-2.5, -58 + bob, 5, 21);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-12, -31 + bob, 24, 4.5);
+
+      // 4. Đầu tóc vàng rẽ gai & kính visor đen ánh xanh
+      ctx.fillStyle = '#f3cbb0'; ctx.fillRect(-7, -75 + bob, 14, 16);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(-11, -71 + bob); ctx.lineTo(-10, -83 + bob); ctx.lineTo(0, -86 + bob);
+      ctx.lineTo(10, -83 + bob); ctx.lineTo(11, -71 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-2, -71 + bob, 11, 5);
+      ctx.fillStyle = isMax ? '#fef08a' : '#38bdf8'; ctx.fillRect(1, -69.5 + bob, 7, 2);
+
+      // 5. Cặp song kiếm Kukri cong trên hai tay!
+      const slashing = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+      const edgeCol = isMax ? '#fef08a' : '#38bdf8';
+      drawKukri(ctx, -10, -44 + bob, slashing ? -2.4 : 2.35, 1.05, edgeCol, slashing || isMax);
+      drawKukri(ctx, 13, -44 + bob, slashing ? -0.25 : 0.45, 1.15, isMax ? '#facc15' : '#818cf8', slashing || isMax);
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      // CẢNH 1: CẬN MẶT HELMEPPO ĐẨY KÍNH VISOR & BẮT CHÉO SONG KIẾM KUKRI!
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+        g.addColorStop(0, '#4f46e5');
+        g.addColorStop(0.48, '#1e1b4b');
+        g.addColorStop(1, '#020617');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(250,204,21,0.52)', 44);
+
+        // Bóng cặp Kukri khổng lồ bắt chéo sau lưng
+        ctx.save();
+        ctx.globalAlpha = 0.34;
+        drawKukri(ctx, W / 2 - 20, H / 2 + 20, -2.55, 6.2, '#facc15', true);
+        drawKukri(ctx, W / 2 + 20, H / 2 + 20, -0.58, 6.2, '#38bdf8', true);
+        ctx.restore();
+
+        for (let i = 0; i < 10; i++) {
+          drawBolt(ctx, W / 2, H / 2, i % 2 ? 0 : W, 20 + i * 38, i % 2 ? '#facc15' : '#818cf8', 4.6, 24);
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 26); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+        // Vai áo choàng Chính Nghĩa trắng + cầu vai vàng
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-195, 154); ctx.lineTo(-125, 22); ctx.lineTo(125, 22); ctx.lineTo(195, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Khuôn mặt & tóc vàng
+        ctx.fillStyle = '#f3cbb0'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.fillRect(-54, -68, 108, 106); ctx.strokeRect(-54, -68, 108, 106);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.moveTo(-72, -48); ctx.lineTo(-48, -124); ctx.lineTo(0, -92); ctx.lineTo(48, -124); ctx.lineTo(72, -48); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Kính đen visor lóe tia sáng ngang cực ngầu!
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-62, -32, 124, 34, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(254,240,138,0.92)'; ctx.fillRect(-240, -17, 480, 5);
+        // Cặp Kukri bắt chéo trước ngực
+        drawKukri(ctx, -64, 86, -0.58, 3.8, '#38bdf8', true);
+        drawKukri(ctx, 64, 86, -2.56, 3.8, '#facc15', true);
+        ctx.restore();
+
+        ANIME_FX.banner(ctx, W, H, 'SWORD: KUKRI STORM!!', 'THIẾU TÁ HELMEPPO · ĐÔI LƯỠI ĐAO BẢO VỆ TƯƠNG LAI HẢI QUÂN!!', '#fde047', cp);
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME
+      if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#facc15', 'burst'); return; }
+
+      // CẢNH 3: CƠN BÃO NHÁT CHÉM CHỮ X & ĐẠI TRẢM SONG KIẾM!
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = 'rgba(30,27,75,0.74)'; ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 6; i++) {
+          const sx = 120 + ((i * 195 + tick * 17) % (W - 180));
+          const sy = 135 + ((i * 73) % 210);
+          drawCrossSlash(ctx, sx, sy, 85 + (i % 3) * 28, i * 0.4 + sp * 1.6, 0.92, i % 2 ? '#818cf8' : '#38bdf8', '#fef08a');
+        }
+        ANIME_FX.banner(ctx, W, H, 'BÃO SONG KIẾM — TRẢM LIÊN HOÀN!!', 'KHÔNG ĐỂ BẤT KỲ AI ĐỘNG VÀO ĐỒNG ĐỘI', '#facc15', sp);
+      } else {
+        const ep = Math.max(0, (fp - 0.44) / 0.56);
+        const r = 195 + ep * 330;
+        const bg = ctx.createRadialGradient(tx, 250, 20, tx, 250, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.28, '#fef08a');
+        bg.addColorStop(0.60, 'rgba(99,102,241,0.92)');
+        bg.addColorStop(0.86, 'rgba(30,27,75,0.88)');
+        bg.addColorStop(1, 'rgba(9,9,11,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+        drawCrossSlash(ctx, tx, 250, 175 + ep * 160, 0, Math.max(0, 1 - ep * 0.72), '#facc15', '#ffffff');
+        drawRingHlm(ctx, tx, 382, 115 + ep * 460, Math.max(0, 1 - ep), '#818cf8', '#facc15', true);
+        ANIME_FX.debris(ctx, tx, 380, ep, '#facc15', 36);
+        ANIME_FX.banner(ctx, W, H, 'KUKRI STORM — PHÁN QUYẾT!!', 'ĐỘI SWORD HẢI QUÂN · THIẾU TÁ HELMEPPO!!', '#fef08a', 0.5);
+      }
+    }
+  });
+})();
+ // -------------------------------------------------------------------------
+// 59. HELMEPPO V2 (SWORD · SONG KIẾM TÁI TRẢM — ULTI 2 LẦN THEO KHOẢNG CÁCH)
+// -------------------------------------------------------------------------
+(function registerHelmeppoV2() {
+  const BASE_ULT_DMG = 78;
+  const BASE_ULT_COST = 70;
+  const BASE_ULT_KBX = 33;
+  const BASE_ULT_KBY = -15;
+  const ENCORE_WINDOW_TICKS = 300; // ~5 giây sau khi Lượt 1 kết thúc
+  const FULL_FALLOFF_DIST = 420;   // Từ 420px trở lên -> 0 DMG (hụt tầm)
+
+  function calcEncore(dist) {
+    const d = Math.max(0, Math.round(dist || 0));
+    if (d >= FULL_FALLOFF_DIST) {
+      return { dist: d, ratio: 0, dmg: 0, tier: 'ZERO', kbX: 0, kbY: 0 };
+    }
+    const ratio = d <= 100
+      ? 0.80
+      : Math.max(0, 0.80 * (1 - (d - 100) / (FULL_FALLOFF_DIST - 100)));
+    const dmg = Math.round(BASE_ULT_DMG * ratio);
+    if (dmg <= 0) {
+      return { dist: d, ratio: 0, dmg: 0, tier: 'ZERO', kbX: 0, kbY: 0 };
+    }
+    const tier = ratio >= 0.62 ? 'HIGH' : (ratio >= 0.35 ? 'MID' : 'LOW');
+    return {
+      dist: d,
+      ratio,
+      dmg,
+      tier,
+      kbX: Math.round(32 * ratio),
+      kbY: Math.round(-15 * ratio)
+    };
+  }
+
+  function pushFx(f, fx) {
+    if (!f.hlm2Fx) f.hlm2Fx = [];
+    f.hlm2Fx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+  }
+
+  function pushGhost(f, x, y, facing, isMax) {
+    if (!f.hlm2Ghosts) f.hlm2Ghosts = [];
+    f.hlm2Ghosts.push({ x, y, facing, isMax: !!isMax, life: 12, maxLife: 12 });
+  }
+
+  function drawKukri2(ctx, x, y, angle, scale, edgeCol, haki) {
+    const sc = scale || 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(sc, sc);
+
+    ctx.fillStyle = '#09090b';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-10, -2.8, 10, 5.6);
+    ctx.strokeRect(-10, -2.8, 10, 5.6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, -4.8, 3, 9.6);
+
+    ctx.fillStyle = haki ? '#09090b' : '#e2e8f0';
+    ctx.strokeStyle = edgeCol || '#22d3ee';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(3, -3.4);
+    ctx.quadraticCurveTo(15, -7.2, 29, 4.8);
+    ctx.quadraticCurveTo(17, 12.2, 10.5, 4.4);
+    ctx.lineTo(3, 3.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = edgeCol || '#fef08a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(5.5, -1.8);
+    ctx.quadraticCurveTo(16, -4.2, 26.5, 4.2);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawCross2(ctx, cx, cy, size, rot, a, c1, c2) {
+    const s = Math.max(12, size);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+
+    for (const ang of [-Math.PI / 4, Math.PI / 4]) {
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = Math.max(2, 17 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s, 0);
+      ctx.quadraticCurveTo(0, -s * 0.14, s, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = c1 || '#6366f1';
+      ctx.lineWidth = Math.max(1.4, 9 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.94, 0);
+      ctx.quadraticCurveTo(0, -s * 0.12, s * 0.94, 0);
+      ctx.stroke();
+
+      ctx.strokeStyle = c2 || '#fef08a';
+      ctx.lineWidth = Math.max(1, 3.4 * a);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.84, 0);
+      ctx.quadraticCurveTo(0, -s * 0.08, s * 0.84, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawRing2(ctx, cx, cy, r, a, c1, c2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 14 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = c1 || '#6366f1';
+    ctx.lineWidth = Math.max(1.4, 6.8 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = c2 || '#22d3ee';
+    ctx.lineWidth = Math.max(1, 2.8 * a);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function resetUltConfig(ultCfg) {
+    ultCfg.mpCost = BASE_ULT_COST;
+    ultCfg.dmg = BASE_ULT_DMG;
+    ultCfg.kbX = BASE_ULT_KBX;
+    ultCfg.kbY = BASE_ULT_KBY;
+  }
+
+  const def = {
+    name: 'HELMEPPO V2 (TÁI TRẢM)',
+    shortName: 'HELMEPPO V2',
+    role: 'SWORD · Ulti 2 Lần Theo Khoảng Cách',
+    themeColor: '#4338ca',
+    secondaryColor: '#22d3ee',
+    speed: 8.0, jumpForce: 16.0, maxHp: 154,
+    skillLabels: { k: '⚡ KUKRI BLINK', u: '🌀 VŨ BÃO', i: '⚔️ TÁI TRẢM X2' },
+    ultMeta: {
+      title: 'KUKRI ECLIPSE: SONG THỨC!!',
+      shortTitle: 'Song Kiếm Tái Trảm',
+      subtitle: 'HELMEPPO V2 · TÁI TRẢM LƯỢT 2 (0 MP — GIẢM THEO KHOẢNG CÁCH)',
+      bg1: '#1e1b4b', bg2: '#0e7490'
+    },
+
+    onTick(f, opp, api) {
+      const maxHp = f.maxHp || 154;
+      const st = f.state || 'idle';
+      const ultCfg = def.moves.ult;
+
+      // Khởi tạo sạch đầu trận
+      if (f.animTick <= 1 || typeof f.hlm2Focus !== 'number') {
+        f.hlm2Focus = 35;
+        f.hlm2Mark = null;
+        f.hlm2Popped = false;
+        f.hlm2PrevOppHp = opp.hp || 0;
+        f.hlm2PrevSelfHp = f.hp || maxHp;
+        f.hlm2ParryCd = 0;
+        f.hlm2GuardChipCd = 0;
+        f.hlm2BonusUsed = 0;
+        f.hlm2Skill1Boost = false;
+        f.hlm2UltBoost = false;
+        f.hlm2UltReady = 0;
+        f.hlm2UltStage = 0;
+        f.hlm2Stage1MaxTick = 0;
+        f.hlm2LockedEnc = null;
+        f.hlm2LiveEnc = null;
+        f.hlm2Stage2StartOppHp = opp.hp || 0;
+        f.hlm2PrevState = st;
+        f.hlm2OppX = opp.x;
+        f.hlm2OppY = opp.y;
+        resetUltConfig(ultCfg);
+      }
+
+      // Phát hiện sang hiệp mới -> xóa cửa sổ Tái Trảm và trả lại cấu hình gốc
+      if ((opp.hp || 0) > f.hlm2PrevOppHp + 20 || (f.hp || 0) > f.hlm2PrevSelfHp + 30) {
+        f.hlm2Focus = 35;
+        f.hlm2Mark = null;
+        f.hlm2Popped = false;
+        f.hlm2UltBoost = false;
+        f.hlm2UltReady = 0;
+        f.hlm2UltStage = 0;
+        f.hlm2Stage1MaxTick = 0;
+        f.hlm2LockedEnc = null;
+        f.hlm2LiveEnc = null;
+        resetUltConfig(ultCfg);
+      }
+
+      f.hlm2OppX = opp.x;
+      f.hlm2OppY = opp.y;
+
+      if (f.hlm2ParryCd > 0) f.hlm2ParryCd--;
+      if (f.hlm2GuardChipCd > 0) f.hlm2GuardChipCd--;
+
+      const enteringUlt = f.hlm2PrevState !== 'ult' && st === 'ult';
+      const exitingUlt = f.hlm2PrevState === 'ult' && st !== 'ult';
+
+      // =================================================================
+      // QUẢN LÝ CƠ CHẾ ULTI 2 LẦN LIÊN TỤC (LƯỢT 2 KHÔNG CẦN 70 MP)
+      // =================================================================
+      if (enteringUlt) {
+        if (f.hlm2UltReady > 0) {
+          // BẮT ĐẦU LƯỢT 2 (TÁI TRẢM)
+          const enc = calcEncore(Math.abs(opp.x - f.x));
+          f.hlm2UltStage = 2;
+          f.hlm2UltReady = 0;
+          f.hlm2LockedEnc = enc;
+          f.hlm2LiveEnc = null;
+          f.hlm2Stage2StartOppHp = opp.hp || 0;
+          f.hlm2UltBoost = false;
+
+          ultCfg.mpCost = 0;
+          ultCfg.dmg = enc.dmg;
+          ultCfg.kbX = enc.kbX;
+          ultCfg.kbY = enc.kbY;
+
+          if (enc.tier === 'ZERO') {
+            api.addFloatText(f.x, f.y - 134, `✖️ QUÁ TẦM (${enc.dist}px) — 0 DMG!!`, '#f87171', 15);
+          } else {
+            api.addFloatText(
+              f.x, f.y - 134,
+              `⚔️ LƯỢT 2 (${Math.round(enc.ratio * 100)}%) — ${enc.dmg} DMG!`,
+              enc.tier === 'HIGH' ? '#fef08a' : (enc.tier === 'MID' ? '#67e8f9' : '#fdba74'),
+              15
+            );
+          }
+        } else {
+          // BẮT ĐẦU LƯỢT 1 (GỐC)
+          f.hlm2UltStage = 1;
+          f.hlm2Stage1MaxTick = 0;
+          f.hlm2LockedEnc = null;
+          resetUltConfig(ultCfg);
+          f.hlm2UltBoost = f.hlm2Focus >= 55 || !!(f.hlm2Mark && f.hlm2Mark.life > 0);
+          if (f.hlm2UltBoost) {
+            f.hlm2Focus = Math.max(0, f.hlm2Focus - 25);
+            api.addFloatText(f.x, f.y - 128, '⚔️ KUKRI ECLIPSE — LƯỢT 1 CỰC ĐẠI!!', '#fde047', 14);
+          }
+        }
+      }
+
+      if (exitingUlt) {
+        if (f.hlm2UltStage === 1) {
+          // Lượt 1 vừa xong -> mở cửa sổ Lượt 2 (nếu cả 2 còn sống)
+          const canOpenEncore =
+            f.hlm2Stage1MaxTick >= 30 &&
+            f.hp > 0 && opp.hp > 0 &&
+            st !== 'ko' && st !== 'dead' &&
+            opp.state !== 'ko' && opp.state !== 'dead';
+
+          f.hlm2UltStage = 0;
+          f.hlm2Stage1MaxTick = 0;
+
+          if (canOpenEncore) {
+            f.hlm2UltReady = ENCORE_WINDOW_TICKS;
+            const liveEnc = calcEncore(Math.abs(opp.x - f.x));
+            f.hlm2LiveEnc = liveEnc;
+            ultCfg.mpCost = 0;
+            ultCfg.dmg = liveEnc.dmg;
+            ultCfg.kbX = liveEnc.kbX;
+            ultCfg.kbY = liveEnc.kbY;
+            api.spawnParticles(f.x, f.y - 48, '#22d3ee', 18, 7.2);
+            api.spawnParticles(f.x, f.y - 48, '#facc15', 14, 6.4);
+            api.addFloatText(f.x, f.y - 134, '⚡ [I] TÁI TRẢM LƯỢT 2 MỞ (0 MP)!', '#67e8f9', 15);
+          } else {
+            f.hlm2UltReady = 0;
+            f.hlm2LiveEnc = null;
+            resetUltConfig(ultCfg);
+          }
+        } else if (f.hlm2UltStage === 2) {
+          // Lượt 2 vừa kết thúc -> khóa lại, trả về 70 MP bình thường
+          f.hlm2UltStage = 0;
+          f.hlm2UltReady = 0;
+          f.hlm2LockedEnc = null;
+          f.hlm2LiveEnc = null;
+          resetUltConfig(ultCfg);
+        }
+      }
+
+      // Khi đang nằm trong cửa sổ chờ Lượt 2 -> cập nhật live khoảng cách & MP=0
+      if (f.hlm2UltReady > 0 && st !== 'ult') {
+        if (f.hp <= 0 || st === 'ko' || st === 'dead' || opp.hp <= 0 || opp.state === 'ko' || opp.state === 'dead') {
+          f.hlm2UltReady = 0;
+          f.hlm2LiveEnc = null;
+          resetUltConfig(ultCfg);
+        } else {
+          f.hlm2UltReady--;
+          const liveEnc = calcEncore(Math.abs(opp.x - f.x));
+          f.hlm2LiveEnc = liveEnc;
+          ultCfg.mpCost = 0;
+          ultCfg.dmg = liveEnc.dmg;
+          ultCfg.kbX = liveEnc.kbX;
+          ultCfg.kbY = liveEnc.kbY;
+
+          if (f.hlm2UltReady === 0) {
+            f.hlm2LiveEnc = null;
+            resetUltConfig(ultCfg);
+            api.addFloatText(f.x, f.y - 126, '⌛ HẾT HẠN TÁI TRẢM', '#cbd5e1', 12);
+          }
+        }
+      }
+
+      // Xử lý từng frame khi đang trong trạng thái Ulti
+      if (st === 'ult') {
+        if (f.hlm2UltStage === 1) {
+          f.hlm2Stage1MaxTick = Math.max(f.hlm2Stage1MaxTick || 0, f.stateTick || 0);
+          if (f.stateTick === 112 && f.hlm2UltBoost && opp.hp > 1) {
+            opp.hp = Math.max(1, opp.hp - 14);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 7);
+            f.hlm2PrevOppHp = opp.hp;
+            api.spawnParticles(opp.x, opp.y - 48, '#facc15', 22, 8.2);
+            api.spawnParticles(opp.x, opp.y - 48, '#22d3ee', 18, 7.6);
+            api.addFloatText(opp.x, opp.y - 130, '✖️ +14 DMG LƯỢT 1!! -7 MP', '#fef08a', 15);
+          }
+        } else if (f.hlm2UltStage === 2 && f.hlm2LockedEnc) {
+          const enc = f.hlm2LockedEnc;
+          if (enc.dmg <= 0) {
+            // Đảm bảo tuyệt đối 0 DMG & không đẩy lùi nếu engine có min 1 DMG hoặc cache dmg cũ
+            if (opp.hp < f.hlm2Stage2StartOppHp) opp.hp = f.hlm2Stage2StartOppHp;
+            if (f.stateTick >= 55 && f.stateTick <= 122) {
+              opp.vx *= 0.2;
+            }
+            if (f.stateTick === 116) {
+              api.spawnParticles(opp.x, opp.y - 46, '#94a3b8', 10, 3.6);
+              api.addFloatText(opp.x, opp.y - 122, '💨 HỤT TẦM — 0 DMG!', '#f87171', 15);
+            }
+          } else {
+            // Giới hạn sát thương tối đa không vượt quá mức đã giảm theo khoảng cách (phòng engine cache 78 DMG)
+            const floorHp = Math.max(0, f.hlm2Stage2StartOppHp - enc.dmg);
+            if (opp.hp < floorHp) opp.hp = floorHp;
+            if (f.stateTick === 116) {
+              api.spawnParticles(opp.x, opp.y - 46, enc.tier === 'HIGH' ? '#facc15' : '#22d3ee', 14, 6.2);
+              api.addFloatText(
+                opp.x, opp.y - 124,
+                `⚔️ TÁI TRẢM ${Math.round(enc.ratio * 100)}% (${enc.dmg} DMG)`,
+                enc.tier === 'HIGH' ? '#fef08a' : (enc.tier === 'MID' ? '#67e8f9' : '#fdba74'),
+                13
+              );
+            }
+          }
+        }
+      }
+
+      // =================================================================
+      // NỘI TẠI FOCUS, PHẢN KIẾM & BỘ CHIÊU SONG KIẾM V2
+      // =================================================================
+      const lowHp = f.hp < maxHp * 0.55;
+      const isMax = f.hlm2Focus >= 70;
+
+      if (f.hp > 0 && st !== 'ko' && st !== 'dead' && f.animTick % (lowHp ? 16 : 26) === 0) {
+        f.hlm2Focus = Math.min(100, f.hlm2Focus + 1);
+      }
+
+      // 1. Nội tại HAKI PHẢN KIẾM: FOCUS >= 40 đỡ nhẹ 3 DMG đòn thường <= 22 DMG
+      if (
+        f.hp > 0 && f.hp < f.hlm2PrevSelfHp &&
+        f.hlm2PrevSelfHp - f.hp <= 22 &&
+        f.hlm2ParryCd <= 0 && f.hlm2Focus >= 40
+      ) {
+        f.hp = Math.min(maxHp, f.hp + 3);
+        f.hlm2Focus = Math.max(0, f.hlm2Focus - 6);
+        f.hlm2ParryCd = 125;
+        pushFx(f, { type: 'cross', x: f.x + f.facing * 24, y: f.y - 48, size: 46, rot: 0, c1: '#22d3ee', c2: '#fef08a', life: 13, maxLife: 13 });
+        api.spawnParticles(f.x + f.facing * 20, f.y - 48, '#22d3ee', 10, 5.4);
+        api.addFloatText(f.x, f.y - 122, '⚔️ PHẢN KIẾM V2!', '#67e8f9', 11);
+      }
+
+      // 2. Tia lửa ánh thép lam-tím-vàng (dày hơn khi sẵn sàng Lượt 2)
+      if (f.animTick % (f.hlm2UltReady > 0 || isMax ? 3 : 7) === 0) {
+        const col = f.hlm2UltReady > 0
+          ? (Math.random() < 0.5 ? '#22d3ee' : '#facc15')
+          : (Math.random() < 0.45 ? '#818cf8' : (Math.random() < 0.72 ? '#facc15' : '#22d3ee'));
+        api.spawnParticles(
+          f.x + (Math.random() - 0.5) * (isMax || f.hlm2UltReady > 0 ? 58 : 38),
+          f.y - 24 - Math.random() * 58,
+          col,
+          isMax || f.hlm2UltReady > 0 ? 2 : 1,
+          isMax || f.hlm2UltReady > 0 ? 4.0 : 2.5
+        );
+      }
+
+      // 3. Lướt (L): Tốc biến Soru bóng mờ
+      if (st === 'dash' && f.stateTick % 2 === 0) {
+        pushGhost(f, f.x, f.y, f.facing, isMax || f.hlm2UltReady > 0);
+        api.spawnParticles(f.x - f.facing * 16, f.y - 34, f.hlm2UltReady > 0 ? '#22d3ee' : '#818cf8', 3, 4.9);
+      }
+
+      // 4. Chiêu U (Vũ Bão Kukri): Hút 225px, 6 hit kéo sát địch cho Lượt 2!
+      if (st === 'skill2' && f.stateTick >= 4 && f.stateTick <= 23) {
+        const dx = opp.x - (f.x + f.facing * 52);
+        if (Math.abs(opp.x - f.x) < 225 && opp.state !== 'guard') {
+          opp.x -= Math.sign(dx) * Math.min(Math.abs(dx) * 0.25, 6.0);
+          opp.x = Math.max(48, Math.min(api.W - 48, opp.x));
+        }
+        if (f.stateTick % 4 === 0) {
+          pushFx(f, {
+            type: 'spinBlade',
+            x: f.x + f.facing * 26,
+            y: f.y - 46 + (Math.random() - 0.5) * 28,
+            dir: f.facing,
+            rot: f.stateTick * 0.78,
+            col: Math.random() < 0.5 ? '#22d3ee' : '#818cf8',
+            life: 11, maxLife: 11
+          });
+          api.spawnParticles(f.x + (Math.random() - 0.5) * 94, f.y - 46, '#facc15', 4, 5.8);
+        }
+      }
+
+      // 5. Bào 2 MP khi địch đỡ J3 hoặc K
+      if (
+        opp.state === 'guard' && f.hlm2GuardChipCd <= 0 &&
+        (st === 'attack3' || st === 'skill1') &&
+        Math.abs(opp.x - f.x) < 200 && f.stateTick >= 3 && f.stateTick <= 11
+      ) {
+        f.hlm2GuardChipCd = 16;
+        if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - 2);
+        pushFx(f, { type: 'ring', x: (f.x + opp.x) / 2, y: opp.y - 48, r: 34, c1: '#22d3ee', c2: '#facc15', flat: false, life: 12, maxLife: 12 });
+        api.addFloatText(opp.x, opp.y - 114, '⚔️ PHÁ GIÁP -2 MP', '#67e8f9', 11);
+      }
+
+      // 6. Xác nhận trúng đòn thường/skill -> nổ dấu KHÓA CHÉO / bonus KUKRI MAX
+      if (
+        (opp.hp || 0) < f.hlm2PrevOppHp &&
+        f.hlm2PrevOppHp - (opp.hp || 0) < 48 &&
+        (st.startsWith('attack') || st === 'skill1' || st === 'skill2')
+      ) {
+        const maxBonus = st === 'skill2' ? 2 : 1;
+        if (f.hlm2BonusUsed < maxBonus) {
+          f.hlm2BonusUsed++;
+          if (st === 'skill1' && !f.hlm2Popped && f.hlm2Mark && f.hlm2Mark.life > 0) {
+            f.hlm2Popped = true;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 9);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 7);
+            pushFx(f, { type: 'cross', x: opp.x, y: opp.y - 46, size: 82, rot: 0, c1: '#22d3ee', c2: '#fef08a', life: 16, maxLife: 16 });
+            api.spawnParticles(opp.x, opp.y - 46, '#22d3ee', 18, 7.6);
+            api.addFloatText(opp.x, opp.y - 128, '✖️ KHÓA CHÉO V2!! +9 DMG -7 MP', '#67e8f9', 14);
+          }
+          if (st === 'skill1' && f.hlm2Skill1Boost) {
+            f.hlm2Skill1Boost = false;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 6);
+            api.addFloatText(opp.x, opp.y - 146, '⚡ XUYÊN TRẢM!! +6 DMG', '#fde047', 13);
+          } else if (isMax && st !== 'skill1') {
+            const extra = st === 'attack3' ? 5 : (st === 'skill2' ? 2 : 4);
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - extra);
+            api.spawnParticles(opp.x, opp.y - 46, '#facc15', 10, 5.8);
+            api.addFloatText(opp.x, opp.y - 116, `⚔️ KUKRI V2! +${extra} DMG`, '#fef08a', 12);
+          }
+        }
+
+        if (st === 'attack3' || st === 'skill1' || st === 'skill2') {
+          f.hlm2Mark = { x: opp.x, y: opp.y - 44, life: 132 };
+        }
+      }
+
+      f.hlm2PrevState = st;
+      f.hlm2PrevOppHp = opp.hp || 0;
+      f.hlm2PrevSelfHp = f.hp || 0;
+
+      if (f.hlm2Mark && f.hlm2Mark.life > 0) {
+        f.hlm2Mark.life--;
+        f.hlm2Mark.x = opp.x;
+        f.hlm2Mark.y = opp.y - 44;
+        if (opp.state !== 'guard') opp.vx *= 0.66;
+        if (f.hlm2Mark.life % 10 === 0) {
+          api.spawnParticles(opp.x + (Math.random() - 0.5) * 30, opp.y - 34, Math.random() < 0.5 ? '#22d3ee' : '#facc15', 2, 2.6);
+        }
+      }
+
+      if (f.hlm2Ghosts && f.hlm2Ghosts.length) {
+        for (let i = f.hlm2Ghosts.length - 1; i >= 0; i--) {
+          f.hlm2Ghosts[i].life--;
+          if (f.hlm2Ghosts[i].life <= 0) f.hlm2Ghosts.splice(i, 1);
+        }
+      }
+      if (f.hlm2Fx && f.hlm2Fx.length) {
+        for (let i = f.hlm2Fx.length - 1; i >= 0; i--) {
+          f.hlm2Fx[i].life--;
+          if (f.hlm2Fx[i].life <= 0) f.hlm2Fx.splice(i, 1);
+        }
+      }
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      const foc = f.hlm2Focus || 0;
+      const isMax = foc >= 70;
+      const encoreReady = (f.hlm2UltReady || 0) > 0;
+      const accent = encoreReady ? '#22d3ee' : (isMax ? '#facc15' : '#818cf8');
+
+      // Vòng kiếm khí dưới chân
+      ctx.save();
+      ctx.globalAlpha = encoreReady ? 0.88 : (isMax ? 0.78 : 0.52);
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, encoreReady ? 46 : 40, 10, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(f.x, GROUND_Y - 2, encoreReady ? 46 : 40, 10, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Thanh FOCUS trên đầu
+      ctx.save();
+      const bx = f.x - 28, by = f.y - 110;
+      ctx.fillStyle = 'rgba(9,9,11,0.86)';
+      ctx.strokeStyle = accent; ctx.lineWidth = 1.4;
+      ctx.fillRect(bx, by, 56, 7);
+      ctx.fillStyle = isMax ? '#facc15' : (foc >= 40 ? '#818cf8' : '#22d3ee');
+      ctx.fillRect(bx + 1, by + 1, Math.round(54 * (foc / 100)), 5);
+      ctx.strokeRect(bx, by, 56, 7);
+
+      // Thanh đếm ngược cửa sổ LƯỢT 2 (TÁI TRẢM 0 MP)
+      if (encoreReady) {
+        const ratioT = Math.max(0, Math.min(1, f.hlm2UltReady / ENCORE_WINDOW_TICKS));
+        ctx.fillStyle = 'rgba(9,9,11,0.9)';
+        ctx.fillRect(bx, by - 10, 56, 6);
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(bx + 1, by - 9, Math.round(54 * ratioT), 4);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx, by - 10, 56, 6);
+
+        ctx.font = '900 9px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('[I] LƯỢT 2 · 0 MP', f.x, by - 14);
+      } else if (isMax) {
+        ctx.font = '900 9px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('KUKRI MAX', f.x, by - 4);
+      }
+      ctx.restore();
+
+      // Vạch đo khoảng cách live & dự báo sát thương Lượt 2!
+      if (encoreReady && f.hlm2LiveEnc && typeof f.hlm2OppX === 'number') {
+        const enc = f.hlm2LiveEnc;
+        const lineCol = enc.tier === 'HIGH' ? '#facc15'
+          : (enc.tier === 'MID' ? '#22d3ee'
+          : (enc.tier === 'LOW' ? '#fb923c' : '#ef4444'));
+        const mx = (f.x + f.hlm2OppX) / 2;
+        const ly = f.y - 48;
+
+        ctx.save();
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(f.x, ly);
+        ctx.lineTo(f.hlm2OppX, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const label = enc.tier === 'ZERO'
+          ? `HỤT! ${enc.dist}px · 0 DMG`
+          : `${enc.dmg} DMG (${Math.round(enc.ratio * 100)}%) · ${enc.dist}px`;
+        ctx.font = '900 10px Arial Black, sans-serif';
+        const tw = ctx.measureText(label).width + 12;
+        ctx.fillStyle = 'rgba(9,9,11,0.88)';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(mx - tw / 2, ly - 18, tw, 15);
+        ctx.strokeRect(mx - tw / 2, ly - 18, tw, 15);
+        ctx.fillStyle = lineCol;
+        ctx.textAlign = 'center';
+        ctx.fillText(label, mx, ly - 7);
+        ctx.restore();
+      }
+
+      if (f.hlm2Ghosts) f.hlm2Ghosts.forEach(g => {
+        ctx.save();
+        ctx.globalAlpha = (g.life / g.maxLife) * 0.54;
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(g.x - 13, g.y - 80, 26, 78);
+        ctx.strokeStyle = g.isMax ? '#22d3ee' : '#818cf8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(g.x - 13, g.y - 80, 26, 78);
+        ctx.restore();
+      });
+
+      if (f.hlm2Mark && f.hlm2Mark.life > 0) {
+        const mk = f.hlm2Mark;
+        drawCross2(ctx, mk.x, mk.y, 34, f.animTick * 0.05, Math.min(1, mk.life / 20) * 0.88, '#22d3ee', '#facc15');
+      }
+
+      if (!f.hlm2Fx) return;
+      f.hlm2Fx.forEach(fx => {
+        const a = fx.life / fx.maxLife;
+        const prog = 1 - a;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+
+        if (fx.type === 'arcSlash') {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, fx.flip ? -1 : 1);
+          ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 16 * a);
+          ctx.beginPath(); ctx.arc(0, 0, 60 + prog * 30, -0.95, 0.85); ctx.stroke();
+          ctx.strokeStyle = fx.col || '#22d3ee'; ctx.lineWidth = Math.max(1.4, 8.5 * a);
+          ctx.beginPath(); ctx.arc(2, 0, 60 + prog * 30, -0.88, 0.78); ctx.stroke();
+          ctx.strokeStyle = '#fef08a'; ctx.lineWidth = Math.max(1, 3.2 * a);
+          ctx.beginPath(); ctx.arc(4, 0, 60 + prog * 30, -0.75, 0.65); ctx.stroke();
+        } else if (fx.type === 'spinBlade') {
+          ctx.translate(fx.x, fx.y);
+          ctx.scale(fx.dir, 1);
+          drawKukri2(ctx, Math.cos(fx.rot) * 48, Math.sin(fx.rot) * 28, fx.rot + 1.2, 1.38, fx.col || '#facc15', true);
+          drawKukri2(ctx, -Math.cos(fx.rot) * 48, -Math.sin(fx.rot) * 28, fx.rot + 4.3, 1.38, '#22d3ee', true);
+          drawRing2(ctx, 0, 0, 46 + prog * 28, a * 0.75, fx.col || '#6366f1', '#fef08a', false);
+        } else if (fx.type === 'crossDash') {
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#09090b', 19 * a + 3, 22);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#22d3ee', 10 * a + 2, 17);
+          drawBolt(ctx, fx.x1, fx.y, fx.x2, fx.y, '#facc15', 3.5 * a + 1, 13);
+          drawCross2(ctx, fx.x2 + fx.dir * 38, fx.y, 80 + prog * 50, 0, a, fx.isMax ? '#facc15' : '#22d3ee', '#ffffff');
+          drawRing2(ctx, fx.x2 + fx.dir * 34, GROUND_Y - 2, 44 + prog * 92, a, '#6366f1', '#22d3ee', true);
+        } else if (fx.type === 'cross') {
+          drawCross2(ctx, fx.x, fx.y, fx.size + prog * 38, fx.rot || 0, a, fx.c1, fx.c2);
+        } else if (fx.type === 'ring') {
+          drawRing2(ctx, fx.x, fx.y, fx.r + prog * 80, a, fx.c1, fx.c2, fx.flat);
+        }
+        ctx.restore();
+      });
+    },
+
+    moves: {
+      attack1: {
+        dur: 9, active: [2, 6], dmg: 12, reach: 150, lunge: 5.2, kbX: 2.0, kbY: -1.8,
+        mpGain: 10, hitstop: 2, shake: 4, next: 'attack2',
+        onStart(f) {
+          f.hlm2BonusUsed = 0;
+          f.hlm2Focus = Math.min(100, (f.hlm2Focus || 0) + 11);
+          pushFx(f, { type: 'arcSlash', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, flip: false, col: '#22d3ee', life: 11, maxLife: 11 });
+        }
+      },
+      attack2: {
+        dur: 12, active: [3, 8], dmg: 15, reach: 162, lunge: 5.6, kbX: 2.4, kbY: -5.2,
+        mpGain: 11, hitstop: 3, shake: 5, next: 'attack3',
+        onStart(f) {
+          f.hlm2BonusUsed = 0;
+          f.hlm2Focus = Math.min(100, (f.hlm2Focus || 0) + 12);
+          pushFx(f, { type: 'arcSlash', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, flip: true, col: '#818cf8', life: 12, maxLife: 12 });
+        }
+      },
+      attack3: {
+        dur: 17, active: [4, 11], dmg: 22, reach: 184, lunge: 6.6, kbX: 6.6, kbY: -5.8,
+        mpGain: 14, hitstop: 6, shake: 9, next: null,
+        onStart(f, opp, api) {
+          f.hlm2BonusUsed = 0;
+          f.hlm2GuardChipCd = 0;
+          f.hlm2Focus = Math.min(100, (f.hlm2Focus || 0) + 16);
+          pushFx(f, { type: 'cross', x: f.x + f.facing * 52, y: f.y - 46, size: 72, rot: 0, c1: '#22d3ee', c2: '#fef08a', life: 16, maxLife: 16 });
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#22d3ee', 14, 6.8);
+          api.spawnParticles(f.x + f.facing * 66, f.y - 46, '#facc15', 14, 6.6);
+        }
+      },
+
+      // K: KUKRI BLINK — Tốc biến Soru 355px để áp sát tung Lượt 2 sát thân!
+      skill1: {
+        dur: 18, active: [3, 12], dmg: 23, reach: 200, lunge: 0, kbX: 4.8, kbY: -5.6,
+        mpCost: 22, mpGain: 9, hitstop: 7, shake: 11, next: 'attack1',
+        label: '⚡ KUKRI BLINK!!',
+        onStart(f, opp, api) {
+          f.hlm2BonusUsed = 0;
+          f.hlm2GuardChipCd = 0;
+          f.hlm2Popped = false;
+
+          if ((f.hlm2Focus || 0) >= 55) {
+            f.hlm2Focus = Math.max(0, f.hlm2Focus - 25);
+            f.hlm2Skill1Boost = true;
+          } else {
+            f.hlm2Focus = Math.min(100, (f.hlm2Focus || 0) + 13);
+            f.hlm2Skill1Boost = false;
+          }
+
+          const oldX = f.x;
+          const dx = opp.x - f.x;
+          const dir = dx >= 0 ? 1 : -1;
+          let targetX = Math.abs(dx) <= 355 ? opp.x - dir * 64 : f.x + dir * 270;
+          targetX = Math.max(48, Math.min(api.W - 48, targetX));
+
+          for (let i = 0; i < 4; i++) {
+            pushGhost(f, oldX + ((targetX - oldX) * i) / 4, f.y, dir, f.hlm2Skill1Boost);
+          }
+
+          f.x = targetX;
+          f.facing = opp.x >= f.x ? 1 : -1;
+          pushFx(f, { type: 'crossDash', x1: oldX, x2: f.x, y: f.y - 48, dir: f.facing, isMax: f.hlm2Skill1Boost, life: 19, maxLife: 19 });
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#22d3ee', 18, 7.6);
+          api.spawnParticles(f.x + f.facing * 48, f.y - 48, '#facc15', 16, 7.0);
+          api.SFX.dash();
+        }
+      },
+
+      // U: Vũ Bão Kukri — kéo địch 225px, 6 hit!
+      skill2: {
+        dur: 25, active: [4, 22], dmg: 5, reach: 225, lunge: 2.6, kbX: 1.0, kbY: -3.4,
+        mpCost: 26, hitstop: 2, shake: 8, multiHit: 6, next: 'attack1',
+        label: '🌀 VŨ BÃO KUKRI!!',
+        onStart(f, opp, api) {
+          f.hlm2BonusUsed = 0;
+          f.hlm2Focus = Math.min(100, (f.hlm2Focus || 0) + 15);
+          api.addFloatText(f.x, f.y - 122, '🌀 VŨ BÃO SONG KIẾM V2!!', '#67e8f9', 14);
+          api.SFX.dash();
+        }
+      },
+
+      // I: SONG THỨC: KUKRI ECLIPSE (Lượt 1: 78 DMG, 70 MP · Lượt 2: 0 MP, giảm theo khoảng cách -> 0 DMG)
+      ult: { dmg: BASE_ULT_DMG, kbX: BASE_ULT_KBX, kbY: BASE_ULT_KBY, mpCost: BASE_ULT_COST, ultDuration: 132, hitFrames: [56, 68, 80, 94, 118] }
+    },
+
+    drawPortrait(ctx) {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(32, 32, 25, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(4, 45, 14, 7); ctx.fillRect(46, 45, 14, 7);
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(19, 46, 26, 18);
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(29, 46, 6, 16);
+
+      ctx.fillStyle = '#f3cbb0'; ctx.fillRect(20, 18, 24, 28);
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(13, 27); ctx.lineTo(12, 12); ctx.lineTo(24, 9); ctx.lineTo(32, 5);
+      ctx.lineTo(42, 9); ctx.lineTo(52, 12); ctx.lineTo(51, 27);
+      ctx.lineTo(44, 21); ctx.lineTo(32, 24); ctx.lineTo(20, 21);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Kính visor V2 rực sáng lam-vàng
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.roundRect(17, 25, 30, 9.5, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(20, 27.5, 10, 2.2);
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(34, 27.5, 10, 2.2);
+
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(26, 40); ctx.lineTo(39, 38); ctx.stroke();
+      drawKukri2(ctx, 43, 52, -0.7, 0.72, '#22d3ee', true);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick, st = f.state || 'idle';
+      const isMax = (f.hlm2Focus || 0) >= 70 || (f.hlm2UltReady || 0) > 0;
+      const bob = st === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : (st === 'run' ? Math.abs(Math.round(Math.sin(t * 0.52) * 4)) : 0);
+      const leg = st === 'run' ? Math.round(Math.sin(t * 0.52) * 14) : 0;
+      const wave = Math.round(Math.sin(t * 0.3) * 7);
+
+      // Áo choàng Chính Nghĩa viền vàng-lam nổi bật
+      ctx.save();
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = isMax ? '#22d3ee' : '#4338ca';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-12, -59 + bob);
+      ctx.lineTo(-44 - wave, -9 + bob);
+      ctx.lineTo(-8, -15 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-17, -63 + bob, 13, 6.5);
+      ctx.restore();
+
+      ctx.fillStyle = '#1e1b4b';
+      ctx.fillRect(-9 - leg, -27 + bob, 8, 27);
+      ctx.fillRect(2 + leg, -27 + bob, 8, 27);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-10 - leg, -8 + bob, 10, 8);
+      ctx.fillRect(2 + leg, -8 + bob, 11, 8);
+
+      ctx.fillStyle = '#1e1b4b';
+      ctx.strokeStyle = isMax ? '#facc15' : '#22d3ee';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.roundRect(-12, -59 + bob, 24, 33, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(-2.5, -58 + bob, 5, 21);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-12, -31 + bob, 24, 4.5);
+
+      ctx.fillStyle = '#f3cbb0'; ctx.fillRect(-7, -75 + bob, 14, 16);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(-11, -71 + bob); ctx.lineTo(-10, -84 + bob); ctx.lineTo(0, -87 + bob);
+      ctx.lineTo(10, -84 + bob); ctx.lineTo(11, -71 + bob);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#09090b'; ctx.fillRect(-2, -71 + bob, 11, 5);
+      ctx.fillStyle = isMax ? '#22d3ee' : '#fef08a'; ctx.fillRect(1, -69.5 + bob, 7.5, 2.2);
+
+      const slashing = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+      drawKukri2(ctx, -10, -44 + bob, slashing ? -2.4 : 2.35, 1.08, '#22d3ee', slashing || isMax);
+      drawKukri2(ctx, 13, -44 + bob, slashing ? -0.22 : 0.42, 1.18, isMax ? '#facc15' : '#818cf8', slashing || isMax);
+    },
+
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      const isEncore = caster.hlm2UltStage === 2;
+      const enc = isEncore
+        ? (caster.hlm2LockedEnc || calcEncore(Math.abs(target.x - caster.x)))
+        : null;
+      const isZero = isEncore && enc.tier === 'ZERO';
+      const isLow = isEncore && enc.tier === 'LOW';
+      const isMid = isEncore && enc.tier === 'MID';
+
+      // CẢNH 1: CẬN MẶT HELMEPPO V2 (BIẾN SẮC THÁI THEO LƯỢT 1 / LƯỢT 2 / HỤT TẦM)
+      if (p < 0.42) {
+        const cp = p / 0.42;
+        const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+        if (isZero) {
+          g.addColorStop(0, '#475569'); g.addColorStop(0.5, '#1e293b'); g.addColorStop(1, '#09090b');
+        } else if (isLow) {
+          g.addColorStop(0, '#7c2d12'); g.addColorStop(0.5, '#1e1b4b'); g.addColorStop(1, '#020617');
+        } else if (isEncore) {
+          g.addColorStop(0, '#0e7490'); g.addColorStop(0.48, '#1e1b4b'); g.addColorStop(1, '#020617');
+        } else {
+          g.addColorStop(0, '#4338ca'); g.addColorStop(0.48, '#0f172a'); g.addColorStop(1, '#020617');
+        }
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        ANIME_FX.speedlines(
+          ctx, W / 2, H / 2, tick,
+          isZero ? 'rgba(148,163,184,0.28)' : (isEncore ? 'rgba(34,211,238,0.48)' : 'rgba(250,204,21,0.54)'),
+          isZero ? 22 : 44
+        );
+
+        ctx.save();
+        ctx.globalAlpha = isZero ? 0.16 : 0.34;
+        drawKukri2(ctx, W / 2 - 20, H / 2 + 20, -2.55, 6.2, isZero ? '#94a3b8' : '#facc15', true);
+        drawKukri2(ctx, W / 2 + 20, H / 2 + 20, -0.58, 6.2, isZero ? '#64748b' : '#22d3ee', true);
+        ctx.restore();
+
+        if (!isZero) {
+          const boltCnt = isLow ? 4 : (isMid ? 7 : 11);
+          for (let i = 0; i < boltCnt; i++) {
+            drawBolt(ctx, W / 2, H / 2, i % 2 ? 0 : W, 20 + i * 38, i % 2 ? '#22d3ee' : '#facc15', 4.6, 24);
+          }
+        }
+
+        ctx.save();
+        ctx.translate(W / 2, H / 2 + 26); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = isZero ? '#94a3b8' : (isEncore ? '#22d3ee' : '#facc15'); ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(-195, 154); ctx.lineTo(-125, 22); ctx.lineTo(125, 22); ctx.lineTo(195, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f3cbb0'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+        ctx.fillRect(-54, -68, 108, 106); ctx.strokeRect(-54, -68, 108, 106);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(-72, -48); ctx.lineTo(-48, -124); ctx.lineTo(0, -92); ctx.lineTo(48, -124); ctx.lineTo(72, -48); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = isZero ? '#94a3b8' : '#22d3ee'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.roundRect(-62, -32, 124, 34, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = isZero ? 'rgba(203,213,225,0.4)' : 'rgba(34,211,238,0.92)';
+        ctx.fillRect(-240, -17, 480, isZero ? 2.5 : 5);
+        drawKukri2(ctx, -64, 86, -0.58, 3.8, isZero ? '#94a3b8' : '#22d3ee', true);
+        drawKukri2(ctx, 64, 86, -2.56, 3.8, isZero ? '#94a3b8' : '#facc15', true);
+        ctx.restore();
+
+        if (!isEncore) {
+          ANIME_FX.banner(ctx, W, H, 'KUKRI ECLIPSE: LƯỢT 1!!', 'MỞ KHÓA CỬA SỔ TÁI TRẢM LƯỢT 2 (0 MP — GIẢM THEO KHOẢNG CÁCH)', '#fde047', cp);
+        } else if (isZero) {
+          ANIME_FX.banner(ctx, W, H, 'TÁI TRẢM LƯỢT 2 — QUÁ TẦM!!', `KHOẢNG CÁCH ${enc.dist}px · KIẾM KHÍ KHÔNG VỚI TỚI (0 DMG)`, '#f87171', cp);
+        } else {
+          const pct = Math.round(enc.ratio * 100);
+          ANIME_FX.banner(
+            ctx, W, H,
+            `TÁI TRẢM LƯỢT 2 — ${pct}% UY LỰC!!`,
+            `KHOẢNG CÁCH ${enc.dist}px · DỰ KIẾN ${enc.dmg} DMG`,
+            isLow ? '#fdba74' : (isMid ? '#67e8f9' : '#fef08a'),
+            cp
+          );
+        }
+        return;
+      }
+
+      // CẢNH 2: IMPACT FRAME
+      if (p < 0.50) {
+        ANIME_FX.impactFrame(ctx, W, H, tick, isZero ? '#64748b' : (isEncore ? '#22d3ee' : '#facc15'), 'burst');
+        return;
+      }
+
+      // CẢNH 3: ĐẠI TRẢM (HOẶC TAN BIẾN GIỮA KHÔNG TRUNG NẾU HỤT TẦM 0 DMG)
+      const fp = (p - 0.50) / 0.50;
+      const tx = target.x;
+
+      if (isZero) {
+        ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fillRect(0, 0, W, H);
+        const mx = (caster.x + tx) / 2;
+        const fade = Math.max(0, 1 - fp * 1.15);
+        // Sóng chém đứt gãy & tan rã giữa đường, không chạm tới đối phương
+        drawCross2(ctx, mx, 250, 95 + fp * 40, fp * 0.4, fade * 0.72, '#64748b', '#cbd5e1');
+        drawRing2(ctx, mx, 382, 85 + fp * 180, fade * 0.5, '#64748b', '#94a3b8', true);
+        ANIME_FX.banner(ctx, W, H, 'HỤT TẦM — 0 DMG!!', 'KIẾM KHÍ TAN BIẾN TRƯỚC KHI CHẠM ĐỐI PHƯƠNG', '#f87171', fp);
+        return;
+      }
+
+      const scalePow = isEncore ? (0.45 + enc.ratio * 0.7) : 1.05;
+
+      if (fp < 0.44) {
+        const sp = fp / 0.44;
+        ctx.fillStyle = isEncore ? 'rgba(14,116,144,0.68)' : 'rgba(30,27,75,0.74)';
+        ctx.fillRect(0, 0, W, H);
+        const slashCnt = isLow ? 2 : (isMid ? 4 : 6);
+        for (let i = 0; i < slashCnt; i++) {
+          const sx = 120 + ((i * 195 + tick * 17) % (W - 180));
+          const sy = 135 + ((i * 73) % 210);
+          drawCross2(ctx, sx, sy, (85 + (i % 3) * 28) * scalePow, i * 0.4 + sp * 1.6, 0.9, i % 2 ? '#22d3ee' : '#818cf8', '#fef08a');
+        }
+        ANIME_FX.banner(
+          ctx, W, H,
+          isEncore ? `TÁI TRẢM (${Math.round(enc.ratio * 100)}%) — XUYÊN PHÁ!!` : 'SONG KIẾM — TRẢM LIÊN HOÀN!!',
+          isEncore ? `KHOẢNG CÁCH ${enc.dist}px · ${enc.dmg} DMG` : 'BÙNG NỔ LƯỢT 1 — SẴN SÀNG TÁI TRẢM!',
+          isEncore ? '#67e8f9' : '#facc15', sp
+        );
+      } else {
+        const ep = Math.max(0, (fp - 0.44) / 0.56);
+        const r = (195 + ep * 330) * scalePow;
+        const bg = ctx.createRadialGradient(tx, 250, 20, tx, 250, r);
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(0.28, isEncore ? '#67e8f9' : '#fef08a');
+        bg.addColorStop(0.60, isEncore ? 'rgba(34,211,238,0.88)' : 'rgba(99,102,241,0.92)');
+        bg.addColorStop(0.86, 'rgba(30,27,75,0.85)');
+        bg.addColorStop(1, 'rgba(9,9,11,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(tx, 250, r, 0, Math.PI * 2); ctx.fill();
+        drawCross2(ctx, tx, 250, (175 + ep * 160) * scalePow, 0, Math.max(0, 1 - ep * 0.72), isEncore ? '#22d3ee' : '#facc15', '#ffffff');
+        drawRing2(ctx, tx, 382, (115 + ep * 460) * scalePow, Math.max(0, 1 - ep), '#22d3ee', '#facc15', true);
+        ANIME_FX.debris(ctx, tx, 380, ep, isEncore ? '#22d3ee' : '#facc15', Math.round(36 * scalePow));
+        ANIME_FX.banner(
+          ctx, W, H,
+          isEncore ? `TÁI TRẢM — ${enc.dmg} DMG!!` : 'KUKRI ECLIPSE — HOÀN TẤT LƯỢT 1!!',
+          isEncore ? `ĐỘ SUY GIẢM: ${Math.round(enc.ratio * 100)}% (${enc.dist}px)` : 'NHẤN [I] NGAY ĐỂ TÁI TRẢM LƯỢT 2 (0 MP)!',
+          '#fef08a', 0.5
+        );
+      }
+    }
+  };
+
+  registerStrawHat('helmeppo_v2', def);
 })();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
