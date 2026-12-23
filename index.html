@@ -38879,6 +38879,1358 @@ registerStrawHat('katakuri', {
     });
   })();
 })();
+ // -------------------------------------------------------------------------
+// 65–67. BA ĐÔ ĐỐC V2: AKAINU V2 · AOKIJI V2 · KIZARU V2 (CƠ CHẾ ĐỘC LẠ)
+// -------------------------------------------------------------------------
+(function registerAdmiralsV2() {
+  function safeBoltA(ctx, x1, y1, x2, y2, col, w, jitter) {
+    if (typeof drawBolt === 'function') {
+      drawBolt(ctx, x1, y1, x2, y2, col, w, jitter);
+      return;
+    }
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2 - (jitter || 10) * 0.35;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w || 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRingA(ctx, cx, cy, r, a, c1, c2, flat) {
+    const rx = Math.max(6, r);
+    const ry = flat ? Math.max(3, r * 0.25) : rx;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 13 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c1;
+    ctx.lineWidth = Math.max(1.4, 6.5 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = c2;
+    ctx.lineWidth = Math.max(1, 2.8 * a);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawArcA(ctx, x, y, dir, flip, r, a, c1, c2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir, flip ? -1 : 1);
+    ctx.globalAlpha = Math.max(0, Math.min(1, a));
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = Math.max(2, 16 * a);
+    ctx.beginPath(); ctx.arc(0, 0, r, -0.95, 0.85); ctx.stroke();
+    ctx.strokeStyle = c1; ctx.lineWidth = Math.max(1.4, 8.5 * a);
+    ctx.beginPath(); ctx.arc(2, 0, r, -0.88, 0.78); ctx.stroke();
+    ctx.strokeStyle = c2; ctx.lineWidth = Math.max(1, 3.2 * a);
+    ctx.beginPath(); ctx.arc(4, 0, r, -0.75, 0.65); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawStarA(ctx, cx, cy, r, rot, col, core) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot || 0);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r : r * 0.22;
+      if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+      else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    if (core) {
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(3, r * 0.22), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 65. AKAINU V2 — ĐỊA MẠCH DUNG NHAM, VÁCH ĐÁ BẬT TƯỜNG & KÍCH NỔ CHUỖI
+  // =========================================================================
+  (function registerAkainuV2() {
+    function pushPool(f, x, W) {
+      if (!f.aknPools) f.aknPools = [];
+      const px = Math.max(52, Math.min(W - 52, x));
+      if (f.aknPools.length >= 4) f.aknPools.shift();
+      f.aknPools.push({ x: px, r: 62, life: 430, maxLife: 430, boil: 0 });
+    }
+
+    function pushFx(f, fx) {
+      if (!f.aknFx) f.aknFx = [];
+      f.aknFx.push(Object.assign({ life: 18, maxLife: 18 }, fx));
+    }
+
+    function triggerChainEruption(f, opp, api) {
+      const pools = f.aknPools || [];
+      if (!pools.length) return;
+      let totalBonus = 0;
+      let nearCnt = 0;
+      const snapshot = pools.slice();
+      f.aknPools = [];
+
+      snapshot.forEach(p => {
+        const dist = Math.abs(opp.x - p.x);
+        const isNear = dist <= 150;
+        const dmg = isNear ? 9 : 4;
+        totalBonus += dmg;
+        if (isNear) nearCnt++;
+        pushFx(f, { type: 'geyser', x: p.x, tx: opp.x, isNear, life: 24, maxLife: 24 });
+        api.spawnParticles(p.x, f.y - 26, '#f97316', isNear ? 18 : 10, isNear ? 7.6 : 5.4);
+        api.spawnParticles(p.x, f.y - 40, '#fde047', isNear ? 10 : 5, 6.2);
+      });
+
+      totalBonus = Math.min(30, totalBonus);
+      if (totalBonus > 0 && opp.hp > 1) {
+        const actual = opp.state === 'guard' ? Math.max(2, Math.round(totalBonus * 0.45)) : totalBonus;
+        opp.hp = Math.max(1, opp.hp - actual);
+        if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - Math.min(9, 2 + snapshot.length * 2));
+        if (opp.state !== 'guard' && nearCnt > 0) opp.vy = -8.5;
+        f.aknPrevOppHp = opp.hp;
+        api.addFloatText(
+          opp.x, opp.y - 134,
+          `🌋 KÍCH NỔ CHUỖI ×${snapshot.length}! +${actual} DMG`,
+          '#fde047', 15
+        );
+      }
+    }
+
+    registerStrawHat('akainu_v2', {
+      name: 'AKAINU V2 (ĐỊA MẠCH)',
+      shortName: 'AKAINU V2',
+      role: 'Nguyên Soái · Hố Dung Nham, Tường Đập & Kích Nổ Chuỗi',
+      themeColor: '#dc2626',
+      secondaryColor: '#f97316',
+      speed: 6.8, jumpForce: 14.6, maxHp: 182,
+      skillLabels: { k: '🌋 KÍCH NỔ CHUỖI', u: '🪨 VÁCH HẮC NHAM', i: '☄️ LƯU TINH HỎA SƠN' },
+      ultMeta: {
+        title: 'RYUSEI KAZAN: ĐẠI PHUN TRÀO!!',
+        shortTitle: 'Biển Lửa Vĩnh Cửu',
+        subtitle: 'AKAINU V2 · SÀN ĐẤU DUNG NHAM & MƯA LƯU TINH 4 GIÂY',
+        bg1: '#450a0a', bg2: '#c2410c'
+      },
+
+      onTick(f, opp, api) {
+        const W = (api && api.W) ? api.W : 960;
+        const maxHp = f.maxHp || 182;
+        const st = f.state || 'idle';
+
+        if (f.animTick <= 1 || !Array.isArray(f.aknPools)) {
+          f.aknPools = [];
+          f.aknPillar = null;
+          f.aknFx = [];
+          f.aknMeteors = [];
+          f.aknLavaFloor = 0;
+          f.aknMeteorCd = 0;
+          f.aknBurnCd = 0;
+          f.aknPrevOppHp = opp.hp || 0;
+          f.aknPrevSelfHp = f.hp || maxHp;
+          f.aknGuardChipCd = 0;
+          f.aknSplatCd = 0;
+          f.aknOppX = opp.x;
+          f.aknOppY = opp.y;
+        }
+
+        if ((opp.hp || 0) > f.aknPrevOppHp + 20 || (f.hp || 0) > f.aknPrevSelfHp + 30) {
+          f.aknPools = [];
+          f.aknPillar = null;
+          f.aknMeteors = [];
+          f.aknLavaFloor = 0;
+        }
+
+        f.aknOppX = opp.x;
+        f.aknOppY = opp.y;
+        if (f.aknGuardChipCd > 0) f.aknGuardChipCd--;
+        if (f.aknSplatCd > 0) f.aknSplatCd--;
+        if (f.aknBurnCd > 0) f.aknBurnCd--;
+
+        // 1. Sát thương bỏng khi đối thủ đứng trên hố dung nham
+        let oppOnLava = f.aknLavaFloor > 0;
+        for (let i = f.aknPools.length - 1; i >= 0; i--) {
+          const p = f.aknPools[i];
+          p.life--;
+          p.boil += 0.2;
+          if (Math.abs(opp.x - p.x) < p.r) oppOnLava = true;
+          if (p.life <= 0) f.aknPools.splice(i, 1);
+        }
+
+        if (oppOnLava && f.aknBurnCd <= 0 && opp.hp > 1 && st !== 'ult' && opp.state !== 'ult') {
+          f.aknBurnCd = 38;
+          const burn = opp.state === 'guard' ? 1 : 2;
+          opp.hp = Math.max(1, opp.hp - burn);
+          f.aknPrevOppHp = opp.hp;
+          api.spawnParticles(opp.x, opp.y - 14, '#f97316', 7, 4.4);
+          api.addFloatText(opp.x, opp.y - 104, `🔥 -${burn}`, '#fb923c', 10);
+        }
+
+        // 2. VÁCH ĐÁ HẮC NHAM: Đẩy địch đập vào tường -> WALL-SPLAT vỡ ra 2 hố dung nham!
+        if (f.aknPillar) {
+          const pl = f.aknPillar;
+          pl.life--;
+          if (pl.flash > 0) pl.flash--;
+
+          const distOpp = opp.x - pl.x;
+          const nearWall = Math.abs(distOpp) < 42;
+          const knockedHard = Math.abs(opp.vx || 0) >= 2.1 || st === 'attack3' || st === 'skill1';
+
+          if (nearWall && f.aknSplatCd <= 0 && knockedHard && opp.state !== 'ult') {
+            // WALL-SPLAT!
+            f.aknSplatCd = 40;
+            const bounceDir = f.x <= pl.x ? -1 : 1;
+            opp.vx = bounceDir * 8.0;
+            opp.vy = -5.6;
+            if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - 10);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 4);
+            f.aknPrevOppHp = opp.hp;
+
+            // Vỡ tường sinh ra 2 hố dung nham bao quanh đối thủ!
+            pushPool(f, pl.x - 46, W);
+            pushPool(f, pl.x + 46, W);
+            pushFx(f, { type: 'burst', x: pl.x, y: f.y - 52, r: 95, life: 18, maxLife: 18 });
+            api.spawnParticles(pl.x, f.y - 54, '#f97316', 24, 8.2);
+            api.spawnParticles(pl.x, f.y - 54, '#09090b', 14, 7.0);
+            api.addFloatText(pl.x, f.y - 134, '🪨 ĐẬP TƯỜNG NHAM!! +10 DMG', '#fef08a', 14);
+            f.aknPillar = null;
+          } else if (nearWall && opp.state !== 'guard' && opp.state !== 'ult') {
+            // Cản bước nhẹ khi chưa vỡ
+            opp.x = pl.x + (distOpp >= 0 ? 42 : -42);
+            opp.vx *= -0.15;
+          }
+
+          if (f.aknPillar && pl.life <= 0) {
+            pushPool(f, pl.x, W);
+            f.aknPillar = null;
+          }
+        }
+
+        // 3. Biển Lửa & Mưa Lưu Tinh sau chiêu cuối (4 giây!)
+        if (st === 'ult') {
+          if (f.stateTick === 120) {
+            f.aknLavaFloor = 240;
+            f.aknMeteorCd = 20;
+            pushPool(f, opp.x - 95, W);
+            pushPool(f, opp.x + 95, W);
+            api.addFloatText(f.x, f.y - 134, '☄️ SÀN ĐẤU BỊ NUNG CHẢY (4s)!', '#fb923c', 14);
+          }
+        } else if (f.aknLavaFloor > 0) {
+          f.aknLavaFloor--;
+          f.aknMeteorCd--;
+          if (f.aknMeteorCd <= 0) {
+            f.aknMeteorCd = 28;
+            const mx = Math.max(54, Math.min(W - 54, opp.x + (Math.random() - 0.5) * 140));
+            f.aknMeteors.push({ x: mx, y: -30, tx: mx, ty: f.y - 10, hit: false, life: 36 });
+          }
+        }
+
+        for (let i = f.aknMeteors.length - 1; i >= 0; i--) {
+          const m = f.aknMeteors[i];
+          m.life--;
+          m.y += 16;
+          if (!m.hit && m.y >= f.y - 24) {
+            m.hit = true;
+            api.spawnParticles(m.x, f.y - 20, '#f97316', 14, 6.4);
+            if (Math.abs(opp.x - m.x) < 70 && opp.hp > 1) {
+              const md = opp.state === 'guard' ? 2 : 5;
+              opp.hp = Math.max(1, opp.hp - md);
+              f.aknPrevOppHp = opp.hp;
+              api.addFloatText(m.x, opp.y - 106, `☄️ -${md}`, '#fde047', 11);
+            }
+          }
+          if (m.hit || m.life <= 0) f.aknMeteors.splice(i, 1);
+        }
+
+        // Bào MP khi địch đỡ J3
+        if (opp.state === 'guard' && f.aknGuardChipCd <= 0 && st === 'attack3' && Math.abs(opp.x - f.x) < 200) {
+          f.aknGuardChipCd = 16;
+          if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - 3);
+          api.addFloatText(opp.x, opp.y - 114, '🔥 NUNG GIÁP -3 MP', '#fb923c', 11);
+        }
+
+        // Hơi nóng bay quanh tay Akainu
+        if (f.animTick % 5 === 0) {
+          api.spawnParticles(f.x + f.facing * 18, f.y - 46, Math.random() < 0.5 ? '#ef4444' : '#facc15', 1, 2.8);
+        }
+
+        f.aknPrevOppHp = opp.hp || 0;
+        f.aknPrevSelfHp = f.hp || 0;
+
+        for (let i = f.aknFx.length - 1; i >= 0; i--) {
+          f.aknFx[i].life--;
+          if (f.aknFx[i].life <= 0) f.aknFx.splice(i, 1);
+        }
+      },
+
+      drawField(ctx, f, W, H, GROUND_Y) {
+        // Nền dung nham rực lửa toàn sàn sau khi Ulti
+        if ((f.aknLavaFloor || 0) > 0) {
+          const a = Math.min(0.75, f.aknLavaFloor / 60);
+          ctx.save();
+          ctx.globalAlpha = a;
+          const lg = ctx.createLinearGradient(0, GROUND_Y - 24, 0, GROUND_Y + 24);
+          lg.addColorStop(0, 'rgba(249,115,22,0)');
+          lg.addColorStop(0.55, '#dc2626');
+          lg.addColorStop(1, '#facc15');
+          ctx.fillStyle = lg;
+          ctx.fillRect(0, GROUND_Y - 22, W, 38);
+          ctx.restore();
+        }
+
+        // Vẽ từng hố dung nham đang sôi
+        (f.aknPools || []).forEach((p, idx) => {
+          const a = Math.min(1, p.life / 45);
+          ctx.save();
+          ctx.globalAlpha = a * 0.92;
+          ctx.fillStyle = '#09090b';
+          ctx.beginPath(); ctx.ellipse(p.x, GROUND_Y - 1, p.r + 6, 13, 0, 0, Math.PI * 2); ctx.fill();
+          const g = ctx.createRadialGradient(p.x, GROUND_Y - 2, 6, p.x, GROUND_Y - 2, p.r);
+          g.addColorStop(0, '#fef08a');
+          g.addColorStop(0.5, '#f97316');
+          g.addColorStop(1, '#991b1b');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(p.x, GROUND_Y - 2, p.r, 10, 0, 0, Math.PI * 2); ctx.fill();
+          // Bong bóng dung nham
+          const bx = p.x + Math.sin(p.boil + idx) * (p.r * 0.55);
+          const by = GROUND_Y - 8 - Math.abs(Math.sin(p.boil * 1.4)) * 12;
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+
+        // Bộ đếm hố sẵn sàng kích nổ
+        const pCnt = (f.aknPools || []).length;
+        ctx.save();
+        ctx.fillStyle = 'rgba(24,0,0,0.88)';
+        ctx.strokeStyle = pCnt > 0 ? '#f97316' : '#64748b';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(f.x - 32, f.y - 116, 64, 14);
+        ctx.strokeRect(f.x - 32, f.y - 116, 64, 14);
+        ctx.font = '900 9px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = pCnt > 0 ? '#fde047' : '#94a3b8';
+        ctx.fillText(`HỐ NHAM: ${pCnt}/4`, f.x, f.y - 106);
+        ctx.restore();
+
+        // Vẽ VÁCH ĐÁ HẮC NHAM (tường bật ngược!)
+        if (f.aknPillar) {
+          const pl = f.aknPillar;
+          ctx.save();
+          ctx.translate(pl.x, GROUND_Y);
+          ctx.fillStyle = '#1c1917';
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-26, 0); ctx.lineTo(-22, -108); ctx.lineTo(-4, -124);
+          ctx.lineTo(18, -110); ctx.lineTo(26, 0); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Vết nứt dung nham phát sáng
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(-10, -18); ctx.lineTo(2, -52); ctx.lineTo(-6, -86);
+          ctx.moveTo(2, -52); ctx.lineTo(16, -74);
+          ctx.stroke();
+          ctx.font = '900 8.5px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('ĐẬP VÀO!', 0, -130);
+          ctx.restore();
+        }
+
+        // Thiên thạch rơi từ trời
+        (f.aknMeteors || []).forEach(m => {
+          ctx.save();
+          const mg = ctx.createRadialGradient(m.x, m.y, 4, m.x, m.y, 24);
+          mg.addColorStop(0, '#fef08a'); mg.addColorStop(0.5, '#f97316'); mg.addColorStop(1, '#7f1d1d');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(m.x, m.y, 18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(249,115,22,0.45)';
+          ctx.fillRect(m.x - 10, m.y - 54, 20, 44);
+          ctx.restore();
+        });
+
+        (f.aknFx || []).forEach(fx => {
+          const a = fx.life / fx.maxLife;
+          const prog = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.4));
+          if (fx.type === 'geyser') {
+            // Cột phun trào từ hố dung nham!
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(fx.x - 28 * a, GROUND_Y - 220 * (0.4 + prog * 0.6), 56 * a, 220);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(fx.x - 11 * a, GROUND_Y - 220 * (0.4 + prog * 0.6), 22 * a, 220);
+            if (!fx.isNear) {
+              safeBoltA(ctx, fx.x, GROUND_Y - 60, fx.tx, GROUND_Y - 48, '#f97316', 5 * a, 18);
+            }
+            drawRingA(ctx, fx.x, GROUND_Y - 2, 42 + prog * 70, a, '#dc2626', '#fef08a', true);
+          } else if (fx.type === 'burst') {
+            drawRingA(ctx, fx.x, fx.y, fx.r * (0.4 + prog), a, '#f97316', '#fef08a', false);
+          } else if (fx.type === 'arc') {
+            drawArcA(ctx, fx.x, fx.y, fx.dir, fx.flip, 62 + prog * 28, a, '#dc2626', '#fde047');
+          }
+          ctx.restore();
+        });
+      },
+
+      moves: {
+        attack1: {
+          dur: 11, active: [3, 7], dmg: 13, reach: 156, lunge: 4.4, kbX: 3.0, kbY: -1.6,
+          mpGain: 9, hitstop: 3, shake: 5, next: 'attack2',
+          onStart(f) {
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 48, dir: f.facing, flip: false, life: 11, maxLife: 11 });
+          }
+        },
+        attack2: {
+          dur: 13, active: [3, 8], dmg: 16, reach: 166, lunge: 4.8, kbX: 3.8, kbY: -4.2,
+          mpGain: 10, hitstop: 4, shake: 7, next: 'attack3',
+          onStart(f) {
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 28, y: f.y - 54, dir: f.facing, flip: true, life: 12, maxLife: 12 });
+          }
+        },
+        // J3: Cú Đấm Minh Cẩu — hất địch cực mạnh (để đập tường Hắc Nham!) + rải 1 hố dung nham!
+        attack3: {
+          dur: 19, active: [5, 12], dmg: 24, reach: 190, lunge: 5.8, kbX: 11.5, kbY: -5.2,
+          mpGain: 14, hitstop: 7, shake: 12, next: null,
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            pushPool(f, opp.x, W);
+            api.spawnParticles(f.x + f.facing * 72, f.y - 48, '#f97316', 18, 7.6);
+            api.addFloatText(f.x, f.y - 122, '🌋 ĐẤM ĐỊA MẠCH!', '#fb923c', 12);
+          }
+        },
+        // K: KÍCH NỔ CHUỖI — nổ đồng loạt mọi hố dung nham trên sân (nếu chưa có hố thì phun sẵn 1 hố mới)!
+        skill1: {
+          dur: 20, active: [4, 12], dmg: 20, reach: 205, lunge: 3.6, kbX: 7.2, kbY: -6.8,
+          mpCost: 22, mpGain: 8, hitstop: 6, shake: 14, next: 'attack1',
+          label: '🌋 KÍCH NỔ ĐỊA MẠCH!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            if (!f.aknPools || f.aknPools.length === 0) {
+              pushPool(f, opp.x, W);
+            }
+            triggerChainEruption(f, opp, api);
+            api.SFX.dash();
+          }
+        },
+        // U: Dựng VÁCH ĐÁ HẮC NHAM ngay sau lưng đối thủ + rải 1 hố dưới chân!
+        skill2: {
+          dur: 18, active: [4, 10], dmg: 14, reach: 180, lunge: 1.8, kbX: 3.5, kbY: -2.5,
+          mpCost: 24, hitstop: 4, shake: 10, next: 'attack1',
+          label: '🪨 VÁCH ĐÁ HẮC NHAM!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            const dir = opp.x >= f.x ? 1 : -1;
+            const wx = Math.max(58, Math.min(W - 58, opp.x + dir * 112));
+            f.aknPillar = { x: wx, life: 420, maxLife: 420, flash: 0 };
+            pushPool(f, opp.x, W);
+            api.spawnParticles(wx, f.y - 40, '#f97316', 18, 6.8);
+            api.addFloatText(wx, f.y - 134, '🪨 ĐẨY ĐỊCH ĐẬP TƯỜNG!', '#fde047', 12);
+            api.SFX.dash();
+          }
+        },
+        ult: { dmg: 76, kbX: 32, kbY: -15, mpCost: 70, ultDuration: 136, hitFrames: [56, 70, 84, 98, 120] }
+      },
+
+      drawPortrait(ctx) {
+        ctx.fillStyle = '#450a0a'; ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+        // Áo choàng Đô Đốc trắng + cầu vai vàng + vest đỏ thẫm
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(4, 45, 14, 7); ctx.fillRect(46, 45, 14, 7);
+        ctx.fillStyle = '#991b1b'; ctx.fillRect(19, 46, 26, 18);
+        ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(24, 52, 4, 0, Math.PI * 2); ctx.fill();
+        // Mặt góc cạnh + sẹo Sakazuki
+        ctx.fillStyle = '#e5b899'; ctx.fillRect(20, 22, 24, 24);
+        ctx.fillStyle = '#09090b'; ctx.fillRect(22, 29, 20, 6);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(24, 30.5, 5, 2.5); ctx.fillRect(35, 30.5, 5, 2.5);
+        // Mũ Hải Quân trắng sụp xuống
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4;
+        ctx.fillRect(15, 11, 34, 13); ctx.strokeRect(15, 11, 34, 13);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(14, 22, 36, 4);
+      },
+
+      drawSprite(ctx, f) {
+        const t = f.animTick, st = f.state || 'idle';
+        const bob = st === 'idle' ? Math.round(Math.sin(t * 0.12) * 2) : 0;
+        const leg = st === 'run' ? Math.round(Math.sin(t * 0.42) * 11) : 0;
+        const wave = Math.round(Math.sin(t * 0.25) * 7);
+
+        // Áo choàng Chính Nghĩa trắng
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-14, -66 + bob); ctx.lineTo(-46 - wave, -8 + bob); ctx.lineTo(-8, -16 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#facc15'; ctx.fillRect(-18, -69 + bob, 14, 6);
+
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(-10 - leg, -30 + bob, 9, 30);
+        ctx.fillRect(2 + leg, -30 + bob, 9, 30);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(-11 - leg, -9 + bob, 11, 9);
+        ctx.fillRect(2 + leg, -9 + bob, 12, 9);
+
+        ctx.fillStyle = '#991b1b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(-15, -66 + bob, 30, 38, 4); ctx.fill(); ctx.stroke();
+
+        // Đầu & mũ Hải Quân
+        ctx.fillStyle = '#e5b899'; ctx.fillRect(-8, -81 + bob, 16, 15);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-11, -88 + bob, 22, 9);
+        ctx.fillStyle = '#09090b'; ctx.fillRect(-9, -80 + bob, 20, 4);
+
+        // Nắm đấm Dung Nham rực cháy!
+        const punching = st.startsWith('attack') || st === 'skill1';
+        ctx.fillStyle = '#1c1917'; ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(punching ? 26 : 16, -46 + bob, punching ? 14 : 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(punching ? 28 : 17, -46 + bob, 5, 0, Math.PI * 2); ctx.fill();
+      },
+
+      drawUltScene(ctx, caster, target, p, tick, W, H) {
+        if (p < 0.42) {
+          const cp = p / 0.42;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+          g.addColorStop(0, '#f97316'); g.addColorStop(0.45, '#7f1d1d'); g.addColorStop(1, '#09090b');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(253,224,71,0.5)', 46);
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.05 + cp * 0.14, 1.05 + cp * 0.14);
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#f97316'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-200, 154); ctx.lineTo(-130, 22); ctx.lineTo(130, 22); ctx.lineTo(200, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#e5b899'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+          ctx.fillRect(-56, -66, 112, 102); ctx.strokeRect(-56, -66, 112, 102);
+          ctx.fillStyle = '#f8fafc'; ctx.fillRect(-68, -112, 136, 48); ctx.strokeRect(-68, -112, 136, 48);
+          ctx.fillStyle = '#09090b'; ctx.fillRect(-70, -68, 140, 16);
+          ctx.fillStyle = '#f97316'; ctx.fillRect(-40, -28, 28, 10); ctx.fillRect(12, -28, 28, 10);
+          ctx.restore();
+          ANIME_FX.banner(ctx, W, H, 'RYUSEI KAZAN: ĐẠI PHUN TRÀO!!', 'SÀN ĐẤU NUNG CHẢY THÀNH BIỂN LỬA!!', '#fde047', cp);
+          return;
+        }
+        if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#f97316', 'burst'); return; }
+        const fp = (p - 0.50) / 0.50;
+        const tx = target.x;
+        ctx.fillStyle = 'rgba(69,10,10,0.75)'; ctx.fillRect(0, 0, W, H);
+        for (let i = -3; i <= 3; i++) {
+          const mx = tx + i * 95 + fp * 40;
+          const my = -40 + fp * 520 + Math.abs(i) * 45;
+          ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(mx, my, 26, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(mx, my, 12, 0, Math.PI * 2); ctx.fill();
+        }
+        drawRingA(ctx, tx, 382, 120 + fp * 460, Math.max(0, 1 - fp), '#dc2626', '#fde047', true);
+        ANIME_FX.debris(ctx, tx, 380, fp, '#f97316', 40);
+        ANIME_FX.banner(ctx, W, H, 'LƯU TINH HỎA SƠN — SÀN ĐẤU SÔI SỤC!!', 'MƯA THIÊN THẠCH TRÚT XUỐNG 4 GIÂY TIẾP THEO!!', '#fef08a', 0.5);
+      }
+    });
+  })();
+
+  // =========================================================================
+  // 66. AOKIJI V2 — ĐÓNG BĂNG CỨNG, SÂN BĂNG TRƠN & NÉN SÁT THƯƠNG ĐẬP VỠ
+  // =========================================================================
+  (function registerAokijiV2() {
+    function pushFx(f, fx) {
+      if (!f.akjFx) f.akjFx = [];
+      f.akjFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+    }
+
+    function addChill(f, amt, opp, api) {
+      if (f.akjFreeze > 0) return;
+      f.akjChill = Math.min(100, (f.akjChill || 0) + amt);
+      f.akjChillDecayWait = 120;
+      if (f.akjChill >= 100 && opp.state !== 'ult' && opp.hp > 1) {
+        f.akjChill = 100;
+        f.akjFreeze = 150; // Đóng băng cứng 2.5 giây!
+        f.akjFreezeX = opp.x;
+        f.akjIceBank = 0;
+        f.akjFreezeCracks = 0;
+        api.spawnParticles(opp.x, opp.y - 48, '#67e8f9', 24, 7.6);
+        api.spawnParticles(opp.x, opp.y - 48, '#ffffff', 14, 6.2);
+        api.addFloatText(opp.x, opp.y - 134, '🧊 ĐÓNG BĂNG! ĐÁNH ĐỂ NÉN → [K] PHÁ BĂNG!', '#67e8f9', 13);
+      }
+    }
+
+    registerStrawHat('aokiji_v2', {
+      name: 'AOKIJI V2 (CỰC HÀN)',
+      shortName: 'AOKIJI V2',
+      role: 'Đô Đốc · Đóng Băng Cứng, Nén Sát Thương & Đập Vỡ',
+      themeColor: '#0284c7',
+      secondaryColor: '#67e8f9',
+      speed: 7.5, jumpForce: 15.4, maxHp: 168,
+      skillLabels: { k: '💎 PHÁ BĂNG', u: '❄️ BĂNG HÀ', i: '🌨️ KỶ BĂNG HÀ' },
+      ultMeta: {
+        title: 'ICE AGE: CỰC HÀN PHONG ẤN!!',
+        shortTitle: 'Đóng Băng Thời Gian',
+        subtitle: 'AOKIJI V2 · ĐẬP VỠ BĂNG NÉN SÁT THƯƠNG',
+        bg1: '#082f49', bg2: '#0284c7'
+      },
+
+      onTick(f, opp, api) {
+        const W = (api && api.W) ? api.W : 960;
+        const maxHp = f.maxHp || 168;
+        const st = f.state || 'idle';
+
+        if (f.animTick <= 1 || typeof f.akjChill !== 'number') {
+          f.akjChill = 0;
+          f.akjChillDecayWait = 0;
+          f.akjFreeze = 0;
+          f.akjFreezeX = opp.x;
+          f.akjIceBank = 0;
+          f.akjFreezeCracks = 0;
+          f.akjRink = null;
+          f.akjFx = [];
+          f.akjPrevOppHp = opp.hp || 0;
+          f.akjPrevSelfHp = f.hp || maxHp;
+          f.akjUltWasFrozen = false;
+          f.akjShatterDone = false;
+          f.akjOppX = opp.x;
+          f.akjOppY = opp.y;
+        }
+
+        if ((opp.hp || 0) > f.akjPrevOppHp + 20 || (f.hp || 0) > f.akjPrevSelfHp + 30) {
+          f.akjChill = 0;
+          f.akjFreeze = 0;
+          f.akjIceBank = 0;
+          f.akjRink = null;
+        }
+
+        f.akjOppX = opp.x;
+        f.akjOppY = opp.y;
+
+        // 1. Sân Băng Trơn (U): Aokiji trượt nhanh hơn, địch trơn trượt & ngừng hồi MP!
+        if (f.akjRink) {
+          f.akjRink.life--;
+          const onSelf = f.x >= f.akjRink.x1 && f.x <= f.akjRink.x2;
+          const onOpp = opp.x >= f.akjRink.x1 && opp.x <= f.akjRink.x2;
+          if (onSelf && Math.abs(f.vx || 0) > 1 && st === 'run') {
+            f.x = Math.max(48, Math.min(W - 48, f.x + Math.sign(f.vx) * 2.0));
+          }
+          if (onOpp && opp.state !== 'ult') {
+            if (f.animTick % 24 === 0 && typeof opp.mp === 'number' && opp.mp > 0) {
+              opp.mp = Math.max(0, opp.mp - 1);
+            }
+            if (f.animTick % 28 === 0) addChill(f, 5, opp, api);
+          }
+          if (f.akjRink.life <= 0) f.akjRink = null;
+        }
+
+        // 2. Làm chậm dần khi dính Chill
+        if (f.akjFreeze <= 0 && f.akjChill > 0) {
+          const slow = 1 - (f.akjChill / 100) * 0.42;
+          if (opp.state !== 'guard' && opp.state !== 'ult') opp.vx *= slow;
+          if (f.akjChillDecayWait > 0) f.akjChillDecayWait--;
+          else if (f.animTick % 14 === 0) f.akjChill = Math.max(0, f.akjChill - 1);
+        }
+
+        // 3. TRẠNG THÁI ĐÓNG BĂNG CỨNG & NÉN SÁT THƯƠNG VÀO KHỐI BĂNG!
+        if (f.akjFreeze > 0) {
+          f.akjFreeze--;
+          if (opp.state === 'ult') {
+            // Nếu địch cưỡng ép bật Ulti -> băng tan kèm sát thương nhỏ
+            f.akjFreeze = 0;
+          } else {
+            opp.x = f.akjFreezeX;
+            opp.vx = 0;
+            if ((opp.vy || 0) < 0) opp.vy = 0;
+
+            // Khi có đòn đánh trúng đích trong lúc đóng băng -> NÉN THÊM VÀO LÕI BĂNG!
+            if (opp.hp < f.akjPrevOppHp && f.akjPrevOppHp - opp.hp < 48 && st !== 'ult' && st !== 'skill1') {
+              const loss = f.akjPrevOppHp - opp.hp;
+              const banked = Math.max(2, Math.round(loss * 0.65));
+              f.akjIceBank = Math.min(28, f.akjIceBank + banked);
+              f.akjFreezeCracks = Math.min(5, f.akjFreezeCracks + 1);
+              api.spawnParticles(opp.x, opp.y - 48, '#bae6fd', 10, 5.2);
+              api.addFloatText(opp.x, opp.y - 120, `❄️ NÉN BĂNG +${banked} (TỔNG ${f.akjIceBank})`, '#67e8f9', 11);
+            }
+
+            // Bấm K (skill1) -> ĐẬP VỠ KHỐI BĂNG NỔ 140% LƯỢNG NÉN + 8 DMG!
+            if (st === 'skill1' && !f.akjShatterDone && f.stateTick >= 4 && Math.abs(opp.x - f.x) <= 240) {
+              f.akjShatterDone = true;
+              const burst = Math.round(f.akjIceBank * 1.4) + 8;
+              if (opp.hp > 1) opp.hp = Math.max(1, opp.hp - burst);
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 7);
+              opp.vx = f.facing * 11;
+              opp.vy = -7.5;
+              f.akjPrevOppHp = opp.hp;
+              pushFx(f, { type: 'shatter', x: opp.x, y: opp.y - 48, life: 22, maxLife: 22 });
+              api.spawnParticles(opp.x, opp.y - 48, '#67e8f9', 30, 9.2);
+              api.spawnParticles(opp.x, opp.y - 48, '#ffffff', 18, 8.2);
+              api.addFloatText(opp.x, opp.y - 138, `💎 VỠ BĂNG!! +${burst} DMG -7 MP`, '#e0f2fe', 16);
+              f.akjFreeze = 0;
+              f.akjIceBank = 0;
+              f.akjChill = 25;
+            } else if (f.akjFreeze === 0) {
+              // Hết thời gian đóng băng tự tan -> nổ mức nén thường (100%)
+              if (f.akjIceBank > 0 && opp.hp > 1) {
+                opp.hp = Math.max(1, opp.hp - f.akjIceBank);
+                f.akjPrevOppHp = opp.hp;
+                api.addFloatText(opp.x, opp.y - 126, `❄️ TAN BĂNG! +${f.akjIceBank} DMG`, '#bae6fd', 13);
+              }
+              pushFx(f, { type: 'shatter', x: opp.x, y: opp.y - 48, life: 16, maxLife: 16 });
+              f.akjIceBank = 0;
+              f.akjChill = 15;
+            }
+          }
+        } else {
+          // Chưa đóng băng -> tích dần độ lạnh mỗi khi trúng đòn thật!
+          if (opp.hp < f.akjPrevOppHp && f.akjPrevOppHp - opp.hp < 48 && st !== 'ult') {
+            const gain = st === 'attack3' ? 32 : (st === 'skill2' ? 14 : (st === 'skill1' ? 28 : 18));
+            addChill(f, gain, opp, api);
+          }
+        }
+
+        // Chiêu cuối (I): Nếu đối thủ đã bị ĐÓNG BĂNG -> nổ cộng thêm +16 DMG & reset băng!
+        if (st === 'ult') {
+          if (f.stateTick === 1) {
+            f.akjUltWasFrozen = f.akjFreeze > 0 || f.akjChill >= 70;
+          }
+          if (f.stateTick === 116) {
+            if (f.akjUltWasFrozen && opp.hp > 1) {
+              const ex = 16 + Math.round(f.akjIceBank * 0.8);
+              opp.hp = Math.max(1, opp.hp - ex);
+              f.akjPrevOppHp = opp.hp;
+              api.spawnParticles(opp.x, opp.y - 48, '#67e8f9', 26, 8.8);
+              api.addFloatText(opp.x, opp.y - 134, `🌨️ PHONG ẤN ĐẠI BĂNG! +${ex} DMG`, '#e0f2fe', 15);
+              f.akjFreeze = 0; f.akjIceBank = 0; f.akjChill = 30;
+            } else {
+              addChill(f, 100, opp, api);
+            }
+          }
+        }
+
+        if (f.animTick % 6 === 0) {
+          api.spawnParticles(f.x + (Math.random() - 0.5) * 44, f.y - 26 - Math.random() * 54, '#bae6fd', 1, 2.2);
+        }
+
+        f.akjPrevOppHp = opp.hp || 0;
+        f.akjPrevSelfHp = f.hp || 0;
+
+        for (let i = f.akjFx.length - 1; i >= 0; i--) {
+          f.akjFx[i].life--;
+          if (f.akjFx[i].life <= 0) f.akjFx.splice(i, 1);
+        }
+      },
+
+      drawField(ctx, f, W, H, GROUND_Y) {
+        // Vẽ Sân Băng Trơn
+        if (f.akjRink) {
+          const rk = f.akjRink;
+          const a = Math.min(0.82, rk.life / 45);
+          ctx.save();
+          ctx.globalAlpha = a;
+          const ig = ctx.createLinearGradient(rk.x1, GROUND_Y - 12, rk.x1, GROUND_Y + 12);
+          ig.addColorStop(0, 'rgba(186,230,253,0.18)');
+          ig.addColorStop(0.5, '#38bdf8');
+          ig.addColorStop(1, '#e0f2fe');
+          ctx.fillStyle = ig;
+          ctx.fillRect(rk.x1, GROUND_Y - 6, rk.x2 - rk.x1, 14);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(rk.x1, GROUND_Y - 5); ctx.lineTo(rk.x2, GROUND_Y - 5); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Nhiệt kế độ lạnh / Đóng Băng trên đầu đối thủ!
+        const ox = f.akjOppX;
+        const oy = (f.akjOppY || GROUND_Y) - 106;
+        if (typeof ox === 'number' && ((f.akjChill || 0) > 0 || (f.akjFreeze || 0) > 0)) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(8,47,73,0.9)';
+          ctx.strokeStyle = f.akjFreeze > 0 ? '#ffffff' : '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(ox - 30, oy, 60, 10);
+          ctx.fillStyle = f.akjFreeze > 0 ? '#e0f2fe' : '#38bdf8';
+          ctx.fillRect(ox - 28, oy + 2, Math.round(56 * (f.akjChill / 100)), 6);
+          ctx.strokeRect(ox - 30, oy, 60, 10);
+          ctx.font = '900 9px Arial Black, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#e0f2fe';
+          ctx.fillText(
+            f.akjFreeze > 0 ? `NÉN: +${f.akjIceBank} DMG` : `LẠNH ${Math.round(f.akjChill)}%`,
+            ox, oy - 4
+          );
+          ctx.restore();
+        }
+
+        // KHỐI PHA LÊ BĂNG NHỐT CỨNG ĐỐI THỦ!
+        if (f.akjFreeze > 0) {
+          const fx = f.akjFreezeX;
+          ctx.save();
+          ctx.translate(fx, GROUND_Y);
+          ctx.fillStyle = 'rgba(125,211,252,0.42)';
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(-34, 0); ctx.lineTo(-42, -52); ctx.lineTo(-14, -98);
+          ctx.lineTo(18, -96); ctx.lineTo(42, -46); ctx.lineTo(32, 0); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Vết nứt tăng theo lượng sát thương đã nén!
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+          for (let c = 0; c < (f.akjFreezeCracks || 0); c++) {
+            const cy = -20 - c * 15;
+            ctx.beginPath(); ctx.moveTo(-18 + c * 6, cy); ctx.lineTo(14 - c * 4, cy - 14); ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        (f.akjFx || []).forEach(fx => {
+          const a = fx.life / fx.maxLife;
+          const prog = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.45));
+          if (fx.type === 'arc') {
+            drawArcA(ctx, fx.x, fx.y, fx.dir, fx.flip, 60 + prog * 28, a, '#0284c7', '#e0f2fe');
+          } else if (fx.type === 'shatter') {
+            drawRingA(ctx, fx.x, fx.y, 44 + prog * 120, a, '#38bdf8', '#ffffff', false);
+            for (let i = 0; i < 8; i++) {
+              const ang = i * 0.785 + 0.2;
+              const dist = 28 + prog * 115;
+              ctx.fillStyle = i % 2 ? '#e0f2fe' : '#67e8f9';
+              ctx.beginPath();
+              ctx.arc(fx.x + Math.cos(ang) * dist, fx.y + Math.sin(ang) * dist, 5 * a + 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        });
+      },
+
+      moves: {
+        attack1: {
+          dur: 10, active: [2, 6], dmg: 12, reach: 156, lunge: 4.6, kbX: 2.2, kbY: -1.6,
+          mpGain: 10, hitstop: 2, shake: 4, next: 'attack2',
+          onStart(f) { pushFx(f, { type: 'arc', x: f.x + f.facing * 22, y: f.y - 46, dir: f.facing, flip: false, life: 11, maxLife: 11 }); }
+        },
+        attack2: {
+          dur: 12, active: [3, 8], dmg: 14, reach: 168, lunge: 5.0, kbX: 2.5, kbY: -4.2,
+          mpGain: 11, hitstop: 3, shake: 5, next: 'attack3',
+          onStart(f) { pushFx(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 54, dir: f.facing, flip: true, life: 12, maxLife: 12 }); }
+        },
+        attack3: {
+          dur: 17, active: [4, 11], dmg: 20, reach: 188, lunge: 5.8, kbX: 5.2, kbY: -4.6,
+          mpGain: 14, hitstop: 6, shake: 9, next: null,
+          onStart(f, opp, api) {
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 30, y: f.y - 48, dir: f.facing, flip: false, life: 15, maxLife: 15 });
+            api.spawnParticles(f.x + f.facing * 68, f.y - 48, '#67e8f9', 14, 6.8);
+          }
+        },
+        // K: PHÁ BĂNG — đập vỡ khối băng nén x1.4 sát thương!
+        skill1: {
+          dur: 19, active: [4, 12], dmg: 20, reach: 225, lunge: 4.5, kbX: 7.0, kbY: -5.5,
+          mpCost: 22, mpGain: 8, hitstop: 7, shake: 13, next: 'attack1',
+          label: '💎 BĂNG PHÁ: ĐẬP VỠ!!',
+          onStart(f, opp, api) {
+            f.akjShatterDone = false;
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 32, y: f.y - 46, dir: f.facing, flip: false, life: 16, maxLife: 16 });
+            api.spawnParticles(f.x + f.facing * 64, f.y - 46, '#bae6fd', 16, 7.2);
+            api.SFX.dash();
+          }
+        },
+        // U: BĂNG HÀ — đóng băng mặt sàn thành sân băng trơn, tăng tốc bản thân & làm lạnh liên tục!
+        skill2: {
+          dur: 22, active: [4, 18], dmg: 6, reach: 235, lunge: 2.2, kbX: 1.4, kbY: -2.6,
+          mpCost: 24, hitstop: 2, shake: 8, multiHit: 4, next: 'attack1',
+          label: '❄️ BĂNG HÀ THỜI ĐẠI!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            const cx = (f.x + opp.x) / 2;
+            f.akjRink = { x1: Math.max(40, cx - 260), x2: Math.min(W - 40, cx + 260), life: 360 };
+            api.spawnParticles(cx, f.y - 16, '#67e8f9', 22, 6.2);
+            api.addFloatText(f.x, f.y - 124, '❄️ SÂN BĂNG TRƠN! KHÓA HỒI MP!', '#7dd3fc', 13);
+            api.SFX.dash();
+          }
+        },
+        ult: { dmg: 76, kbX: 30, kbY: -14, mpCost: 70, ultDuration: 134, hitFrames: [56, 70, 84, 98, 120] }
+      },
+
+      drawPortrait(ctx) {
+        ctx.fillStyle = '#082f49'; ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+        ctx.fillStyle = '#0284c7'; ctx.fillRect(19, 46, 26, 18);
+        ctx.fillStyle = '#ecc6a8'; ctx.fillRect(20, 20, 24, 26);
+        // Tóc xoăn xù + bịt mắt xanh trên trán
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(32, 19, 13, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.3;
+        ctx.fillRect(18, 16, 28, 7); ctx.strokeRect(18, 16, 28, 7);
+        ctx.fillStyle = '#09090b'; ctx.fillRect(23, 29, 5, 3); ctx.fillRect(36, 29, 5, 3);
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(26, 40); ctx.lineTo(38, 40); ctx.stroke();
+      },
+
+      drawSprite(ctx, f) {
+        const t = f.animTick, st = f.state || 'idle';
+        const bob = st === 'idle' ? Math.round(Math.sin(t * 0.14) * 2) : 0;
+        const leg = st === 'run' ? Math.round(Math.sin(t * 0.48) * 13) : 0;
+        const wave = Math.round(Math.sin(t * 0.28) * 6);
+
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-12, -62 + bob); ctx.lineTo(-42 - wave, -10 + bob); ctx.lineTo(-8, -16 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-9 - leg, -28 + bob, 8, 28);
+        ctx.fillRect(2 + leg, -28 + bob, 8, 28);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(-10 - leg, -8 + bob, 10, 8);
+        ctx.fillRect(2 + leg, -8 + bob, 11, 8);
+
+        ctx.fillStyle = '#0369a1'; ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(-12, -62 + bob, 24, 36, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-4, -62 + bob, 8, 20);
+
+        ctx.fillStyle = '#ecc6a8'; ctx.fillRect(-7, -77 + bob, 14, 15);
+        ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -78 + bob, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-9, -81 + bob, 18, 5);
+
+        // Kiếm Băng Ice Saber
+        ctx.save();
+        ctx.translate(10, -46 + bob);
+        ctx.rotate(st.startsWith('attack') || st === 'skill1' ? 0.1 : -0.45);
+        ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(42, -1); ctx.lineTo(48, 0); ctx.lineTo(42, 3); ctx.lineTo(0, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      },
+
+      drawUltScene(ctx, caster, target, p, tick, W, H) {
+        if (p < 0.42) {
+          const cp = p / 0.42;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+          g.addColorStop(0, '#38bdf8'); g.addColorStop(0.5, '#0c4a6e'); g.addColorStop(1, '#020617');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(224,242,254,0.52)', 44);
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.04 + cp * 0.14, 1.04 + cp * 0.14);
+          ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-190, 154); ctx.lineTo(-120, 22); ctx.lineTo(120, 22); ctx.lineTo(190, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ecc6a8'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+          ctx.fillRect(-52, -68, 104, 106); ctx.strokeRect(-52, -68, 104, 106);
+          ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(0, -68, 62, Math.PI, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(-62, -74, 124, 24); ctx.strokeRect(-62, -74, 124, 24);
+          ctx.fillStyle = '#09090b'; ctx.fillRect(-34, -24, 22, 10); ctx.fillRect(12, -24, 22, 10);
+          ctx.restore();
+          ANIME_FX.banner(ctx, W, H, 'ICE AGE: KỶ BĂNG HÀ!!', 'ĐÓNG BĂNG TOÀN BỘ KHÔNG GIAN & ĐẬP VỠ', '#bae6fd', cp);
+          return;
+        }
+        if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#67e8f9', 'burst'); return; }
+        const fp = (p - 0.50) / 0.50;
+        const tx = target.x;
+        ctx.fillStyle = 'rgba(8,47,73,0.72)'; ctx.fillRect(0, 0, W, H);
+        for (let i = -3; i <= 3; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(186,230,253,0.85)' : 'rgba(56,189,248,0.85)';
+          ctx.beginPath();
+          ctx.moveTo(tx + i * 70 - 20, 420);
+          ctx.lineTo(tx + i * 70, 120 + Math.abs(i) * 30 - fp * 60);
+          ctx.lineTo(tx + i * 70 + 20, 420);
+          ctx.closePath(); ctx.fill();
+        }
+        drawRingA(ctx, tx, 382, 125 + fp * 450, Math.max(0, 1 - fp), '#38bdf8', '#ffffff', true);
+        ANIME_FX.debris(ctx, tx, 380, fp, '#e0f2fe', 36);
+        ANIME_FX.banner(ctx, W, H, 'CỰC HÀN PHONG ẤN — ĐÓNG BĂNG!!', 'AOKIJI V2 · KUZAN', '#e0f2fe', 0.5);
+      }
+    });
+  })();
+
+  // =========================================================================
+  // 67. KIZARU V2 — GƯƠNG PHẢN CHIẾU YATA & PHÂN THÂN QUANG TỐC LẶP ĐÒN
+  // =========================================================================
+  (function registerKizaruV2() {
+    function pushFx(f, fx) {
+      if (!f.kzrFx) f.kzrFx = [];
+      f.kzrFx.push(Object.assign({ life: 16, maxLife: 16 }, fx));
+    }
+
+    function spawnClone(f, x, facing) {
+      if (!f.kzrClones) f.kzrClones = [];
+      if (f.kzrClones.length >= 2) f.kzrClones.shift();
+      f.kzrClones.push({ x, y: f.y, facing, life: 260, maxLife: 260, queue: [], flash: 0 });
+    }
+
+    function commandClones(f, dmg, col) {
+      (f.kzrClones || []).forEach((cl, idx) => {
+        cl.queue.push({ delay: 14 + idx * 5, dmg: dmg || 6, col: col || '#fef08a' });
+      });
+    }
+
+    registerStrawHat('kizaru_v2', {
+      name: 'KIZARU V2 (QUANG TỐC)',
+      shortName: 'KIZARU V2',
+      role: 'Đô Đốc · Gương Yata Phản Xạ & Phân Thân Lặp Đòn',
+      themeColor: '#eab308',
+      secondaryColor: '#fef08a',
+      speed: 9.2, jumpForce: 16.8, maxHp: 148,
+      skillLabels: { k: '✨ LASER GƯƠNG', u: '🪞 GƯƠNG YATA', i: '🌈 THIÊN KÍNH TRẬN' },
+      ultMeta: {
+        title: 'YASAKANI: THIÊN KÍNH TRẬN!!',
+        shortTitle: 'Lồng Gương Phản Xạ',
+        subtitle: 'KIZARU V2 · PHẢN XẠ ÁNH SÁNG ĐA GÓC & PHÂN THÂN',
+        bg1: '#422006', bg2: '#eab308'
+      },
+
+      onTick(f, opp, api) {
+        const W = (api && api.W) ? api.W : 960;
+        const st = f.state || 'idle';
+
+        if (f.animTick <= 1 || !Array.isArray(f.kzrMirrors)) {
+          f.kzrMirrors = [];
+          f.kzrClones = [];
+          f.kzrBeamHits = [];
+          f.kzrFx = [];
+          f.kzrPrevOppHp = opp.hp || 0;
+          f.kzrPrevSelfHp = f.hp || 148;
+          f.kzrOppX = opp.x;
+        }
+
+        if ((opp.hp || 0) > f.kzrPrevOppHp + 20 || (f.hp || 0) > f.kzrPrevSelfHp + 30) {
+          f.kzrMirrors = [];
+          f.kzrClones = [];
+          f.kzrBeamHits = [];
+        }
+
+        f.kzrOppX = opp.x;
+
+        // 1. Duy trì Gương Yata
+        for (let i = f.kzrMirrors.length - 1; i >= 0; i--) {
+          const m = f.kzrMirrors[i];
+          m.life--;
+          if (m.flash > 0) m.flash--;
+          if (m.life <= 0) f.kzrMirrors.splice(i, 1);
+        }
+
+        // 2. Hit dội gương từ Laser Yata (K)
+        for (let i = f.kzrBeamHits.length - 1; i >= 0; i--) {
+          const bh = f.kzrBeamHits[i];
+          bh.delay--;
+          if (bh.delay <= 0) {
+            pushFx(f, { type: 'beam', x1: bh.x1, x2: bh.x2, y: f.y - 52, life: 12, maxLife: 12 });
+            if (Math.abs(opp.x - (bh.x1 + bh.x2) / 2) <= Math.abs(bh.x2 - bh.x1) / 2 + 40 && opp.hp > 1) {
+              const bd = opp.state === 'guard' ? Math.max(2, Math.floor(bh.dmg * 0.45)) : bh.dmg;
+              opp.hp = Math.max(1, opp.hp - bd);
+              if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 3);
+              f.kzrPrevOppHp = opp.hp;
+              api.spawnParticles(opp.x, opp.y - 50, '#fef08a', 12, 6.4);
+              api.addFloatText(opp.x, opp.y - 116 - i * 16, `🪞 DỘI GƯƠNG! -${bd}`, '#fef08a', 12);
+            }
+            f.kzrBeamHits.splice(i, 1);
+          }
+        }
+
+        // 3. Phân Thân Quang Tốc tự lặp lại đòn đánh của Kizaru sau 0.25s!
+        for (let i = f.kzrClones.length - 1; i >= 0; i--) {
+          const cl = f.kzrClones[i];
+          cl.life--;
+          if (cl.flash > 0) cl.flash--;
+          if (cl.life <= 0) { f.kzrClones.splice(i, 1); continue; }
+
+          for (let q = cl.queue.length - 1; q >= 0; q--) {
+            const task = cl.queue[q];
+            task.delay--;
+            if (task.delay <= 0) {
+              cl.queue.splice(q, 1);
+              cl.facing = opp.x >= cl.x ? 1 : -1;
+              cl.flash = 10;
+              pushFx(f, { type: 'arc', x: cl.x + cl.facing * 24, y: cl.y - 46, dir: cl.facing, flip: q % 2 === 1, life: 11, maxLife: 11 });
+              if (Math.abs(opp.x - cl.x) < 175 && opp.hp > 1 && st !== 'ult' && opp.state !== 'ult') {
+                const cd = opp.state === 'guard' ? Math.max(1, Math.floor(task.dmg * 0.45)) : task.dmg;
+                opp.hp = Math.max(1, opp.hp - cd);
+                f.kzrPrevOppHp = opp.hp;
+                api.spawnParticles(opp.x, opp.y - 48, '#fef08a', 10, 5.6);
+                api.addFloatText(cl.x, cl.y - 102, `✨ NHÁI ĐÒN -${cd}`, '#fde047', 10);
+              }
+            }
+          }
+        }
+
+        // 4. Chiêu cuối (I): Dựng lồng gương phản xạ bắn chéo 4 tia quanh mục tiêu!
+        if (st === 'ult') {
+          if (f.stateTick === 1) {
+            f.kzrMirrors = [
+              { x: Math.max(56, Math.min(W - 56, opp.x - 165)), y: f.y - 52, life: 380, maxLife: 380, flash: 14 },
+              { x: Math.max(56, Math.min(W - 56, opp.x + 165)), y: f.y - 52, life: 380, maxLife: 380, flash: 14 }
+            ];
+            spawnClone(f, Math.max(56, Math.min(W - 56, opp.x - 95)), 1);
+            spawnClone(f, Math.max(56, Math.min(W - 56, opp.x + 95)), -1);
+          }
+          if (f.stateTick === 116 && opp.hp > 1) {
+            const ex = 12 + f.kzrClones.length * 7;
+            opp.hp = Math.max(1, opp.hp - ex);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 8);
+            f.kzrPrevOppHp = opp.hp;
+            api.spawnParticles(opp.x, opp.y - 48, '#fef08a', 26, 8.8);
+            api.addFloatText(opp.x, opp.y - 134, `🌈 KHÚC XẠ TỐI ĐA! +${ex} DMG -8 MP`, '#fef08a', 15);
+          }
+        }
+
+        if (f.animTick % 5 === 0) {
+          api.spawnParticles(f.x + (Math.random() - 0.5) * 40, f.y - 24 - Math.random() * 58, '#fef08a', 1, 2.8);
+        }
+
+        f.kzrPrevOppHp = opp.hp || 0;
+        f.kzrPrevSelfHp = f.hp || 0;
+
+        for (let i = f.kzrFx.length - 1; i >= 0; i--) {
+          f.kzrFx[i].life--;
+          if (f.kzrFx[i].life <= 0) f.kzrFx.splice(i, 1);
+        }
+      },
+
+      drawField(ctx, f, W, H, GROUND_Y) {
+        const mirrors = f.kzrMirrors || [];
+
+        // Đường dẫn laser mờ nối 2 gương Yata
+        if (mirrors.length >= 2) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(254,240,138,0.45)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(mirrors[0].x, GROUND_Y - 52);
+          ctx.lineTo(mirrors[1].x, GROUND_Y - 52);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Vẽ Gương Yata lơ lửng
+        mirrors.forEach(m => {
+          const a = Math.min(1, m.life / 40);
+          ctx.save();
+          ctx.translate(m.x, GROUND_Y - 52);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = m.flash > 0 ? '#ffffff' : 'rgba(250,204,21,0.36)';
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -40); ctx.lineTo(14, -18); ctx.lineTo(14, 18);
+          ctx.lineTo(0, 40); ctx.lineTo(-14, 18); ctx.lineTo(-14, -18); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.restore();
+        });
+
+        // Vẽ Phân Thân Quang Tốc vàng lóng lánh!
+        (f.kzrClones || []).forEach(cl => {
+          const a = Math.min(0.82, (cl.life / 40) * 0.85);
+          ctx.save();
+          ctx.translate(cl.x, cl.y);
+          ctx.scale(cl.facing, 1);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = cl.flash > 0 ? '#ffffff' : '#facc15';
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-10, -64, 20, 40);
+          ctx.fillRect(-8, -24, 7, 24);
+          ctx.fillRect(2, -24, 7, 24);
+          ctx.beginPath(); ctx.arc(0, -72, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeRect(-12, -82, 24, 82);
+          if (cl.flash > 0) drawStarA(ctx, 18, -48, 22, 0.3, '#fef08a', '#ffffff');
+          ctx.restore();
+        });
+
+        // Huy hiệu gương / phân thân
+        ctx.save();
+        ctx.fillStyle = 'rgba(66,32,6,0.88)';
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.4;
+        ctx.fillRect(f.x - 42, f.y - 116, 84, 14);
+        ctx.strokeRect(f.x - 42, f.y - 116, 84, 14);
+        ctx.font = '900 8.5px Arial Black, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(`GƯƠNG:${mirrors.length} · ẢNH:${(f.kzrClones || []).length}`, f.x, f.y - 106);
+        ctx.restore();
+
+        (f.kzrFx || []).forEach(fx => {
+          const a = fx.life / fx.maxLife;
+          const prog = 1 - a;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 1.48));
+          if (fx.type === 'arc') {
+            drawArcA(ctx, fx.x, fx.y, fx.dir, fx.flip, 60 + prog * 28, a, '#eab308', '#fef08a');
+          } else if (fx.type === 'beam') {
+            ctx.strokeStyle = '#eab308'; ctx.lineWidth = 18 * a + 4;
+            ctx.beginPath(); ctx.moveTo(fx.x1, fx.y); ctx.lineTo(fx.x2, fx.y); ctx.stroke();
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6 * a + 2;
+            ctx.beginPath(); ctx.moveTo(fx.x1, fx.y); ctx.lineTo(fx.x2, fx.y); ctx.stroke();
+            drawStarA(ctx, fx.x2, fx.y, 26 * a + 8, prog * 2, '#facc15', '#ffffff');
+          }
+          ctx.restore();
+        });
+      },
+
+      moves: {
+        attack1: {
+          dur: 9, active: [2, 5], dmg: 11, reach: 152, lunge: 5.4, kbX: 2.0, kbY: -1.6,
+          mpGain: 10, hitstop: 2, shake: 4, next: 'attack2',
+          onStart(f) {
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 20, y: f.y - 46, dir: f.facing, flip: false, life: 10, maxLife: 10 });
+            commandClones(f, 5, '#fef08a');
+          }
+        },
+        attack2: {
+          dur: 11, active: [3, 7], dmg: 14, reach: 162, lunge: 6.0, kbX: 2.4, kbY: -4.8,
+          mpGain: 11, hitstop: 3, shake: 5, next: 'attack3',
+          onStart(f) {
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 24, y: f.y - 52, dir: f.facing, flip: true, life: 11, maxLife: 11 });
+            commandClones(f, 6, '#facc15');
+          }
+        },
+        // J3: Thiên Tùng Vân Kiếm — gọi 1 Phân Thân Quang Tốc tại chỗ!
+        attack3: {
+          dur: 17, active: [4, 11], dmg: 20, reach: 184, lunge: 6.4, kbX: 5.6, kbY: -5.4,
+          mpGain: 14, hitstop: 6, shake: 9, next: null,
+          onStart(f, opp, api) {
+            spawnClone(f, f.x - f.facing * 36, f.facing);
+            pushFx(f, { type: 'arc', x: f.x + f.facing * 28, y: f.y - 48, dir: f.facing, flip: false, life: 15, maxLife: 15 });
+            commandClones(f, 8, '#ffffff');
+            api.spawnParticles(f.x + f.facing * 60, f.y - 48, '#fef08a', 14, 7.2);
+          }
+        },
+        // K: LASER XUYÊN GƯƠNG — bắn dội qua 2 Gương Yata & tốc biến ra sau lưng địch!
+        skill1: {
+          dur: 17, active: [3, 11], dmg: 20, reach: 215, lunge: 0, kbX: 5.2, kbY: -5.4,
+          mpCost: 22, mpGain: 9, hitstop: 6, shake: 12, next: 'attack1',
+          label: '✨ LASER XUYÊN GƯƠNG!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            const oldX = f.x;
+            const dir = opp.x >= f.x ? 1 : -1;
+            const mirrors = f.kzrMirrors || [];
+
+            spawnClone(f, oldX, dir);
+            commandClones(f, 7, '#fef08a');
+
+            if (mirrors.length >= 2) {
+              const m0 = mirrors[0], m1 = mirrors[1];
+              m0.flash = 16; m1.flash = 16;
+              pushFx(f, { type: 'beam', x1: oldX, x2: m0.x, y: f.y - 52, life: 14, maxLife: 14 });
+              f.kzrBeamHits.push({ delay: 6, x1: m0.x, x2: m1.x, dmg: 9 });
+              f.kzrBeamHits.push({ delay: 13, x1: m1.x, x2: m0.x, dmg: 9 });
+            } else {
+              pushFx(f, { type: 'beam', x1: oldX, x2: Math.max(48, Math.min(W - 48, oldX + dir * 320)), y: f.y - 52, life: 14, maxLife: 14 });
+            }
+
+            // Tốc biến ra phía sau đối thủ!
+            const targetX = Math.max(52, Math.min(W - 52, opp.x + dir * 72));
+            f.x = targetX;
+            f.facing = opp.x >= f.x ? 1 : -1;
+            api.spawnParticles(f.x, f.y - 48, '#fef08a', 18, 7.8);
+            api.SFX.dash();
+          }
+        },
+        // U: GƯƠNG YATA — dựng cặp gương phản xạ kẹp 2 bên đối thủ!
+        skill2: {
+          dur: 16, active: [3, 9], dmg: 12, reach: 175, lunge: 2.0, kbX: 2.0, kbY: -2.0,
+          mpCost: 24, hitstop: 3, shake: 8, next: 'attack1',
+          label: '🪞 GƯƠNG YATA NO KAGAMI!!',
+          onStart(f, opp, api) {
+            const W = (api && api.W) ? api.W : 960;
+            f.kzrMirrors = [
+              { x: Math.max(56, Math.min(W - 56, opp.x - 165)), y: f.y - 52, life: 420, maxLife: 420, flash: 12 },
+              { x: Math.max(56, Math.min(W - 56, opp.x + 165)), y: f.y - 52, life: 420, maxLife: 420, flash: 12 }
+            ];
+            api.spawnParticles(opp.x - 165, f.y - 52, '#fef08a', 12, 5.4);
+            api.spawnParticles(opp.x + 165, f.y - 52, '#fef08a', 12, 5.4);
+            api.addFloatText(opp.x, f.y - 126, '🪞 KẸP GƯƠNG! BẤM [K] ĐỂ DỘI!', '#fef08a', 12);
+            api.SFX.dash();
+          }
+        },
+        ult: { dmg: 76, kbX: 30, kbY: -14, mpCost: 70, ultDuration: 132, hitFrames: [54, 68, 82, 96, 118] }
+      },
+
+      drawPortrait(ctx) {
+        ctx.fillStyle = '#422006'; ctx.fillRect(0, 0, 64, 64);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(32, 32, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(4, 46, 56, 18);
+        ctx.fillStyle = '#eab308'; ctx.fillRect(19, 46, 26, 18);
+        ctx.fillStyle = '#facc15'; ctx.fillRect(22, 46, 3, 18); ctx.fillRect(39, 46, 3, 18);
+        ctx.fillStyle = '#ecc6a8'; ctx.fillRect(21, 19, 22, 27);
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath(); ctx.arc(32, 18, 12, Math.PI, 0); ctx.closePath(); ctx.fill();
+        // Kính râm cam đặc trưng Kizaru!
+        ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4;
+        ctx.fillRect(19, 25, 11, 8); ctx.strokeRect(19, 25, 11, 8);
+        ctx.fillRect(34, 25, 11, 8); ctx.strokeRect(34, 25, 11, 8);
+        ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(25, 39); ctx.quadraticCurveTo(32, 43, 39, 38); ctx.stroke();
+      },
+
+      drawSprite(ctx, f) {
+        const t = f.animTick, st = f.state || 'idle';
+        const bob = st === 'idle' ? Math.round(Math.sin(t * 0.16) * 2) : 0;
+        const leg = st === 'run' ? Math.round(Math.sin(t * 0.55) * 15) : 0;
+        const wave = Math.round(Math.sin(t * 0.32) * 7);
+
+        ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-12, -62 + bob); ctx.lineTo(-44 - wave, -10 + bob); ctx.lineTo(-8, -16 + bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(-9 - leg, -28 + bob, 8, 28);
+        ctx.fillRect(2 + leg, -28 + bob, 8, 28);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-10 - leg, -8 + bob, 10, 8);
+        ctx.fillRect(2 + leg, -8 + bob, 11, 8);
+
+        ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(-12, -62 + bob, 24, 36, 4); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#713f12'; ctx.fillRect(-3, -62 + bob, 6, 36);
+
+        ctx.fillStyle = '#ecc6a8'; ctx.fillRect(-7, -77 + bob, 14, 15);
+        ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(0, -78 + bob, 9.5, Math.PI, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f59e0b'; ctx.fillRect(-1, -72 + bob, 10, 5);
+
+        // Ngôi sao ánh sáng đầu ngón tay / Kiếm Ánh Sáng
+        if (st.startsWith('attack') || st === 'skill1') {
+          drawStarA(ctx, 22, -48 + bob, 18, t * 0.3, '#fef08a', '#ffffff');
+        } else {
+          drawStarA(ctx, 14, -46 + bob, 9, t * 0.15, '#facc15', '#ffffff');
+        }
+      },
+
+      drawUltScene(ctx, caster, target, p, tick, W, H) {
+        if (p < 0.42) {
+          const cp = p / 0.42;
+          const g = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 500);
+          g.addColorStop(0, '#fef08a'); g.addColorStop(0.5, '#ca8a04'); g.addColorStop(1, '#1c1917');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+          ANIME_FX.speedlines(ctx, W / 2, H / 2, tick, 'rgba(255,255,255,0.6)', 46);
+          ctx.save();
+          ctx.translate(W / 2, H / 2 + 24); ctx.scale(1.05 + cp * 0.14, 1.05 + cp * 0.14);
+          ctx.fillStyle = '#eab308'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-190, 154); ctx.lineTo(-120, 22); ctx.lineTo(120, 22); ctx.lineTo(190, 154); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ecc6a8'; ctx.fillRect(-52, -68, 104, 106); ctx.strokeRect(-52, -68, 104, 106);
+          ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(0, -68, 60, Math.PI, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#f59e0b'; ctx.fillRect(-58, -32, 46, 26); ctx.strokeRect(-58, -32, 46, 26);
+          ctx.fillRect(12, -32, 46, 26); ctx.strokeRect(12, -32, 46, 26);
+          drawStarA(ctx, 0, 56, 36 + cp * 18, tick * 0.2, '#ffffff', '#fef08a');
+          ctx.restore();
+          ANIME_FX.banner(ctx, W, H, 'YASAKANI: THIÊN KÍNH TRẬN!!', 'LỒNG GƯƠNG KHÚC XẠ & MƯA HẠT ÁNH SÁNG!!', '#fef08a', cp);
+          return;
+        }
+        if (p < 0.50) { ANIME_FX.impactFrame(ctx, W, H, tick, '#fef08a', 'burst'); return; }
+        const fp = (p - 0.50) / 0.50;
+        const tx = target.x;
+        ctx.fillStyle = 'rgba(66,32,6,0.72)'; ctx.fillRect(0, 0, W, H);
+        // Lồng laser phản xạ chéo xung quanh mục tiêu
+        for (let i = 0; i < 8; i++) {
+          const sx = 60 + i * 115;
+          ctx.strokeStyle = i % 2 ? '#fef08a' : '#facc15';
+          ctx.lineWidth = 10;
+          ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(tx, 260); ctx.stroke();
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(tx, 260); ctx.stroke();
+        }
+        drawStarA(ctx, tx, 260, 125 + fp * 110, fp * 3, '#fef08a', '#ffffff');
+        drawRingA(ctx, tx, 382, 115 + fp * 450, Math.max(0, 1 - fp), '#facc15', '#ffffff', true);
+        ANIME_FX.debris(ctx, tx, 380, fp, '#fef08a', 36);
+        ANIME_FX.banner(ctx, W, H, 'THIÊN KÍNH TRẬN — ÁNH SÁNG VÔ TẬN!!', 'KIZARU V2 · BORSALINO', '#fef08a', 0.5);
+      }
+    });
+  })();
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
