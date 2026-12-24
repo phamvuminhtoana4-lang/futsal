@@ -2712,56 +2712,94 @@ window.BALANCE_CFG = {
   try { registerStrawHat = wrappedRegisterStrawHat; } catch (_) {}
 })();
 // -------------------------------------------------------------------------
-// HỆ THỐNG CÂN BẰNG ĐỘNG V2: HP ↑ · TĂNG DAME NHÂN VẬT YẾU · NỘ · VƯỢT CẤP
-// Thay thế toàn bộ khối BALANCE_CFG v1 cũ (đặt sau registerStrawHat!)
+// HỆ THỐNG GỘP: CÂN BẰNG V3 (BUFF MẠNH RANK THẤP CHUYÊN TRỊ S/SS) + 3v3 TAG
+// Thay thế hoàn toàn khối BALANCE_CFG v2 cũ. Đặt ngay sau registerStrawHat!
 // -------------------------------------------------------------------------
 window.BALANCE_CFG = {
   enabled: true,
   showBadge: true,
 
   // [Tier 1: C, Tier 2: B, Tier 3: A, Tier 4: S, Tier 5: SS]
-  hpMult:        [2.35, 2.15, 1.98, 1.88, 1.80],
-  baseDmgMult:   [1.48, 1.30, 1.15, 1.04, 1.00], // Dame gốc đòn J1/J2/J3/K/U
-  ultDmgMult:    [1.55, 1.38, 1.22, 1.08, 1.00], // Dame gốc Chiêu Cuối (I)
-  mpGainMult:    [1.55, 1.30, 1.08, 0.78, 0.56],
-  ultCost:       [52,   58,   66,   78,   90],
-  hurtToMpRatio: [0.55, 0.38, 0.24, 0.14, 0.08],
-  passiveMpTick: [72,   108,  168,  0,    0],
+  hpMult:        [2.80, 2.42, 2.12, 1.95, 1.85], // Giữ bậc HP 560 < 605 < 615 < 634 < 657
+  baseDmgMult:   [1.95, 1.65, 1.38, 1.04, 1.00], // Tăng mạnh dame gốc đòn J/K/U cho rank thấp
+  ultDmgMult:    [2.15, 1.82, 1.48, 1.08, 1.00], // Ult rank thấp thực sự thổi bay thanh máu S/SS
+  speedMult:     [1.26, 1.18, 1.10, 1.00, 1.00], // Chạy nhanh để áp sát & né chiêu S/SS
+  jumpMult:      [1.12, 1.08, 1.04, 1.00, 1.00],
+  reachMult:     [1.38, 1.26, 1.14, 1.00, 1.00], // Bù tầm đánh ngắn của nhân vật đời đầu
+  mpGainMult:    [2.00, 1.62, 1.28, 0.72, 0.50], // Rank C tích nộ nhanh gấp 4 lần SS
+  ultCost:       [40,   46,   56,   82,   94],
+  hurtToMpRatio: [0.78, 0.54, 0.34, 0.12, 0.06],
+  passiveMpTick: [45,   72,   120,  0,    0],    // Tự hồi +1 MP (60f = 1s)
 
-  // Cơ chế tăng dame đặc quyền cho nhân vật yếu
-  giantSlayerPerGap:       0.24, // +24% DMG mỗi bậc chênh lệch (C vs SS = +96%!)
-  giantSlayerMaxCap:       68,   // Trần sát thương cộng thêm/nhịp thường
-  giantSlayerMaxCapAwaken: 88,   // Trần sát thương cộng thêm khi bật VƯỢT CẤP
-  rageMaxByTier:           [0.45, 0.35, 0.24, 0.12, 0.05], // Mất càng nhiều máu dame càng tăng
-  comboStepByTier:         [0.06, 0.045, 0.03, 0.015, 0],  // Thưởng chuỗi đánh liên hoàn
-  comboMaxBonus:           0.30,
-  comboWindowFrames:       110,  // ~1.8s giữ chuỗi combo
+  // Cơ chế sát thương đa tầng
+  giantSlayerPerGap:       0.30, // +30% DMG mỗi bậc chênh lệch (C vs S = +90%, C vs SS = +120%!)
+  giantSlayerMaxCap:       95,
+  giantSlayerMaxCapAwaken: 135,
+  rageMaxByTier:           [0.55, 0.42, 0.28, 0.12, 0.05],
+  comboStepByTier:         [0.08, 0.06, 0.04, 0.015, 0],
+  comboMaxBonus:           0.40,
+  comboWindowFrames:       125,
+
+  // Bộ cơ chế chuyên trị hạng S / SS (chỉ kích hoạt khi gap > 0)
+  antiRefundRatio:    0.62, // Cắt 62% lượng máu S/SS tự hoàn khi né phản đòn
+  antiImmuneBase:     15,   // Sàn sát thương xuyên miễn thương = 15 + 5 * gap
+  antiImmunePerGap:   5,
+  mpDrainBase:        4,    // Rút MP địch S/SS mỗi đòn trúng = 4 + 2 * gap
+  mpDrainPerGap:      2,
+  lowDodgeCd:         210,  // Hồi 3.5s: Phản đòn riêng cho C/B/A khi bị S/SS đánh >= 10 DMG
+  lowDodgeRefund:     0.58, // Hoàn 58% HP + 14 MP + 2.5s buff +30% DMG
+  lowDodgeCounterDur: 150,
+  lowSustainTick:     55,   // Hồi +2 HP mỗi ~0.9s khi đối đầu S/SS
 
   // Phòng thủ & Lật kèo
-  armorPerGap:       0.09,
-  antiSnowballGap:   0.30,
-  antiSnowballMult:  0.65,
-  awakenHpPct:       0.45,
-  awakenDurFrames:   540,  // 9.0s VƯỢT CẤP
-  awakenDmgBonus:    0.25, // +25% DMG khi bật VƯỢT CẤP
-  clutchMinPrevPct:  0.24,
+  armorPerGap:      0.11,
+  antiSnowballGap:  0.20,
+  antiSnowballMult: 0.60,
+  awakenHpPct:      0.50,  // Kích hoạt VƯỢT CẤP sớm ngay ở 50% HP
+  awakenDurFrames:  600,   // 10.0s VƯỢT CẤP
+  awakenDmgBonus:   0.35,  // +35% DMG
+  clutchMinPrevPct: 0.18,
 
+  // Ép hạng thủ công nếu muốn chỉnh riêng (1=C, 2=B, 3=A, 4=S, 5=SS)
   manualTier: {
     kizaru_v3: 5,
-    zoro_king_of_hell: 5
+    zoro_king_of_hell: 5,
+    sanji_v3: 5
   }
 };
 
-(function installBalanceEngineV2() {
-  if (window.__BAL_INSTALLED) return;
+window.TAG3V3 = {
+  enabled: true,         // Bật/tắt 3v3 mặc định (có nút bật/tắt ngay trên màn hình!)
+  syncPickedTeam: true,  // Đồng bộ Slot 1 theo đội hình chọn trong bảng 3v3
+  tagCdFrames: 180,      // 3.0s hồi đổi người
+  assistCdFrames: 420,   // 7.0s hồi gọi đồng đội hỗ trợ
+  benchHealPct: 0.02,    // Hồi 2% maxHp / giây khi ngồi ghế dự bị (tối đa 78% maxHp)
+  benchHealCap: 0.78,
+  keys: {
+    p1Tag: 'KeyQ',       // P1 đổi người
+    p1Assist: 'KeyE',    // P1 gọi đồng đội hỗ trợ
+    p2Tag: 'KeyO',       // P2 đổi người (người chơi 2)
+    p2Assist: 'KeyP'     // P2 gọi đồng đội hỗ trợ
+  },
+  teams: { p1: [], p2: [] }
+};
+
+(function installBalanceV3AndTag3V3() {
+  if (window.__BAL3_INSTALLED) return;
   if (typeof registerStrawHat !== 'function') return;
+  window.__BAL3_INSTALLED = true;
   window.__BAL_INSTALLED = true;
 
   const CFG = window.BALANCE_CFG;
+  const T3 = window.TAG3V3;
   const TIER_NAMES = ['', 'C', 'B', 'A', 'S', 'SS'];
   const TIER_COLORS = ['', '#94a3b8', '#38bdf8', '#a855f7', '#f97316', '#facc15'];
   const TIER_MAP = window.__BAL_TIER_MAP = {};
+  const ROSTER = window.ROSTER_3V3 = [];
+  const MAP = window.ROSTER_3V3_MAP = {};
   const ORIG_REGISTER = registerStrawHat;
+
+  const CHAR_KEY_PREFIXES = ['kzv3', 'zkh', 'sj3', 'lfg', 'bvi', 'ktk', '_bal'];
 
   function calcPowerScore(id, spec) {
     const rawHp = Number(spec.maxHp) || 220;
@@ -2776,39 +2814,34 @@ window.BALANCE_CFG = {
     const uDur = (mv.ult && Number(mv.ult.ultDuration)) || 180;
     const key = `${id || ''} ${spec.name || ''} ${spec.role || ''}`.toLowerCase();
 
-    let score = rawHp * 1.15
-      + spd * 10
-      + (a1 + a2 + a3) * 2.2
-      + (s1 + s2) * 1.4
-      + uDmg * 0.9
-      + Math.min(180, uDur * 0.25);
-
+    let score = rawHp * 1.15 + spd * 10 + (a1 + a2 + a3) * 2.2 + (s1 + s2) * 1.4 + uDmg * 0.9 + Math.min(180, uDur * 0.25);
     if (/(v3|king_of_hell|diêm vương|hầu vương|brook_vs_imu|thức tỉnh|awakened|gear\s*5|nika|imu)/.test(key)) score += 95;
     else if (/(v2|admiral|đô đốc|yonko|tứ hoàng|katakuri|kaido|shanks|mihawk|kizaru|aokiji|akainu)/.test(key)) score += 50;
     return Math.round(score);
   }
 
-  function scoreToTier(score) {
-    if (score >= 1100) return 5;
-    if (score >= 920)  return 4;
-    if (score >= 780)  return 3;
-    if (score >= 640)  return 2;
+  function scoreToTier(s) {
+    if (s >= 1100) return 5;
+    if (s >= 920)  return 4;
+    if (s >= 780)  return 3;
+    if (s >= 640)  return 2;
     return 1;
   }
 
   function estimateTierFromHp(maxHp) {
-    const h = Number(maxHp) || 470;
-    if (h >= 630) return 5;
-    if (h >= 595) return 4;
-    if (h >= 560) return 3;
-    if (h >= 510) return 2;
+    const h = Number(maxHp) || 560;
+    if (h >= 646) return 5;
+    if (h >= 626) return 4;
+    if (h >= 610) return 3;
+    if (h >= 585) return 2;
     return 1;
   }
 
   function getOppTier(opp) {
     if (!opp) return 3;
     if (opp.__balTier >= 1 && opp.__balTier <= 5) return opp.__balTier;
-    if (opp.id && TIER_MAP[opp.id]) return TIER_MAP[opp.id];
+    const oid = opp._t3ActiveId || opp.id;
+    if (oid && TIER_MAP[oid]) return TIER_MAP[oid];
     return estimateTierFromHp(opp.maxHp);
   }
 
@@ -2816,10 +2849,7 @@ window.BALANCE_CFG = {
     if (!obj || typeof obj !== 'object') return;
     const keys = Object.keys(obj);
     for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (k.endsWith(suffix) && typeof obj[k] === 'number') {
-        obj[k] = val;
-      }
+      if (keys[i].endsWith(suffix) && typeof obj[keys[i]] === 'number') obj[keys[i]] = val;
     }
   }
 
@@ -2830,31 +2860,312 @@ window.BALANCE_CFG = {
     f._balPrevMp = f.mp;
   }
 
-  function wrappedRegisterStrawHat(id, spec) {
-    if (!CFG.enabled || !spec || typeof spec !== 'object') {
-      return ORIG_REGISTER(id, spec);
+  function isCharCustomKey(k) {
+    for (let i = 0; i < CHAR_KEY_PREFIXES.length; i++) {
+      if (k.startsWith(CHAR_KEY_PREFIXES[i])) return true;
+    }
+    return k.endsWith('PrevSelfHp') || k.endsWith('PrevOppHp');
+  }
+
+  // ==================== TRẠNG THÁI RUNTIME 3v3 ====================
+  const runtime = window.__T3_RT = {
+    inMatch: false,
+    p1: null,
+    p2: null,
+    fighters: { p1: null, p2: null },
+    lastApi: null,
+    assists: []
+  };
+
+  function getTeamKey(f, opp) {
+    if (f._t3Team) return f._t3Team;
+    if (opp && opp._t3Team) {
+      f._t3Team = opp._t3Team === 'p1' ? 'p2' : 'p1';
+      return f._t3Team;
+    }
+    const p1Flag = f.isP1 || f.player === 1 || f.playerIndex === 0 || f.slot === 0 || f.team === 1;
+    const p2Flag = f.isP2 || f.player === 2 || f.playerIndex === 1 || f.slot === 1 || f.team === 2;
+    if (p1Flag) f._t3Team = 'p1';
+    else if (p2Flag) f._t3Team = 'p2';
+    else if (opp && typeof f.x === 'number' && typeof opp.x === 'number') {
+      f._t3Team = f.x <= opp.x ? 'p1' : 'p2';
+    } else {
+      f._t3Team = 'p1';
+    }
+    if (opp && !opp._t3Team) opp._t3Team = f._t3Team === 'p1' ? 'p2' : 'p1';
+    return f._t3Team;
+  }
+
+  function ensureDefaultTeams() {
+    if (!ROSTER.length) return;
+    const ids = ROSTER.map(r => r.id);
+    const fill = (arr, offset) => {
+      const out = arr.filter(id => MAP[id]).slice(0, 3);
+      for (let i = 0; out.length < 3; i++) {
+        const pick = ids[(i + offset) % ids.length];
+        if (!out.includes(pick) || ids.length < 3) out.push(pick);
+      }
+      return out;
+    };
+    if (T3.teams.p1.length < 3) T3.teams.p1 = fill(T3.teams.p1, 0);
+    if (T3.teams.p2.length < 3) T3.teams.p2 = fill(T3.teams.p2, Math.max(0, ids.length - 3));
+  }
+
+  function buildTeamState(teamKey, spawnedId) {
+    ensureDefaultTeams();
+    let ids = T3.teams[teamKey].slice(0, 3);
+    if (!T3.syncPickedTeam && spawnedId && MAP[spawnedId]) {
+      ids[0] = spawnedId;
+      for (let i = 1; i < 3; i++) {
+        if (ids[i] === spawnedId) {
+          const alt = ROSTER.find(r => !ids.includes(r.id));
+          if (alt) ids[i] = alt.id;
+        }
+      }
+    }
+    return {
+      key: teamKey,
+      activeIdx: 0,
+      tagCd: 0,
+      assistCd: 0,
+      aiTagCd: 240,
+      aiAssistCd: 300,
+      members: ids.map(id => {
+        const entry = MAP[id] || ROSTER[0];
+        return {
+          id: entry.id,
+          name: entry.shortName || entry.name,
+          tier: entry.tier,
+          color: entry.color || '#38bdf8',
+          maxHp: entry.maxHp,
+          hp: entry.maxHp,
+          mp: 20,
+          ko: false,
+          savedState: null
+        };
+      })
+    };
+  }
+
+  function findNextAliveIdx(ts) {
+    if (!ts) return -1;
+    for (let step = 1; step < ts.members.length; step++) {
+      const idx = (ts.activeIdx + step) % ts.members.length;
+      if (!ts.members[idx].ko && ts.members[idx].hp > 0) return idx;
+    }
+    return -1;
+  }
+
+  function saveMemberState(f, member) {
+    if (!member) return;
+    member.hp = Math.max(0, Math.round(f.hp || 0));
+    member.mp = typeof f.mp === 'number' ? Math.max(0, Math.round(f.mp)) : 0;
+    const snap = {};
+    const keys = Object.keys(f);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (isCharCustomKey(k)) snap[k] = f[k];
+    }
+    member.savedState = snap;
+  }
+
+  function applyMemberToFighter(f, member, opp, isRelay) {
+    const entry = MAP[member.id];
+    if (!entry) return;
+    f._t3Swapping = true;
+
+    // Xóa state riêng của nhân vật cũ trước khi nạp nhân vật mới
+    const oldKeys = Object.keys(f);
+    for (let i = 0; i < oldKeys.length; i++) {
+      if (isCharCustomKey(oldKeys[i])) delete f[oldKeys[i]];
     }
 
-    // Chấm hạng trước khi nhân HP/DMG để phân loại chính xác
+    // Chép dữ liệu đã lưu của đồng đội (nếu từng ra sân trước đó)
+    if (member.savedState) {
+      const sKeys = Object.keys(member.savedState);
+      for (let i = 0; i < sKeys.length; i++) f[sKeys[i]] = member.savedState[sKeys[i]];
+    }
+
+    const spec = entry.spec;
+    f._t3ActiveId = entry.id;
+    f.id = entry.id;
+    f.maxHp = entry.maxHp;
+    f.hp = Math.max(1, Math.min(entry.maxHp, member.hp));
+    if (typeof f.mp === 'number') {
+      const bonusMp = isRelay ? 22 : 12;
+      f.mp = Math.min(f.maxMp || 100, Math.max(member.mp || 0, isRelay ? 22 : 0) + (member.savedState ? Math.round(bonusMp * 0.6) : bonusMp));
+    }
+    f.speed = spec.speed;
+    f.jumpForce = spec.jumpForce;
+    if ('name' in f) f.name = spec.name;
+    if ('shortName' in f) f.shortName = spec.shortName;
+    if ('skillLabels' in f) f.skillLabels = spec.skillLabels;
+    if ('moves' in f) f.moves = spec.moves;
+    if ('def' in f) f.def = spec;
+    if ('spec' in f) f.spec = spec;
+    if ('char' in f) f.char = spec;
+
+    f.__balTier = entry.tier;
+    f.__balScore = entry.score;
+    f._balInit = false;
+    f._t3TagInvuln = isRelay ? 60 : 38;
+    f._t3TagAnim = 26;
+    if (f.state === 'ko' || f.state === 'dead') f.state = 'idle';
+    if (typeof f.vx === 'number') f.vx = 0;
+    if (typeof f.vy === 'number') f.vy = Math.min(f.vy, -4);
+
+    syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+    if (opp) {
+      syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+      opp._balPrevOppHp = f.hp;
+      if (isRelay && typeof opp.vx === 'number') {
+        opp.vx = (opp.x >= f.x ? 1 : -1) * 11.5;
+      }
+    }
+    f._t3Swapping = false;
+  }
+
+  function performSwap(teamKey, isRelay, forceIdx) {
+    const ts = runtime[teamKey];
+    const f = runtime.fighters[teamKey];
+    const opp = runtime.fighters[teamKey === 'p1' ? 'p2' : 'p1'];
+    const api = runtime.lastApi;
+    if (!T3.enabled || !ts || !f || f._t3Swapping) return false;
+    if (f.state === 'ult' || (opp && opp.state === 'ult' && !isRelay)) return false;
+
+    const nextIdx = (typeof forceIdx === 'number' && forceIdx >= 0 && forceIdx < 3 && forceIdx !== ts.activeIdx && !ts.members[forceIdx].ko && ts.members[forceIdx].hp > 0)
+      ? forceIdx
+      : findNextAliveIdx(ts);
+    if (nextIdx === -1) return false;
+
+    const prevMem = ts.members[ts.activeIdx];
+    saveMemberState(f, prevMem);
+    if (isRelay) {
+      prevMem.hp = 0;
+      prevMem.ko = true;
+    }
+
+    ts.activeIdx = nextIdx;
+    const nextMem = ts.members[nextIdx];
+    ts.tagCd = isRelay ? 90 : T3.tagCdFrames;
+    applyMemberToFighter(f, nextMem, opp, isRelay);
+
+    if (api && api.spawnParticles) {
+      api.spawnParticles(f.x, f.y - 54, nextMem.color || '#facc15', isRelay ? 42 : 26, isRelay ? 11 : 8.5);
+    }
+    if (api && api.addFloatText) {
+      const msg = isRelay
+        ? `💀 ${prevMem.name} GỤC! TIẾP SỨC: ${nextMem.name} [${TIER_NAMES[nextMem.tier]}]!`
+        : `🔁 ĐỔI NGƯỜI: ${nextMem.name} [${TIER_NAMES[nextMem.tier]}] VÀO SÂN!`;
+      api.addFloatText(f.x, Math.max(58, (f.y || 360) - 188), msg, isRelay ? '#fde047' : '#7dd3fc', isRelay ? 14 : 12.5);
+    }
+    if (api && api.SFX && api.SFX.dash) api.SFX.dash();
+    renderHud();
+    return true;
+  }
+
+  function callAssist(teamKey) {
+    const ts = runtime[teamKey];
+    const f = runtime.fighters[teamKey];
+    const opp = runtime.fighters[teamKey === 'p1' ? 'p2' : 'p1'];
+    const api = runtime.lastApi;
+    if (!T3.enabled || !ts || !f || !opp || ts.assistCd > 0) return false;
+    if (f.state === 'ult' || opp.state === 'ult' || opp.state === 'ko' || opp.state === 'dead') return false;
+    const aIdx = findNextAliveIdx(ts);
+    if (aIdx === -1) return false;
+
+    const ally = ts.members[aIdx];
+    ts.assistCd = T3.assistCdFrames;
+    const dir = opp.x >= f.x ? 1 : -1;
+    const startX = Math.max(20, Math.min((api && api.W ? api.W : 960) - 20, f.x - dir * 90));
+    const oppTier = getOppTier(opp);
+    const gap = Math.max(0, oppTier - ally.tier);
+    const assistDmg = Math.min(58, 26 + gap * 8);
+
+    runtime.assists.push({
+      team: teamKey, id: ally.id, name: ally.name, color: ally.color || '#facc15',
+      x: startX, y: f.y || 400, dir, vx: dir * 24,
+      life: 44, maxLife: 44, hit: false, dmg: assistDmg, oppTier
+    });
+    if (api && api.addFloatText) {
+      api.addFloatText(f.x, Math.max(54, (f.y || 360) - 166), `📣 HỖ TRỢ: ${ally.name} LAO VÀO!!`, '#fde047', 12.5);
+    }
+    if (api && api.SFX && api.SFX.dash) api.SFX.dash();
+    renderHud();
+    return true;
+  }
+
+  function installHpGuard(f, teamKey) {
+    if (!f || f._t3HpHooked) return;
+    let _hp = f.hp;
+    try {
+      Object.defineProperty(f, 'hp', {
+        configurable: true,
+        enumerable: true,
+        get() { return _hp; },
+        set(val) {
+          const next = Number.isFinite(val) ? val : _hp;
+          const ts = runtime[teamKey];
+          const opp = runtime.fighters[teamKey === 'p1' ? 'p2' : 'p1'];
+          const canRelay = T3.enabled && runtime.inMatch && ts && !f._t3Swapping && f.state !== 'dead' && findNextAliveIdx(ts) !== -1;
+
+          // Khi đang trong tag-in invuln thì không bị mất máu oan
+          if (!f._t3Swapping && (f._t3TagInvuln || 0) > 0 && next < _hp) {
+            return;
+          }
+          if (canRelay && _hp > 0 && next <= 0) {
+            if (opp && opp.state === 'ult') {
+              _hp = 1;
+              f._t3PendingRelay = true;
+              return;
+            }
+            _hp = 0;
+            performSwap(teamKey, true);
+            _hp = ts.members[ts.activeIdx].hp;
+            return;
+          }
+          _hp = next;
+        }
+      });
+      f._t3HpHooked = true;
+    } catch (_) {}
+  }
+
+  // Xuất helper công khai nếu Part 4 muốn gọi thêm khi KO
+  T3.swap = performSwap;
+  T3.assist = callAssist;
+  T3.onFighterKO = function onFighterKO(f, opp, api) {
+    if (!T3.enabled || !f) return false;
+    runtime.lastApi = api || runtime.lastApi;
+    const team = getTeamKey(f, opp);
+    return performSwap(team, true);
+  };
+
+  // ==================== BỌC ĐĂNG KÝ NHÂN VẬT ====================
+  function wrappedRegisterStrawHat(id, spec) {
+    if (!spec || typeof spec !== 'object') return ORIG_REGISTER(id, spec);
+
     const score = calcPowerScore(id, spec);
     const manual = CFG.manualTier && CFG.manualTier[id];
     const tier = (manual >= 1 && manual <= 5) ? manual : scoreToTier(score);
     const tIdx = tier - 1;
     TIER_MAP[id] = tier;
 
-    if (!spec.__balScaled) {
+    if (CFG.enabled && !spec.__balScaled) {
       spec.__balScaled = true;
+      spec.maxHp = Math.round((Number(spec.maxHp) || 220) * CFG.hpMult[tIdx]);
+      spec.speed = Number(((Number(spec.speed) || 9.0) * CFG.speedMult[tIdx]).toFixed(2));
+      spec.jumpForce = Number(((Number(spec.jumpForce) || 16.5) * CFG.jumpMult[tIdx]).toFixed(2));
 
-      // 1. TĂNG MÁU TOÀN BỘ NHÂN VẬT
-      const baseHp = Number(spec.maxHp) || 220;
-      spec.maxHp = Math.round(baseHp * CFG.hpMult[tIdx]);
-
-      // 2. TĂNG DAME GỐC & DAME ULT CHO NHÂN VẬT YẾU
       if (spec.moves) {
         ['attack1', 'attack2', 'attack3', 'skill1', 'skill2'].forEach(key => {
           const mv = spec.moves[key];
-          if (mv && typeof mv.dmg === 'number' && mv.dmg > 0) {
+          if (!mv) return;
+          if (typeof mv.dmg === 'number' && mv.dmg > 0) {
             mv.dmg = Math.max(1, Math.round(mv.dmg * CFG.baseDmgMult[tIdx]));
+          }
+          if (typeof mv.reach === 'number' && mv.reach > 0 && CFG.reachMult[tIdx] > 1) {
+            mv.reach = Math.min(345, Math.round(mv.reach * CFG.reachMult[tIdx]));
           }
         });
         if (spec.moves.ult) {
@@ -2868,39 +3179,47 @@ window.BALANCE_CFG = {
 
     const origOnTick = spec.onTick;
     const origDrawField = spec.drawField;
+    const origDrawSprite = spec.drawSprite;
+    const origDrawPortrait = spec.drawPortrait;
+    const origDrawUltScene = spec.drawUltScene;
 
-    spec.onTick = function balancedOnTickV2(f, opp, api) {
+    // Logic cân bằng V3 gắn với từng nhân vật cụ thể
+    function balancedOnTickV3(f, opp, api) {
       if (typeof origOnTick === 'function') origOnTick(f, opp, api);
-      if (!f || !opp) return;
+      if (!CFG.enabled || !f || !opp) return;
 
       f.__balTier = tier;
       f.__balScore = score;
       const oppTier = getOppTier(opp);
-      const gap = oppTier - tier;
+      const gap = oppTier - tier; // > 0: mình YẾU hơn | < 0: mình MẠNH hơn
 
-      const maxHp = f.maxHp || spec.maxHp || 500;
-      const oppMaxHp = opp.maxHp || 500;
+      const maxHp = f.maxHp || spec.maxHp || 560;
+      const oppMaxHp = opp.maxHp || 560;
       const maxMp = f.maxMp || 100;
       const st = f.state || 'idle';
       const tick = f.animTick || 0;
 
       const isFresh = tick <= 2 || !f._balInit;
-      const isRoundReset = !isFresh && (
-        (f.hp || 0) > f._balPrevHp + Math.max(120, Math.round(maxHp * 0.35)) ||
-        (opp.hp || 0) > f._balPrevOppHp + Math.max(120, Math.round(oppMaxHp * 0.35)) ||
-        (f._balPrevHp <= 1 && (f.hp || 0) >= Math.round(maxHp * 0.5))
+      const isRoundReset = !isFresh && !f._t3Swapping && (
+        (f.hp || 0) > f._balPrevHp + Math.max(145, Math.round(maxHp * 0.42)) ||
+        (opp.hp || 0) > f._balPrevOppHp + Math.max(145, Math.round(oppMaxHp * 0.42)) ||
+        (f._balPrevHp <= 1 && (f.hp || 0) >= Math.round(maxHp * 0.55))
       );
       if (isFresh || isRoundReset) {
         f._balInit = true;
         f._balPrevHp = f.hp || maxHp;
         f._balPrevOppHp = opp.hp || oppMaxHp;
+        f._balPrevOppState = opp.state || 'idle';
         f._balPrevMp = typeof f.mp === 'number' ? f.mp : 0;
         f._balMpFrac = 0;
         f._balAwakened = false;
         f._balAwakenBuff = 0;
         f._balClutchSaved = false;
         f._balSiphonCd = 0;
+        f._balDodgeCd = 0;
+        f._balCounterBuff = 0;
         f._balFxCd = 0;
+        f._balHitWindow = 0;
         f._balComboHits = 0;
         f._balComboTimer = 0;
         f._balLiveDmgPct = 0;
@@ -2909,7 +3228,10 @@ window.BALANCE_CFG = {
 
       if (f._balAwakenBuff > 0) f._balAwakenBuff--;
       if (f._balSiphonCd > 0) f._balSiphonCd--;
+      if (f._balDodgeCd > 0) f._balDodgeCd--;
+      if (f._balCounterBuff > 0) f._balCounterBuff--;
       if (f._balFxCd > 0) f._balFxCd--;
+      if (f._balHitWindow > 0) f._balHitWindow--;
       if (f._balComboTimer > 0) {
         f._balComboTimer--;
         if (f._balComboTimer === 0) f._balComboHits = 0;
@@ -2918,30 +3240,55 @@ window.BALANCE_CFG = {
       const awakenOn = f._balAwakenBuff > 0;
       const alive = f.hp > 0 && st !== 'ko' && st !== 'dead';
 
-      // --- A. TỐC ĐỘ TÍCH NỘ THEO HẠNG ---
+      // A. TỐC ĐỘ TÍCH NỘ
       if (alive && typeof f.mp === 'number') {
-        const curMp = f.mp;
-        if (curMp > f._balPrevMp) {
-          const rawGain = curMp - f._balPrevMp;
+        if (f.mp > f._balPrevMp) {
+          const rawGain = f.mp - f._balPrevMp;
           let mult = CFG.mpGainMult[tIdx];
-          if (gap < 0) {
-            const selfPct = f.hp / maxHp;
-            const oppPct = (opp.hp || 0) / oppMaxHp;
-            if (selfPct - oppPct >= CFG.antiSnowballGap) mult *= CFG.antiSnowballMult;
+          if (gap < 0 && (f.hp / maxHp) - ((opp.hp || 0) / oppMaxHp) >= CFG.antiSnowballGap) {
+            mult *= CFG.antiSnowballMult;
           }
           const exact = rawGain * mult + (f._balMpFrac || 0);
           const adjusted = Math.floor(exact);
           f._balMpFrac = exact - adjusted;
           f.mp = Math.min(maxMp, Math.max(0, f._balPrevMp + adjusted));
         }
-
         const pTick = CFG.passiveMpTick[tIdx];
-        if (pTick > 0 && st !== 'ult' && tick % pTick === 0 && f.mp < maxMp) {
-          addMpDirect(f, 1);
+        if (pTick > 0 && st !== 'ult' && tick % pTick === 0 && f.mp < maxMp) addMpDirect(f, 1);
+      }
+
+      // Kháng làm chậm khi rank thấp chạy đấu với S/SS (chống vx *= 0.77)
+      if (gap > 0 && alive && st === 'run' && typeof f.vx === 'number') {
+        const minRun = Math.max(8, (spec.speed || 10) * 0.88);
+        if (Math.abs(f.vx) > 2 && Math.abs(f.vx) < minRun) {
+          f.vx = Math.sign(f.vx) * minRun;
         }
       }
 
-      // --- B. MẤT MÁU -> NỘ + GIÁP Ý CHÍ + CHỐNG TẤT SÁT ---
+      // Bền bỉ hồi HP nhẹ khi đấu kẻ mạnh hơn
+      if (gap > 0 && alive && f.hp < maxHp && st !== 'ult' && tick % CFG.lowSustainTick === 0) {
+        f.hp = Math.min(maxHp, f.hp + 2);
+        syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+      }
+
+      // B. CHỐNG S/SS NÉ HOÀN 70% MÁU ("PHÁ PHẢN ĐÒN"!)
+      const oppHpNow = opp.hp || 0;
+      if (gap > 0 && alive && f._balHitWindow > 0 && opp.state !== 'ult' && f._balPrevOppState !== 'ult' && oppHpNow > f._balPrevOppHp) {
+        const gain = oppHpNow - f._balPrevOppHp;
+        if (gain >= 5 && gain <= 68) {
+          const strip = Math.round(gain * CFG.antiRefundRatio);
+          if (strip > 0) {
+            opp.hp = Math.max(1, oppHpNow - strip);
+            opp._balPrevHp = opp.hp;
+            syncTrackerKeys(opp, 'PrevSelfHp', opp.hp);
+            f._balPrevOppHp = opp.hp;
+            f._balHitWindow = 0;
+            if (api && api.addFloatText) api.addFloatText(opp.x, opp.y - 150, `💥 PHÁ PHẢN ĐÒN -${strip}`, '#fb7185', 11.5);
+          }
+        }
+      }
+
+      // C. MẤT MÁU -> NỘ + PHẢN ĐÒN RIÊNG CHO RANK THẤP + GIÁP Ý CHÍ + CHỐNG TẤT SÁT
       const selfHp = f.hp || 0;
       if (alive && selfHp < f._balPrevHp) {
         const loss = f._balPrevHp - selfHp;
@@ -2956,21 +3303,32 @@ window.BALANCE_CFG = {
           const suddenExecute = selfHp <= 1 && f._balPrevHp > Math.round(maxHp * CFG.clutchMinPrevPct);
           if (suddenExecute && !f._balClutchSaved) {
             f._balClutchSaved = true;
-            const savePct = Math.min(0.32, 0.20 + gap * 0.03);
+            const savePct = Math.min(0.38, 0.24 + gap * 0.035);
             f.hp = Math.max(2, Math.round(maxHp * savePct));
-            addMpDirect(f, 22);
+            addMpDirect(f, 26);
             syncTrackerKeys(f, 'PrevSelfHp', f.hp);
             syncTrackerKeys(opp, 'PrevOppHp', f.hp);
-            if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#facc15', 34, 10.5);
-            if (api && api.addFloatText) api.addFloatText(f.x, f.y - 172, '🔥 Ý CHÍ BẤT KHUẤT! CHỐNG TẤT SÁT +22 MP', '#fde047', 14);
+            if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#facc15', 38, 11);
+            if (api && api.addFloatText) api.addFloatText(f.x, f.y - 172, '🔥 Ý CHÍ BẤT KHUẤT! +26 MP', '#fde047', 14.5);
+          } else if (loss >= 10 && selfHp > 1 && f._balDodgeCd <= 0 && opp.state !== 'ult') {
+            // Phản đòn riêng cho C/B/A khi đấu S/SS!
+            f._balDodgeCd = CFG.lowDodgeCd;
+            f._balCounterBuff = CFG.lowDodgeCounterDur;
+            const refund = Math.min(loss - 1, Math.round(loss * CFG.lowDodgeRefund));
+            f.hp = Math.min(maxHp, selfHp + refund);
+            addMpDirect(f, 14);
+            syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+            syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+            if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#38bdf8', 24, 9.2);
+            if (api && api.addFloatText) api.addFloatText(f.x, f.y - 154, `⚡ PHẢN KÍCH! +${refund} HP · +30% DMG`, '#7dd3fc', 12.5);
           } else if (loss >= 4 && selfHp > 1) {
-            const dr = Math.min(0.46, gap * CFG.armorPerGap + (awakenOn ? 0.15 : 0));
+            const dr = Math.min(0.50, gap * CFG.armorPerGap + (awakenOn ? 0.16 : 0));
             const refund = Math.min(loss - 1, Math.round(loss * dr));
             if (refund > 0) {
               f.hp = Math.min(maxHp, selfHp + refund);
               syncTrackerKeys(f, 'PrevSelfHp', f.hp);
               syncTrackerKeys(opp, 'PrevOppHp', f.hp);
-              if (f._balFxCd <= 0 && refund >= 6 && api && api.addFloatText) {
+              if (f._balFxCd <= 0 && refund >= 7 && api && api.addFloatText) {
                 f._balFxCd = 22;
                 api.addFloatText(f.x, f.y - 144, `🛡️ Ý CHÍ -${refund}`, '#7dd3fc', 10.5);
               }
@@ -2979,87 +3337,111 @@ window.BALANCE_CFG = {
         }
       }
 
-      // --- C. BỘC PHÁT VƯỢT CẤP (1 lần/hiệp khi yếu <= 45% HP) ---
+      // D. BỘC PHÁT VƯỢT CẤP (1 lần/hiệp khi <= 50% HP)
       if (gap > 0 && alive && !f._balAwakened && f.hp <= Math.round(maxHp * CFG.awakenHpPct) && st !== 'ult') {
         f._balAwakened = true;
         f._balAwakenBuff = CFG.awakenDurFrames;
-        const healAmt = Math.round(maxHp * Math.min(0.20, 0.08 + gap * 0.03));
+        const healAmt = Math.round(maxHp * Math.min(0.26, 0.12 + gap * 0.035));
         f.hp = Math.min(maxHp, f.hp + healAmt);
-        const mpBoost = 18 + gap * 9;
+        const mpBoost = 26 + gap * 10;
         addMpDirect(f, mpBoost);
         syncTrackerKeys(f, 'PrevSelfHp', f.hp);
         syncTrackerKeys(opp, 'PrevOppHp', f.hp);
-        if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#f97316', 38, 11);
+        if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#f97316', 44, 11.5);
         if (api && api.addFloatText) {
-          api.addFloatText(f.x, f.y - 178, `⚡ VƯỢT CẤP! +${healAmt} HP · +${mpBoost} MP · +25% DMG`, '#fb923c', 14);
+          api.addFloatText(f.x, f.y - 178, `⚡ VƯỢT CẤP! +${healAmt} HP · +${mpBoost} MP · +35% DMG`, '#fb923c', 14.5);
         }
       }
 
-      if (awakenOn && st === 'run' && typeof f.vx === 'number' && Math.abs(f.vx) < 16) {
-        f.vx *= 1.06;
-      }
+      if (awakenOn && st === 'run' && typeof f.vx === 'number' && Math.abs(f.vx) < 17) f.vx *= 1.08;
 
-      // --- D. TÍNH % DAME CỘNG THÊM ĐỘNG (Vượt cấp + Cuồng nộ mất máu + Combo) ---
+      // E. SÁT THƯƠNG ĐA TẦNG + XUYÊN MIỄN THƯƠNG + HÚT NỘ KẺ MẠNH
       const missingRatio = Math.max(0, Math.min(1, (1 - Math.max(0, f.hp) / maxHp) / 0.85));
       const ragePct = missingRatio * CFG.rageMaxByTier[tIdx];
       const gapPct = gap > 0 ? gap * CFG.giantSlayerPerGap : 0;
       const awakenPct = awakenOn ? CFG.awakenDmgBonus : 0;
+      const counterPct = f._balCounterBuff > 0 ? 0.30 : 0;
       const nextComboStep = Math.min(CFG.comboMaxBonus, Math.max(0, f._balComboHits) * CFG.comboStepByTier[tIdx]);
-      f._balLiveDmgPct = Math.round((gapPct + ragePct + nextComboStep + awakenPct) * 100);
+      f._balLiveDmgPct = Math.round((gapPct + ragePct + nextComboStep + awakenPct + counterPct) * 100);
 
       const oppHp = opp.hp || 0;
-      if (alive && oppHp > 1 && oppHp < f._balPrevOppHp && opp.state !== 'ult' && opp.state !== 'ko' && opp.state !== 'dead' && !opp.__kdProtected) {
-        const oppLoss = f._balPrevOppHp - oppHp;
-        if (oppLoss >= 3 && oppLoss < oppMaxHp * 0.75) {
-          f._balComboHits = Math.min(6, (f._balComboHits || 0) + 1);
+      const isAttacking = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+
+      if (alive && oppHp > 1 && opp.state !== 'ult' && opp.state !== 'ko' && opp.state !== 'dead' && !opp.__kdProtected) {
+        const oppLoss = Math.max(0, f._balPrevOppHp - oppHp);
+
+        if (oppLoss >= 1 && oppLoss < oppMaxHp * 0.78) {
+          f._balHitWindow = 10;
+          f._balComboHits = Math.min(7, (f._balComboHits || 0) + 1);
           f._balComboTimer = CFG.comboWindowFrames;
           const comboPct = Math.min(CFG.comboMaxBonus, Math.max(0, f._balComboHits - 1) * CFG.comboStepByTier[tIdx]);
-          const totalExtraPct = gapPct + ragePct + comboPct + awakenPct;
+          const totalExtraPct = gapPct + ragePct + comboPct + awakenPct + counterPct;
 
+          let extra = 0;
           if (totalExtraPct >= 0.04) {
-            const cap = awakenOn
-              ? CFG.giantSlayerMaxCapAwaken
-              : (gap > 0 ? CFG.giantSlayerMaxCap : 34);
-            const bonusDmg = Math.min(cap, Math.round(oppLoss * totalExtraPct));
-            if (bonusDmg > 0) {
-              opp.hp = Math.max(1, oppHp - bonusDmg);
-              // Đồng bộ để opp không nhận nhầm đòn phụ thành đòn mới / phản đòn kép!
-              opp._balPrevHp = opp.hp;
-              syncTrackerKeys(opp, 'PrevSelfHp', opp.hp);
-              syncTrackerKeys(f, 'PrevOppHp', opp.hp);
-              if (f._balFxCd <= 0 && bonusDmg >= 4 && api && api.addFloatText) {
-                f._balFxCd = 15;
-                const tag = awakenOn ? '⚡ BÙNG NỔ' : (gap > 0 ? '💥 KHẮC CHẾ' : '🔥 CUỒNG NỘ');
-                api.addFloatText(opp.x, opp.y - 134, `${tag} +${bonusDmg}`, '#fb923c', 11.5);
-              }
+            const cap = awakenOn ? CFG.giantSlayerMaxCapAwaken : (gap > 0 ? CFG.giantSlayerMaxCap : 34);
+            extra = Math.min(cap, Math.round(oppLoss * totalExtraPct));
+          }
+          // Ép sàn xuyên miễn thương (S/SS không thể miễn 0 DMG trước rank thấp!)
+          if (gap > 0) {
+            const floorDmg = CFG.antiImmuneBase + gap * CFG.antiImmunePerGap;
+            if (oppLoss + extra < floorDmg) extra = floorDmg - oppLoss;
+          }
+
+          if (extra > 0) {
+            opp.hp = Math.max(1, oppHp - extra);
+            opp._balPrevHp = opp.hp;
+            syncTrackerKeys(opp, 'PrevSelfHp', opp.hp);
+            syncTrackerKeys(f, 'PrevOppHp', opp.hp);
+            if (f._balFxCd <= 0 && extra >= 5 && api && api.addFloatText) {
+              f._balFxCd = 14;
+              const tag = counterPct > 0 ? '⚡ PHẢN ĐÒN' : (awakenOn ? '🔥 BÙNG NỔ' : (gap > 0 ? '💥 KHẮC CHẾ' : '🔥 CUỒNG NỘ'));
+              api.addFloatText(opp.x, opp.y - 134, `${tag} +${extra}`, '#fb923c', 12);
             }
           }
 
-          if (gap >= 2 && f._balSiphonCd <= 0 && f.hp < maxHp) {
-            f._balSiphonCd = 27;
-            f.hp = Math.min(maxHp, f.hp + (2 + gap));
-            syncTrackerKeys(f, 'PrevSelfHp', f.hp);
-            syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+          if (gap > 0) {
+            if (typeof opp.mp === 'number' && opp.mp > 0) {
+              opp.mp = Math.max(0, opp.mp - (CFG.mpDrainBase + gap * CFG.mpDrainPerGap));
+            }
+            if (f._balSiphonCd <= 0 && f.hp < maxHp) {
+              f._balSiphonCd = 20;
+              f.hp = Math.min(maxHp, f.hp + (5 + gap * 2));
+              syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+              syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+            }
+            f._balCounterBuff = 0;
           }
+        } else if (gap > 0 && isAttacking && f._balFxCd <= 0 && Math.abs(opp.x - f.x) < 190 && oppLoss === 0 && (f.stateTick || 0) === 4) {
+          // Bắt trường hợp Logia/Germa miễn toàn bộ về 0 sát thương khi đang áp sát
+          const pierce = CFG.antiImmuneBase + gap * CFG.antiImmunePerGap;
+          opp.hp = Math.max(1, oppHp - pierce);
+          opp._balPrevHp = opp.hp;
+          syncTrackerKeys(opp, 'PrevSelfHp', opp.hp);
+          f._balPrevOppHp = opp.hp;
+          f._balHitWindow = 10;
+          f._balFxCd = 18;
+          if (api && api.addFloatText) api.addFloatText(opp.x, opp.y - 134, `💥 XUYÊN MIỄN +${pierce}`, '#fde047', 12);
         }
       }
 
       f._balPrevHp = f.hp || 0;
       f._balPrevOppHp = opp.hp || 0;
+      f._balPrevOppState = opp.state || 'idle';
       f._balPrevMp = typeof f.mp === 'number' ? f.mp : 0;
-    };
+    }
 
-    spec.drawField = function balancedDrawFieldV2(ctx, f, W, H, GROUND_Y) {
+    function balancedDrawFieldV3(ctx, f, W, H, GROUND_Y) {
       if (typeof origDrawField === 'function') origDrawField(ctx, f, W, H, GROUND_Y);
-      if (!f || !CFG.showBadge || f.state === 'ko' || f.state === 'dead') return;
+      if (!CFG.enabled || !f || !CFG.showBadge || f.state === 'ko' || f.state === 'dead') return;
 
       const awakenOn = (f._balAwakenBuff || 0) > 0;
       const tick = f.animTick || 0;
       const livePct = f._balLiveDmgPct || 0;
 
-      if (awakenOn) {
+      if (awakenOn || f._balCounterBuff > 0) {
         ctx.save();
-        ctx.strokeStyle = '#fb923c';
+        ctx.strokeStyle = awakenOn ? '#fb923c' : '#38bdf8';
         ctx.lineWidth = 3.5;
         ctx.globalAlpha = 0.72 + Math.sin(tick * 0.25) * 0.2;
         ctx.beginPath();
@@ -3069,7 +3451,7 @@ window.BALANCE_CFG = {
       }
 
       const bx = f.x;
-      const by = Math.max(44, (f.y || GROUND_Y) - 178);
+      const by = Math.max(44, (f.y || GROUND_Y) - 180);
       const bonusTxt = (tier <= 3 && livePct >= 10) ? ` · +${livePct}% DMG` : '';
       const label = awakenOn
         ? `⚡ VƯỢT CẤP ${Math.ceil(f._balAwakenBuff / 60)}s · +${livePct}%`
@@ -3078,24 +3460,1188 @@ window.BALANCE_CFG = {
       ctx.save();
       ctx.font = '900 8px Arial Black, sans-serif';
       const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = 'rgba(9,9,11,0.84)';
-      ctx.strokeStyle = awakenOn ? '#fb923c' : (livePct >= 30 && tier <= 3 ? '#f97316' : TIER_COLORS[tier]);
+      ctx.fillStyle = 'rgba(9,9,11,0.85)';
+      ctx.strokeStyle = awakenOn ? '#fb923c' : (tier <= 3 && livePct >= 40 ? '#f97316' : TIER_COLORS[tier]);
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(bx - tw * 0.5, by - 9, tw, 13, 4);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
       ctx.textAlign = 'center';
       ctx.fillStyle = awakenOn ? '#fed7aa' : TIER_COLORS[tier];
       ctx.fillText(label, bx, by + 0.5);
       ctx.restore();
+    }
+
+    const entry = {
+      id, name: spec.name || id, shortName: spec.shortName || spec.name || id,
+      tier, score, maxHp: spec.maxHp, color: spec.themeColor || TIER_COLORS[tier],
+      spec, _balOnTick: balancedOnTickV3, _balDrawField: balancedDrawFieldV3,
+      _rawDrawSprite: origDrawSprite, _rawDrawPortrait: origDrawPortrait, _rawDrawUltScene: origDrawUltScene
     };
+    MAP[id] = entry;
+    const existIdx = ROSTER.findIndex(r => r.id === id);
+    if (existIdx >= 0) ROSTER[existIdx] = entry;
+    else ROSTER.push(entry);
+
+    // ==================== VỎ BỌC ROUTER 3v3 ====================
+    spec.onTick = function tagRoutedTick(f, opp, api) {
+      if (api) runtime.lastApi = api;
+      if (f && opp && T3.enabled) {
+        const team = getTeamKey(f, opp);
+        runtime.fighters[team] = f;
+        runtime.inMatch = true;
+
+        const isFreshMatch = (f.animTick || 0) <= 2 || !runtime[team];
+        if (isFreshMatch) {
+          runtime[team] = buildTeamState(team, f._t3ActiveId || id);
+          installHpGuard(f, team);
+          const firstMem = runtime[team].members[0];
+          if ((f._t3ActiveId || id) !== firstMem.id) {
+            applyMemberToFighter(f, firstMem, opp, false);
+          } else {
+            f._t3ActiveId = firstMem.id;
+            firstMem.hp = Math.min(firstMem.maxHp, f.hp || firstMem.maxHp);
+          }
+          renderHud();
+        } else {
+          installHpGuard(f, team);
+        }
+
+        const ts = runtime[team];
+        if (ts) {
+          if (ts.tagCd > 0) ts.tagCd--;
+          if (ts.assistCd > 0) ts.assistCd--;
+          if (f._t3TagInvuln > 0) f._t3TagInvuln--;
+          if (f._t3TagAnim > 0) f._t3TagAnim--;
+
+          // Đồng bộ máu hiện tại về bảng HUD 3v3
+          const actMem = ts.members[ts.activeIdx];
+          if (actMem && !f._t3Swapping) {
+            actMem.hp = Math.max(0, Math.round(f.hp || 0));
+            actMem.mp = typeof f.mp === 'number' ? Math.round(f.mp) : 0;
+          }
+
+          // Hồi máu cho đồng đội ngồi ghế dự bị mỗi 1s
+          if ((f.animTick || 0) % 60 === 0) {
+            ts.members.forEach((m, idx) => {
+              if (idx !== ts.activeIdx && !m.ko && m.hp > 0) {
+                const cap = Math.round(m.maxHp * T3.benchHealCap);
+                if (m.hp < cap) m.hp = Math.min(cap, m.hp + Math.max(3, Math.round(m.maxHp * T3.benchHealPct)));
+              }
+            });
+            renderHud();
+          }
+
+          // Nếu có chờ tiếp sức sau Ulti -> đổi ngay bây giờ!
+          if (f._t3PendingRelay && opp.state !== 'ult') {
+            f._t3PendingRelay = false;
+            performSwap(team, true);
+          }
+          // Dự phòng trường hợp Part 4 đưa máu xuống <= 1 nhưng chưa kích setter
+          else if ((f.hp || 0) <= 1 && !f._t3Swapping && findNextAliveIdx(ts) !== -1 && opp.state !== 'ult' && f.state !== 'dead') {
+            performSwap(team, true);
+          }
+
+          // AI tự động đổi người & gọi hỗ trợ trong 3v3!
+          if ((f.isAI || f.ai === true) && f.state !== 'ult' && opp.state !== 'ult') {
+            if (ts.aiTagCd > 0) ts.aiTagCd--;
+            if (ts.aiAssistCd > 0) ts.aiAssistCd--;
+            if (ts.aiTagCd <= 0 && ts.tagCd <= 0 && f.hp > 0 && f.hp < f.maxHp * 0.30) {
+              const aIdx = findNextAliveIdx(ts);
+              if (aIdx !== -1 && ts.members[aIdx].hp > ts.members[aIdx].maxHp * 0.55) {
+                ts.aiTagCd = 360;
+                performSwap(team, false, aIdx);
+              }
+            }
+            if (ts.aiAssistCd <= 0 && ts.assistCd <= 0 && Math.abs(opp.x - f.x) < 380) {
+              ts.aiAssistCd = 480;
+              callAssist(team);
+            }
+          }
+        }
+
+        // Xử lý đòn lao vào của đồng đội hỗ trợ (chỉ update 1 lần trên P1)
+        if (team === 'p1' && runtime.assists.length > 0) {
+          const W = (api && api.W) ? api.W : 960;
+          for (let i = runtime.assists.length - 1; i >= 0; i--) {
+            const as = runtime.assists[i];
+            as.x += as.vx;
+            as.life--;
+            const target = runtime.fighters[as.team === 'p1' ? 'p2' : 'p1'];
+            if (!as.hit && target && Math.abs(target.x - as.x) < 88 && target.hp > 1 && target.state !== 'ult' && target.state !== 'ko' && target.state !== 'dead' && !target.__kdProtected) {
+              as.hit = true;
+              const actual = target.state === 'guard' ? Math.round(as.dmg * 0.72) : as.dmg;
+              target.hp = Math.max(1, target.hp - actual);
+              if (typeof target.mp === 'number') target.mp = Math.max(0, target.mp - 12);
+              if (target.state !== 'guard') { target.vx = as.dir * 12; target.vy = -5.5; }
+              target._balPrevHp = target.hp;
+              syncTrackerKeys(target, 'PrevSelfHp', target.hp);
+              const caller = runtime.fighters[as.team];
+              if (caller && typeof caller.mp === 'number') addMpDirect(caller, 10);
+              if (api && api.spawnParticles) api.spawnParticles(target.x, target.y - 54, as.color, 28, 10);
+              if (api && api.addFloatText) api.addFloatText(target.x, target.y - 146, `📣 ${as.name} HỖ TRỢ! +${actual} DMG -12 MP`, as.color, 13.5);
+            }
+            if (as.life <= 0 || as.x < -120 || as.x > W + 120) runtime.assists.splice(i, 1);
+          }
+        }
+      }
+
+      const activeEntry = MAP[(f && f._t3ActiveId) || id] || entry;
+      activeEntry._balOnTick(f, opp, api);
+    };
+
+    spec.drawField = function tagRoutedDrawField(ctx, f, W, H, GROUND_Y) {
+      const activeEntry = MAP[(f && f._t3ActiveId) || id] || entry;
+      activeEntry._balDrawField(ctx, f, W, H, GROUND_Y);
+
+      if (f && (f._t3TagAnim || 0) > 0) {
+        const p = f._t3TagAnim / 26;
+        ctx.save();
+        ctx.globalAlpha = p * 0.75;
+        ctx.strokeStyle = activeEntry.color || '#38bdf8';
+        ctx.lineWidth = 6 * p + 2;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y - 58, 42 + (1 - p) * 58, 68 + (1 - p) * 40, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Vẽ đồng đội Hỗ Trợ lao ngang sân (chỉ vẽ 1 lần khi f là p1)
+      if (f && f._t3Team === 'p1' && runtime.assists.length > 0) {
+        runtime.assists.forEach(as => {
+          const ae = MAP[as.id];
+          ctx.save();
+          ctx.translate(as.x, as.y);
+          ctx.scale(as.dir, 1);
+          ctx.globalAlpha = Math.min(1, as.life / 10);
+          ctx.fillStyle = as.color;
+          ctx.beginPath(); ctx.ellipse(-18, -56, 38, 18, 0, 0, Math.PI * 2); ctx.fill();
+          if (ae && typeof ae._rawDrawSprite === 'function') {
+            ae._rawDrawSprite(ctx, { animTick: as.maxLife - as.life, state: 'skill1', facing: 1 });
+          } else {
+            ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, -64, 24, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        });
+      }
+    };
+
+    spec.drawSprite = function tagRoutedSprite(ctx, f) {
+      const activeEntry = MAP[(f && f._t3ActiveId) || id] || entry;
+      if (typeof activeEntry._rawDrawSprite === 'function') return activeEntry._rawDrawSprite(ctx, f);
+    };
+
+    spec.drawPortrait = function tagRoutedPortrait(ctx) {
+      if (typeof origDrawPortrait === 'function') return origDrawPortrait(ctx);
+    };
+
+    if (typeof origDrawUltScene === 'function') {
+      spec.drawUltScene = function tagRoutedUlt(ctx, caster, target, p, tick, W, H) {
+        const activeEntry = MAP[(caster && caster._t3ActiveId) || id] || entry;
+        if (typeof activeEntry._rawDrawUltScene === 'function') {
+          return activeEntry._rawDrawUltScene(ctx, caster, target, p, tick, W, H);
+        }
+      };
+    }
 
     return ORIG_REGISTER(id, spec);
   }
 
   window.registerStrawHat = wrappedRegisterStrawHat;
   try { registerStrawHat = wrappedRegisterStrawHat; } catch (_) {}
+
+  // ==================== PHÍM TẮT ĐỔI NGƯỜI / HỖ TRỢ ====================
+  window.addEventListener('keydown', function onTagKey(e) {
+    if (!T3.enabled || e.repeat) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.code === T3.keys.p1Tag) performSwap('p1', false);
+    else if (e.code === T3.keys.p1Assist) callAssist('p1');
+    else if (e.code === T3.keys.p2Tag) performSwap('p2', false);
+    else if (e.code === T3.keys.p2Assist) callAssist('p2');
+  });
+
+  // ==================== GIAO DIỆN CHỌN ĐỘI 3v3 & HUD DƯỚI ĐÁY ====================
+  function injectStyles() {
+    if (document.getElementById('tag3v3-css')) return;
+    const st = document.createElement('style');
+    st.id = 'tag3v3-css';
+    st.textContent = `
+      #tag3v3-btn {
+        position: fixed; top: 10px; right: 14px; z-index: 9999;
+        padding: 5px 13px; border-radius: 999px; border: 2px solid #38bdf8;
+        background: rgba(9,9,11,0.86); color: #e0f2fe; cursor: pointer;
+        font: 900 12px "Arial Black", system-ui, sans-serif;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      }
+      #tag3v3-panel {
+        position: fixed; inset: 0; z-index: 10000; display: none;
+        align-items: center; justify-content: center; background: rgba(0,0,0,0.72);
+        font-family: system-ui, Arial, sans-serif;
+      }
+      #tag3v3-panel.open { display: flex; }
+      #tag3v3-box {
+        width: min(760px, 94vw); background: #0f172a; color: #f8fafc;
+        border: 2px solid #38bdf8; border-radius: 14px; padding: 16px 18px;
+        box-shadow: 0 18px 48px rgba(0,0,0,0.65);
+      }
+      #tag3v3-box h3 { margin: 0 0 10px; color: #7dd3fc; font-size: 16px; }
+      .t3-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
+      .t3-col { background: #1e293b; border-radius: 10px; padding: 10px; }
+      .t3-col select {
+        width: 100%; margin: 4px 0; padding: 6px; border-radius: 6px;
+        background: #09090b; color: #f8fafc; border: 1px solid #475569; font-weight: 700;
+      }
+      .t3-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+      .t3-actions button {
+        padding: 7px 13px; border-radius: 8px; border: 0; font-weight: 800; cursor: pointer;
+        background: #0284c7; color: #fff;
+      }
+      #tag3v3-hud {
+        position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+        z-index: 9998; display: flex; gap: 18px; align-items: center;
+        pointer-events: none; font-family: system-ui, Arial, sans-serif;
+      }
+      .t3-team-bar {
+        display: flex; gap: 6px; align-items: center; pointer-events: auto;
+        background: rgba(9,9,11,0.82); padding: 4px 8px; border-radius: 10px;
+        border: 1px solid rgba(148,163,184,0.35);
+      }
+      .t3-chip {
+        width: 96px; padding: 3px 5px; border-radius: 7px; border: 1px solid #475569;
+        background: #1e293b; color: #e2e8f0; cursor: pointer; font-size: 9px; font-weight: 800;
+      }
+      .t3-chip.active { border-color: #facc15; background: #422006; }
+      .t3-chip.ko { opacity: 0.35; text-decoration: line-through; }
+      .t3-hp { height: 4px; background: #09090b; border-radius: 3px; overflow: hidden; margin-top: 2px; }
+      .t3-hp > i { display: block; height: 100%; background: #22c55e; }
+      .t3-mini-btn {
+        padding: 3px 6px; border-radius: 6px; border: 1px solid #38bdf8;
+        background: #0c4a6e; color: #e0f2fe; font-size: 9px; font-weight: 900; cursor: pointer;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function buildUi() {
+    injectStyles();
+    if (document.getElementById('tag3v3-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'tag3v3-btn';
+    btn.type = 'button';
+    btn.textContent = '⚔️ 3v3 TEAM (Cài đội)';
+
+    const panel = document.createElement('div');
+    panel.id = 'tag3v3-panel';
+    panel.innerHTML = `
+      <div id="tag3v3-box">
+        <h3>⚔️ CÀI ĐẶT CHẾ ĐỘ 3v3 TIẾP SỨC & HỖ TRỢ</h3>
+        <label style="font-size:12px;display:inline-flex;gap:6px;align-items:center;margin-right:16px">
+          <input type="checkbox" id="t3-enable" checked> Bật chế độ 3v3
+        </label>
+        <label style="font-size:12px;display:inline-flex;gap:6px;align-items:center">
+          <input type="checkbox" id="t3-sync" checked> Ép Slot 1 đúng theo danh sách dưới đây
+        </label>
+        <div class="t3-grid">
+          <div class="t3-col">
+            <div style="font-weight:900;color:#38bdf8;margin-bottom:4px">ĐỘI P1 — [Q] Đổi · [E] Hỗ trợ</div>
+            <select id="t3-p1-0"></select><select id="t3-p1-1"></select><select id="t3-p1-2"></select>
+          </div>
+          <div class="t3-col">
+            <div style="font-weight:900;color:#fb7185;margin-bottom:4px">ĐỘI P2 — [O] Đổi · [P] Hỗ trợ</div>
+            <select id="t3-p2-0"></select><select id="t3-p2-1"></select><select id="t3-p2-2"></select>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#94a3b8">Mẹo: Tướng ngồi ghế dự bị tự hồi máu chậm (tối đa 78%). Bấm trực tiếp thẻ đồng đội ở đáy màn hình để đổi nhanh!</div>
+        <div class="t3-actions">
+          <button type="button" id="t3-low-vs-s" style="background:#f97316">🔥 P1 (C/B/A) vs P2 (S/SS)</button>
+          <button type="button" id="t3-rand" style="background:#7c3aed">🎲 Random cân bằng</button>
+          <button type="button" id="t3-save">✅ Lưu & Đóng</button>
+        </div>
+      </div>
+    `;
+
+    const hud = document.createElement('div');
+    hud.id = 'tag3v3-hud';
+    document.body.appendChild(btn);
+    document.body.appendChild(panel);
+    document.body.appendChild(hud);
+
+    function populateSelects() {
+      ensureDefaultTeams();
+      ['p1', 'p2'].forEach(tk => {
+        for (let i = 0; i < 3; i++) {
+          const sel = document.getElementById(`t3-${tk}-${i}`);
+          if (!sel) continue;
+          sel.innerHTML = ROSTER.map(r => `<option value="${r.id}">[${TIER_NAMES[r.tier]}] ${r.shortName} (${r.maxHp} HP)</option>`).join('');
+          if (T3.teams[tk][i]) sel.value = T3.teams[tk][i];
+        }
+      });
+    }
+
+    btn.onclick = () => {
+      populateSelects();
+      document.getElementById('t3-enable').checked = T3.enabled;
+      document.getElementById('t3-sync').checked = T3.syncPickedTeam;
+      panel.classList.add('open');
+    };
+
+    document.getElementById('t3-low-vs-s').onclick = () => {
+      const lows = ROSTER.filter(r => r.tier <= 3).sort((a, b) => a.tier - b.tier);
+      const highs = ROSTER.filter(r => r.tier >= 4).sort((a, b) => b.tier - a.tier);
+      if (lows.length) T3.teams.p1 = [0, 1, 2].map(i => lows[i % lows.length].id);
+      if (highs.length) T3.teams.p2 = [0, 1, 2].map(i => highs[i % highs.length].id);
+      populateSelects();
+    };
+
+    document.getElementById('t3-rand').onclick = () => {
+      const shuf = ROSTER.slice().sort(() => Math.random() - 0.5);
+      if (shuf.length) {
+        T3.teams.p1 = [0, 1, 2].map(i => shuf[i % shuf.length].id);
+        T3.teams.p2 = [3, 4, 5].map(i => shuf[i % shuf.length].id);
+        populateSelects();
+      }
+    };
+
+    document.getElementById('t3-save').onclick = () => {
+      T3.enabled = document.getElementById('t3-enable').checked;
+      T3.syncPickedTeam = document.getElementById('t3-sync').checked;
+      ['p1', 'p2'].forEach(tk => {
+        T3.teams[tk] = [0, 1, 2].map(i => document.getElementById(`t3-${tk}-${i}`).value);
+      });
+      runtime.p1 = null; runtime.p2 = null; // Áp đội mới khi bắt đầu hiệp kế tiếp
+      btn.textContent = T3.enabled ? '⚔️ 3v3 TEAM (BẬT)' : '⚔️ 3v3 TEAM (TẮT)';
+      panel.classList.remove('open');
+      renderHud();
+    };
+  }
+
+  function renderHud() {
+    const hud = document.getElementById('tag3v3-hud');
+    if (!hud) return;
+    if (!T3.enabled || (!runtime.p1 && !runtime.p2)) { hud.innerHTML = ''; return; }
+
+    const renderTeam = (tk, tagKey, astKey) => {
+      const ts = runtime[tk];
+      if (!ts) return '';
+      const chips = ts.members.map((m, idx) => {
+        const pct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+        const cls = `t3-chip ${idx === ts.activeIdx ? 'active' : ''} ${m.ko ? 'ko' : ''}`;
+        return `<div class="${cls}" data-tk="${tk}" data-idx="${idx}">
+          <div>[${TIER_NAMES[m.tier]}] ${m.name}</div>
+          <div class="t3-hp"><i style="width:${pct}%;background:${pct > 45 ? '#22c55e' : (pct > 20 ? '#facc15' : '#ef4444')}"></i></div>
+        </div>`;
+      }).join('');
+      const astTxt = ts.assistCd > 0 ? `${Math.ceil(ts.assistCd / 60)}s` : `${astKey}`;
+      const tagTxt = ts.tagCd > 0 ? `${Math.ceil(ts.tagCd / 60)}s` : `${tagKey}`;
+      return `<div class="t3-team-bar">
+        ${chips}
+        <button class="t3-mini-btn" data-act="tag" data-tk="${tk}">Đổi ${tagTxt}</button>
+        <button class="t3-mini-btn" data-act="ast" data-tk="${tk}">Gọi ${astTxt}</button>
+      </div>`;
+    };
+
+    hud.innerHTML = `${renderTeam('p1', 'Q', 'E')}${renderTeam('p2', 'O', 'P')}`;
+    hud.querySelectorAll('.t3-chip').forEach(el => {
+      el.onclick = () => performSwap(el.dataset.tk, false, Number(el.dataset.idx));
+    });
+    hud.querySelectorAll('.t3-mini-btn').forEach(el => {
+      el.onclick = () => el.dataset.act === 'tag' ? performSwap(el.dataset.tk, false) : callAssist(el.dataset.tk);
+    });
+  }
+
+  if (document.body) buildUi();
+  else window.addEventListener('DOMContentLoaded', buildUi);
+  setInterval(renderHud, 250);
+})();
+// -------------------------------------------------------------------------
+// HỆ THỐNG CHỌN MAP TOÀN CHẾ ĐỘ (6 MAP ONE PIECE + NGẪU NHIÊN + THUMBNAIL)
+// Đặt sau khối ENDLESS_WIDE_CFG / BALANCE_CFG V3 và TRƯỚC Phần 4!
+// -------------------------------------------------------------------------
+window.MAP_CFG = {
+  selectedId: 'grand_line_endless', // Map đang dùng hiện tại
+  randomEachMatch: false,           // true = tự đổi map mỗi khi vào trận mới
+  showButton: true,
+  openKey: 'KeyM',                  // Phím mở bảng chọn Map (đổi 'F2' nếu P2 dùng M)
+  nextKey: 'KeyN',                  // Phím đổi nhanh map kế tiếp (đổi 'F8' nếu P2 dùng N)
+  storageKey: 'op_arena_map_cfg_v1',
+  sizes: [
+    { id: 'classic', label: 'Chuẩn 960×540',      w: 960,  h: 540, groundRatio: 0.80 },
+    { id: 'wide',    label: 'Rộng 1440×600',      w: 1440, h: 600, groundRatio: 0.80 },
+    { id: 'ultra',   label: 'Siêu Rộng 1680×620', w: 1680, h: 620, groundRatio: 0.80 }
+  ]
+};
+
+(function installArenaMapSelector() {
+  if (window.__MAP_SELECTOR_INSTALLED) return;
+  window.__MAP_SELECTOR_INSTALLED = true;
+
+  const CFG = window.MAP_CFG;
+  const SAVED_GRAND_LINE = (typeof window.drawGrandLineWideMap === 'function')
+    ? window.drawGrandLineWideMap
+    : null;
+
+  // Đọc cấu hình đã lưu (an toàn cả khi chạy file://)
+  try {
+    const raw = localStorage.getItem(CFG.storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.selectedId === 'string') CFG.selectedId = parsed.selectedId;
+      if (parsed && typeof parsed.randomEachMatch === 'boolean') CFG.randomEachMatch = parsed.randomEachMatch;
+      if (parsed && parsed.width && parsed.height && window.ENDLESS_WIDE_CFG) {
+        window.ENDLESS_WIDE_CFG.width = Number(parsed.width) || window.ENDLESS_WIDE_CFG.width;
+        window.ENDLESS_WIDE_CFG.height = Number(parsed.height) || window.ENDLESS_WIDE_CFG.height;
+      }
+    }
+  } catch (_) {}
+
+  function saveCfg() {
+    try {
+      const w = (window.ENDLESS_WIDE_CFG && window.ENDLESS_WIDE_CFG.width) || 1440;
+      const h = (window.ENDLESS_WIDE_CFG && window.ENDLESS_WIDE_CFG.height) || 600;
+      localStorage.setItem(CFG.storageKey, JSON.stringify({
+        selectedId: CFG.selectedId,
+        randomEachMatch: CFG.randomEachMatch,
+        width: w,
+        height: h
+      }));
+    } catch (_) {}
+  }
+
+  // ==================== 6 BẢN ĐỒ ANIME ONE PIECE ====================
+  const MAPS = window.ARENA_MAPS = [
+    // 1. ĐẠI HẢI TRÌNH VÔ CỰC (kế thừa từ map rộng đã có)
+    {
+      id: 'grand_line_endless',
+      name: '🌊 Đại Hải Trình Vô Cực',
+      tag: 'Hoàng Hôn Tân Thế Giới',
+      accent: '#facc15',
+      draw(ctx, W, H, gY, t) {
+        if (SAVED_GRAND_LINE && SAVED_GRAND_LINE !== window.drawSelectedMap) {
+          return SAVED_GRAND_LINE(ctx, W, H, gY, t);
+        }
+        // Fallback độc lập nếu chưa dán hàm cũ
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#0c4a6e'); sky.addColorStop(0.5, '#0284c7');
+        sky.addColorStop(0.84, '#fde68a'); sky.addColorStop(1, '#fb923c');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        const sg = ctx.createRadialGradient(W * 0.5, gY * 0.62, 12, W * 0.5, gY * 0.62, Math.max(120, W * 0.22));
+        sg.addColorStop(0, 'rgba(255,255,255,0.95)');
+        sg.addColorStop(0.35, 'rgba(254,240,138,0.6)');
+        sg.addColorStop(1, 'rgba(251,146,60,0)');
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(W * 0.5, gY * 0.62, Math.max(120, W * 0.22), 0, Math.PI * 2); ctx.fill();
+
+        const seaY = gY - Math.round(H * 0.16);
+        const sea = ctx.createLinearGradient(0, seaY, 0, gY);
+        sea.addColorStop(0, '#0369a1'); sea.addColorStop(1, '#082f49');
+        ctx.fillStyle = sea; ctx.fillRect(0, seaY, W, gY - seaY);
+
+        for (let i = 0; i < 14; i++) {
+          const wy = seaY + 10 + (i % 4) * Math.max(8, (gY - seaY) * 0.22);
+          const wx = ((i * 197 + t * 1.1) % (W + 120)) - 60;
+          ctx.strokeStyle = 'rgba(254,249,195,0.5)'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 50, wy); ctx.stroke();
+        }
+        const deck = ctx.createLinearGradient(0, gY, 0, H);
+        deck.addColorStop(0, '#64748b'); deck.addColorStop(0.25, '#334155'); deck.addColorStop(1, '#0f172a');
+        ctx.fillStyle = deck; ctx.fillRect(0, gY, W, H - gY);
+        ctx.strokeStyle = 'rgba(254,240,138,0.5)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, gY + 1); ctx.lineTo(W, gY + 1); ctx.stroke();
+        ctx.strokeStyle = 'rgba(15,23,42,0.55)'; ctx.lineWidth = 2;
+        for (let x = 0; x <= W; x += 120) {
+          ctx.beginPath(); ctx.moveTo(x, gY); ctx.lineTo(x - 16, H); ctx.stroke();
+        }
+      }
+    },
+
+    // 2. ĐỈNH ONIGASHIMA — ĐÊM TRĂNG ĐỎ
+    {
+      id: 'onigashima_roof',
+      name: '🌕 Đỉnh Onigashima',
+      tag: 'Đêm Trăng Đỏ · Sấm Chớp',
+      accent: '#ef4444',
+      draw(ctx, W, H, gY, t) {
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#09090b'); sky.addColorStop(0.45, '#3b0764');
+        sky.addColorStop(0.82, '#7f1d1d'); sky.addColorStop(1, '#450a0a');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        // Chớp sấm nhẹ xa xa (không gây mỏi mắt)
+        const flash = (t % 210 > 205) ? 0.16 : 0;
+        if (flash > 0) {
+          ctx.fillStyle = `rgba(254,226,226,${flash})`;
+          ctx.fillRect(0, 0, W, gY);
+        }
+
+        // Mặt trăng rằm đỏ khổng lồ
+        const mx = W * 0.50, my = gY * 0.42;
+        const mr = Math.max(46, Math.min(H * 0.24, 128));
+        const mg = ctx.createRadialGradient(mx, my, mr * 0.3, mx, my, mr * 2.2);
+        mg.addColorStop(0, 'rgba(254,226,226,0.92)');
+        mg.addColorStop(0.45, 'rgba(239,68,68,0.45)');
+        mg.addColorStop(1, 'rgba(127,29,29,0)');
+        ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr * 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef2f2'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(239,68,68,0.22)'; ctx.beginPath(); ctx.arc(mx - mr * 0.22, my + mr * 0.14, mr * 0.28, 0, Math.PI * 2); ctx.fill();
+
+        // Mây đêm bay ngang mặt trăng
+        ctx.fillStyle = 'rgba(24,24,27,0.65)';
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * 290 + t * 0.38) % (W + 300)) - 150;
+          const cy = gY * (0.20 + (i % 3) * 0.18);
+          ctx.beginPath(); ctx.ellipse(cx, cy, 115 + (i % 2) * 35, 19, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Bóng sừng đầu lâu Onigashima 2 bên
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.moveTo(0, gY); ctx.lineTo(0, gY * 0.32);
+        ctx.quadraticCurveTo(W * 0.08, gY * 0.45, W * 0.17, gY * 0.78);
+        ctx.lineTo(W * 0.26, gY); ctx.closePath(); ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(W, gY); ctx.lineTo(W, gY * 0.30);
+        ctx.quadraticCurveTo(W * 0.91, gY * 0.46, W * 0.83, gY * 0.78);
+        ctx.lineTo(W * 0.74, gY); ctx.closePath(); ctx.fill();
+
+        // Cổng Torii gãy mờ phía xa
+        const tx = W * 0.24;
+        ctx.fillStyle = 'rgba(127,29,29,0.55)';
+        ctx.fillRect(tx - 6, gY - 120, 12, 120);
+        ctx.fillRect(tx + 68, gY - 108, 12, 108);
+        ctx.fillRect(tx - 24, gY - 122, 120, 14);
+        ctx.fillStyle = 'rgba(127,29,29,0.55)';
+        ctx.fillRect(W * 0.74, gY - 96, 12, 96);
+
+        // Rìa vách đá tối phía sau sàn
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(0, gY);
+        for (let x = 0; x <= W; x += Math.max(60, Math.round(W / 18))) {
+          const jag = ((x / 60) % 2 === 0) ? 18 : 34;
+          ctx.lineTo(x, gY - jag);
+        }
+        ctx.lineTo(W, gY); ctx.closePath(); ctx.fill();
+
+        // Sàn đá cháy đen với khe lửa đỏ âm ỉ (nổi bật cực mạnh tia lam & xanh lá!)
+        const floor = ctx.createLinearGradient(0, gY, 0, H);
+        floor.addColorStop(0, '#27272a'); floor.addColorStop(0.28, '#18181b'); floor.addColorStop(1, '#09090b');
+        ctx.fillStyle = floor; ctx.fillRect(0, gY, W, H - gY);
+
+        ctx.strokeStyle = 'rgba(249,115,22,0.55)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, gY + 1); ctx.lineTo(W, gY + 1); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(239,68,68,0.42)'; ctx.lineWidth = 2;
+        for (let x = 90; x < W; x += 210) {
+          ctx.beginPath(); ctx.moveTo(x, gY + 6); ctx.lineTo(x - 16, gY + 34); ctx.lineTo(x + 10, H - 10); ctx.stroke();
+        }
+
+        // Tàn lửa đỏ-vàng bay chéo
+        for (let i = 0; i < 24; i++) {
+          const px = ((i * 151 - t * 1.1) % W + W) % W;
+          const py = ((gY - ((i * 83 + t * (1.2 + (i % 3) * 0.4)) % Math.max(100, gY))));
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(251,146,60,0.78)' : 'rgba(254,240,138,0.65)';
+          ctx.beginPath(); ctx.arc(px, py, 2 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    },
+
+    // 3. ĐẢO TƯƠNG LAI EGGHEAD — LABOPHASE
+    {
+      id: 'egghead_labophase',
+      name: '⚡ Đảo Egghead',
+      tag: 'Labophase · Tương Lai Neon',
+      accent: '#38bdf8',
+      draw(ctx, W, H, gY, t) {
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#082f49'); sky.addColorStop(0.55, '#0369a1'); sky.addColorStop(1, '#7dd3fc');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        // Vòm kính năng lượng Frontier Dome phủ lưới lục giác
+        const domeX = W * 0.5, domeY = gY;
+        const domeR = Math.max(220, W * 0.46);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(domeX, domeY, domeR, Math.PI, Math.PI * 2); ctx.closePath();
+        const dg = ctx.createRadialGradient(domeX, gY * 0.55, 20, domeX, domeY, domeR);
+        dg.addColorStop(0, 'rgba(224,242,254,0.20)');
+        dg.addColorStop(0.85, 'rgba(56,189,248,0.18)');
+        dg.addColorStop(1, 'rgba(254,240,138,0.52)');
+        ctx.fillStyle = dg; ctx.fill();
+        ctx.clip();
+
+        ctx.strokeStyle = 'rgba(186,230,253,0.22)'; ctx.lineWidth = 1.6;
+        const step = 76;
+        for (let x = domeX - domeR; x < domeX + domeR; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, gY - domeR); ctx.lineTo(x + 48, gY); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x, gY - domeR); ctx.lineTo(x - 48, gY); ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(186,230,253,0.75)'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(domeX, domeY, domeR, Math.PI, Math.PI * 2); ctx.stroke();
+
+        // Đảo mây Labophase & các quả cầu phòng nghiên cứu trắng
+        ctx.fillStyle = 'rgba(241,245,249,0.88)';
+        for (let i = 0; i < 6; i++) {
+          const cx = W * (0.12 + i * 0.15);
+          ctx.beginPath(); ctx.ellipse(cx, gY - 26, 120, 32, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        const domes = [[0.20, 88], [0.50, 122], [0.80, 92]];
+        domes.forEach(([fx, r]) => {
+          const bx = W * fx;
+          ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#0ea5e9'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(bx, gY - 36, r * 0.7, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0284c7';
+          ctx.fillRect(bx - r * 0.4, gY - 56, r * 0.8, 12);
+        });
+
+        // Trụ đèn plasma chạy dọc hậu cảnh
+        for (let x = Math.round(W * 0.1); x < W; x += Math.round(W * 0.2)) {
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(x - 6, gY - 115, 12, 115);
+          ctx.fillStyle = '#38bdf8'; ctx.fillRect(x - 2, gY - 108, 4, 88);
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.arc(x, gY - 116, 7 + Math.sin(t * 0.15 + x) * 1.6, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Sàn thép trắng-xanh phản quang neon
+        const floor = ctx.createLinearGradient(0, gY, 0, H);
+        floor.addColorStop(0, '#cbd5e1'); floor.addColorStop(0.18, '#334155'); floor.addColorStop(1, '#0f172a');
+        ctx.fillStyle = floor; ctx.fillRect(0, gY, W, H - gY);
+
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(0, gY + 1); ctx.lineTo(W, gY + 1); ctx.stroke();
+
+        // Đường sáng chạy trượt dưới sàn
+        const pulse = (t * 2.2) % 160;
+        ctx.strokeStyle = 'rgba(56,189,248,0.48)'; ctx.lineWidth = 2;
+        for (let x = -160 + pulse; x <= W + 160; x += 160) {
+          ctx.beginPath(); ctx.moveTo(x, gY + 2); ctx.lineTo(x - 24, H); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(250,204,21,0.38)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, gY + Math.round((H - gY) * 0.45)); ctx.lineTo(W, gY + Math.round((H - gY) * 0.45)); ctx.stroke();
+      }
+    },
+
+    // 4. QUẢNG TRƯỜNG MARINEFORD — TỔNG BỘ HẢI QUÂN
+    {
+      id: 'marineford_plaza',
+      name: '⚓ Tổng Bộ Marineford',
+      tag: 'Quảng Trường Hải Quân',
+      accent: '#94a3b8',
+      draw(ctx, W, H, gY, t) {
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#334155'); sky.addColorStop(0.45, '#64748b');
+        sky.addColorStop(0.84, '#cbd5e1'); sky.addColorStop(1, '#fef3c7');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        // Khói pháo kích mờ 2 bên rìa
+        for (let i = 0; i < 6; i++) {
+          const sx = i < 3 ? W * (0.08 + i * 0.08) : W * (0.74 + (i - 3) * 0.09);
+          const sy = gY - 82 - ((t * 0.35 + i * 40) % 90);
+          ctx.fillStyle = 'rgba(226,232,240,0.30)';
+          ctx.beginPath(); ctx.arc(sx, sy, 34 + (i % 3) * 14, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Pháo đài bậc thang Tổng Bộ Hải Quân chính giữa
+        const cx = W * 0.5;
+        ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 3;
+        ctx.fillRect(cx - 190, gY - 145, 380, 145); ctx.strokeRect(cx - 190, gY - 145, 380, 145);
+        ctx.fillRect(cx - 125, gY - 220, 250, 78); ctx.strokeRect(cx - 125, gY - 220, 250, 78);
+        ctx.fillRect(cx - 65, gY - 270, 130, 52); ctx.strokeRect(cx - 65, gY - 270, 130, 52);
+
+        // Mái ngói xanh navy kiểu Nhật
+        ctx.fillStyle = '#1e3a8a';
+        ctx.beginPath(); ctx.moveTo(cx - 215, gY - 145); ctx.lineTo(cx + 215, gY - 145); ctx.lineTo(cx + 185, gY - 166); ctx.lineTo(cx - 185, gY - 166); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx - 148, gY - 220); ctx.lineTo(cx + 148, gY - 220); ctx.lineTo(cx + 122, gY - 240); ctx.lineTo(cx - 122, gY - 240); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(cx - 86, gY - 270); ctx.lineTo(cx + 86, gY - 270); ctx.lineTo(cx + 58, gY - 294); ctx.lineTo(cx - 58, gY - 294); ctx.closePath(); ctx.fill();
+
+        // Chữ Hải Quân (海軍)
+        ctx.fillStyle = '#1e3a8a';
+        ctx.font = `900 ${Math.max(18, Math.round(H * 0.068))}px serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('海 軍', cx, gY - 178);
+
+        // Tường bao vây 2 cánh & cột cờ trắng-xanh
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(0, gY - 72, W * 0.25, 72);
+        ctx.fillRect(W * 0.75, gY - 72, W * 0.25, 72);
+
+        for (let i = 0; i < 6; i++) {
+          const fx = i < 3 ? W * (0.06 + i * 0.08) : W * (0.78 + (i - 3) * 0.08);
+          const wave = Math.sin(t * 0.14 + i) * 6;
+          ctx.fillStyle = '#1e293b'; ctx.fillRect(fx, gY - 124, 4, 54);
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath(); ctx.moveTo(fx + 4, gY - 122); ctx.lineTo(fx + 38, gY - 118 + wave); ctx.lineTo(fx + 36, gY - 96 + wave); ctx.lineTo(fx + 4, gY - 100); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#0284c7'; ctx.fillRect(fx + 14, gY - 112 + wave * 0.4, 12, 4);
+        }
+
+        // Sàn đá xám trắng quảng trường nứt nhẹ
+        const floor = ctx.createLinearGradient(0, gY, 0, H);
+        floor.addColorStop(0, '#94a3b8'); floor.addColorStop(0.24, '#64748b'); floor.addColorStop(1, '#334155');
+        ctx.fillStyle = floor; ctx.fillRect(0, gY, W, H - gY);
+
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, gY + 1); ctx.lineTo(W, gY + 1); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(15,23,42,0.42)'; ctx.lineWidth = 2;
+        for (let x = 0; x <= W; x += 110) {
+          ctx.beginPath(); ctx.moveTo(x, gY); ctx.lineTo(x - 14, H); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(15,23,42,0.28)';
+        ctx.beginPath(); ctx.moveTo(0, gY + Math.round((H - gY) * 0.48)); ctx.lineTo(W, gY + Math.round((H - gY) * 0.48)); ctx.stroke();
+      }
+    },
+
+    // 5. KINH ĐÔ HOA WANO — ĐÊM LỄ HỘI LỬA
+    {
+      id: 'wano_flower_capital',
+      name: '🌸 Kinh Đô Hoa Wano',
+      tag: 'Đèn Lồng & Hoa Anh Đào',
+      accent: '#fb7185',
+      draw(ctx, W, H, gY, t) {
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#1e1b4b'); sky.addColorStop(0.45, '#4c1d95');
+        sky.addColorStop(0.80, '#9d174d'); sky.addColorStop(1, '#fb7185');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        // Núi Phú Sĩ Wano phủ tuyết
+        const fx = W * 0.5, fy = gY;
+        ctx.fillStyle = '#312e81';
+        ctx.beginPath(); ctx.moveTo(fx - 260, fy); ctx.quadraticCurveTo(fx - 90, fy - 140, fx - 44, fy - 220);
+        ctx.lineTo(fx + 44, fy - 220); ctx.quadraticCurveTo(fx + 90, fy - 140, fx + 260, fy); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(248,250,252,0.88)';
+        ctx.beginPath(); ctx.moveTo(fx - 44, fy - 220); ctx.lineTo(fx + 44, fy - 220);
+        ctx.lineTo(fx + 88, fy - 155); ctx.lineTo(fx + 32, fy - 170); ctx.lineTo(fx, fy - 148);
+        ctx.lineTo(fx - 38, fy - 168); ctx.lineTo(fx - 84, fy - 152); ctx.closePath(); ctx.fill();
+
+        // Mái chùa cổ hai bên rìa
+        const drawPagoda = (px) => {
+          ctx.fillStyle = '#1e1b4b';
+          ctx.fillRect(px - 44, gY - 125, 88, 125);
+          for (let lv = 0; lv < 3; lv++) {
+            const ly = gY - 60 - lv * 48;
+            const lw = 82 - lv * 14;
+            ctx.fillStyle = '#7f1d1d';
+            ctx.beginPath();
+            ctx.moveTo(px - lw, ly); ctx.quadraticCurveTo(px, ly - 18, px + lw, ly);
+            ctx.lineTo(px + lw - 14, ly + 10); ctx.lineTo(px - lw + 14, ly + 10); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#fef08a'; ctx.fillRect(px - 10, ly + 12, 20, 14);
+          }
+        };
+        drawPagoda(W * 0.12);
+        drawPagoda(W * 0.88);
+
+        // Đèn lồng trời màu vàng cam bay lên chầm chậm
+        for (let i = 0; i < 16; i++) {
+          const lx = ((i * 179 + Math.sin(t * 0.02 + i) * 24) % W + W) % W;
+          const ly = gY - 20 - ((t * (0.45 + (i % 3) * 0.15) + i * 58) % Math.max(120, gY));
+          const lr = 7 + (i % 3) * 3;
+          ctx.fillStyle = 'rgba(253,224,71,0.22)';
+          ctx.beginPath(); ctx.arc(lx, ly, lr * 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.roundRect(lx - lr * 0.7, ly - lr, lr * 1.4, lr * 1.9, 4); ctx.fill();
+        }
+
+        // Cầu gỗ sơn son đỏ sẫm viền vàng
+        const floor = ctx.createLinearGradient(0, gY, 0, H);
+        floor.addColorStop(0, '#991b1b'); floor.addColorStop(0.24, '#450a0a'); floor.addColorStop(1, '#1c1917');
+        ctx.fillStyle = floor; ctx.fillRect(0, gY, W, H - gY);
+
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(0, gY + 1); ctx.lineTo(W, gY + 1); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(250,204,21,0.24)'; ctx.lineWidth = 2;
+        for (let x = 0; x <= W; x += 90) {
+          ctx.beginPath(); ctx.moveTo(x, gY + 2); ctx.lineTo(x - 14, H); ctx.stroke();
+        }
+
+        // Hoa anh đào bay chéo
+        for (let i = 0; i < 26; i++) {
+          const sx = ((i * 143 - t * 1.6) % W + W) % W;
+          const sy = ((i * 91 + t * 1.1) % Math.max(100, H));
+          ctx.save(); ctx.translate(sx, sy); ctx.rotate(t * 0.06 + i);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(251,207,232,0.88)' : 'rgba(244,114,182,0.78)';
+          ctx.beginPath(); ctx.ellipse(0, 0, 5.5, 3, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      }
+    },
+
+    // 6. BOONG TÀU THOUSAND SUNNY
+    {
+      id: 'thousand_sunny_deck',
+      name: '🏴‍☠️ Boong Thousand Sunny',
+      tag: 'Biển Xanh & Bãi Cỏ',
+      accent: '#22c55e',
+      draw(ctx, W, H, gY, t) {
+        const sky = ctx.createLinearGradient(0, 0, 0, gY);
+        sky.addColorStop(0, '#0284c7'); sky.addColorStop(0.58, '#38bdf8'); sky.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, gY);
+
+        // Mặt trời sáng góc phải trên
+        ctx.fillStyle = 'rgba(254,249,195,0.92)';
+        ctx.beginPath(); ctx.arc(W * 0.82, gY * 0.28, Math.max(24, H * 0.08), 0, Math.PI * 2); ctx.fill();
+
+        // Mây trắng xốp kiểu anime
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * 270 + t * 0.35) % (W + 260)) - 130;
+          const cy = 62 + (i % 3) * 46;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 74, 22, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx - 34, cy + 6, 40, 16, 0, 0, Math.PI * 2);
+          ctx.ellipse(cx + 38, cy + 5, 42, 16, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Mặt biển xanh sau lan can
+        const seaY = gY - Math.round(H * 0.16);
+        const sea = ctx.createLinearGradient(0, seaY, 0, gY);
+        sea.addColorStop(0, '#0284c7'); sea.addColorStop(1, '#0369a1');
+        ctx.fillStyle = sea; ctx.fillRect(0, seaY, W, gY - seaY);
+        for (let i = 0; i < 12; i++) {
+          const wx = ((i * 193 + t * 1.4) % (W + 100)) - 50;
+          const wy = seaY + 12 + (i % 4) * 14;
+          ctx.strokeStyle = 'rgba(255,255,255,0.58)'; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 44, wy); ctx.stroke();
+        }
+
+        // Cột buồm lớn & cánh buồm trắng phồng gió chính giữa
+        const mx = W * 0.5;
+        ctx.fillStyle = '#78350f'; ctx.fillRect(mx - 12, 0, 24, gY);
+        ctx.fillStyle = 'rgba(248,250,252,0.92)'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(mx - 170, 34); ctx.quadraticCurveTo(mx, 14, mx + 170, 34);
+        ctx.quadraticCurveTo(mx + 195, gY * 0.42, mx + 150, gY * 0.62);
+        ctx.quadraticCurveTo(mx, gY * 0.52, mx - 150, gY * 0.62);
+        ctx.quadraticCurveTo(mx - 195, gY * 0.42, mx - 170, 34);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
+        // Biểu tượng đầu lâu Mũ Rơm cách điệu mờ trên cánh buồm
+        ctx.fillStyle = 'rgba(250,204,21,0.52)';
+        ctx.beginPath(); ctx.arc(mx, gY * 0.32, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(220,38,38,0.55)'; ctx.fillRect(mx - 34, gY * 0.31, 68, 7);
+
+        // Lan can gỗ nâu ấm dọc boong tàu
+        ctx.fillStyle = '#92400e'; ctx.fillRect(0, gY - 26, W, 10);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(0, gY - 12, W, 12);
+        for (let x = 24; x < W; x += 68) {
+          ctx.fillStyle = '#b45309'; ctx.fillRect(x - 4, gY - 26, 8, 26);
+        }
+
+        // Sàn cỏ xanh Sunny đặc trưng xen kẻ sọc + viền gỗ nâu
+        ctx.fillStyle = '#16a34a'; ctx.fillRect(0, gY, W, H - gY);
+        const stripeW = 90;
+        for (let x = 0; x < W; x += stripeW * 2) {
+          ctx.fillStyle = 'rgba(74,222,128,0.22)';
+          ctx.fillRect(x, gY, stripeW, H - gY);
+        }
+        ctx.fillStyle = '#92400e'; ctx.fillRect(0, gY, W, 10);
+        ctx.fillStyle = '#78350f'; ctx.fillRect(0, H - 14, W, 14);
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(0, gY + 10); ctx.lineTo(W, gY + 10); ctx.stroke();
+      }
+    }
+  ];
+
+  const MAP_BY_ID = {};
+  MAPS.forEach(m => { MAP_BY_ID[m.id] = m; });
+  if (!MAP_BY_ID[CFG.selectedId]) CFG.selectedId = MAPS[0].id;
+
+  let internalTick = 0;
+  let lastSeenTick = -1;
+
+  function syncEndlessCfg() {
+    const active = MAP_BY_ID[CFG.selectedId] || MAPS[0];
+    if (window.ENDLESS_WIDE_CFG) {
+      window.ENDLESS_WIDE_CFG.mapId = active.id;
+      window.ENDLESS_WIDE_CFG.mapName = active.name;
+    }
+  }
+
+  function updateBtnLabel() {
+    const btn = document.getElementById('map-picker-btn');
+    if (!btn) return;
+    const active = MAP_BY_ID[CFG.selectedId] || MAPS[0];
+    btn.textContent = CFG.randomEachMatch
+      ? `🎲 MAP: ${active.name.replace(/^[^\s]+\s/, '')}`
+      : `🗺️ MAP: ${active.name.replace(/^[^\s]+\s/, '')}`;
+    btn.style.borderColor = CFG.randomEachMatch ? '#facc15' : active.accent;
+  }
+
+  function pickRandomMap(avoidSame) {
+    const pool = avoidSame && MAPS.length > 1
+      ? MAPS.filter(m => m.id !== CFG.selectedId)
+      : MAPS;
+    const pick = pool[Math.floor(Math.random() * pool.length)] || MAPS[0];
+    CFG.selectedId = pick.id;
+    syncEndlessCfg();
+    saveCfg();
+    updateBtnLabel();
+    if (typeof window.onArenaMapChange === 'function') window.onArenaMapChange(pick);
+    return pick;
+  }
+
+  function selectMap(id) {
+    if (id === 'random') {
+      CFG.randomEachMatch = true;
+      pickRandomMap(false);
+    } else if (MAP_BY_ID[id]) {
+      CFG.randomEachMatch = false;
+      CFG.selectedId = id;
+      syncEndlessCfg();
+      saveCfg();
+      updateBtnLabel();
+      if (typeof window.onArenaMapChange === 'function') window.onArenaMapChange(MAP_BY_ID[id]);
+    }
+    refreshActiveCard();
+  }
+
+  function cycleNextMap() {
+    const idx = MAPS.findIndex(m => m.id === CFG.selectedId);
+    const next = MAPS[(idx + 1) % MAPS.length];
+    selectMap(next.id);
+  }
+
+  // ==================== HÀM VẼ CHÍNH DÙNG CHO MỌI CHẾ ĐỘ ====================
+  window.drawSelectedMap = function drawSelectedMap(ctx, W, H, GROUND_Y, tick) {
+    const t = (typeof tick === 'number') ? tick : (++internalTick);
+    const gY = GROUND_Y || Math.round(H * 0.80);
+
+    // Tự đổi map khi phát hiện bắt đầu trận/hiệp mới nếu đang bật NGẪU NHIÊN
+    if (typeof tick === 'number' && lastSeenTick > 15 && tick <= 2 && CFG.randomEachMatch) {
+      pickRandomMap(true);
+    }
+    lastSeenTick = t;
+
+    const active = MAP_BY_ID[CFG.selectedId] || MAPS[0];
+    ctx.save();
+    active.draw(ctx, W, H, gY, t);
+    ctx.restore();
+  };
+
+  window.MAP_SELECTOR = {
+    maps: MAPS,
+    select: selectMap,
+    next: cycleNextMap,
+    random: () => pickRandomMap(true),
+    getActive: () => MAP_BY_ID[CFG.selectedId] || MAPS[0],
+    onMatchStart: () => { if (CFG.randomEachMatch) pickRandomMap(true); },
+    open: () => openModal()
+  };
+
+  // ==================== GIAO DIỆN CHỌN MAP + THUMBNAIL TRỰC TIẾP ====================
+  let thumbCache = null;
+
+  function buildThumbnails() {
+    if (thumbCache) return thumbCache;
+    thumbCache = {};
+    const off = document.createElement('canvas');
+    off.width = 960;
+    off.height = 540;
+    const octx = off.getContext('2d');
+    MAPS.forEach(m => {
+      octx.save();
+      octx.clearRect(0, 0, 960, 540);
+      m.draw(octx, 960, 540, 432, 48);
+      octx.restore();
+      const thumb = document.createElement('canvas');
+      thumb.width = 240;
+      thumb.height = 112;
+      const tctx = thumb.getContext('2d');
+      tctx.drawImage(off, 0, 0, 240, 112);
+      thumbCache[m.id] = thumb.toDataURL('image/jpeg', 0.82);
+    });
+    return thumbCache;
+  }
+
+  function injectStyles() {
+    if (document.getElementById('map-selector-css')) return;
+    const st = document.createElement('style');
+    st.id = 'map-selector-css';
+    st.textContent = `
+      #map-picker-btn {
+        position: fixed; top: 10px; left: 14px; z-index: 9999;
+        padding: 5px 13px; border-radius: 999px; border: 2px solid #facc15;
+        background: rgba(9,9,11,0.86); color: #f8fafc; cursor: pointer;
+        font: 900 12px "Arial Black", system-ui, sans-serif;
+        max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      }
+      @media (max-width: 820px) {
+        #map-picker-btn, #endless-time-badge, #tag3v3-btn { font-size: 10px !important; padding: 4px 9px !important; }
+      }
+      #map-picker-panel {
+        position: fixed; inset: 0; z-index: 10001; display: none;
+        align-items: center; justify-content: center; background: rgba(0,0,0,0.76);
+        font-family: system-ui, Arial, sans-serif;
+      }
+      #map-picker-panel.open { display: flex; }
+      #map-picker-box {
+        width: min(860px, 94vw); max-height: 90vh; overflow-y: auto;
+        background: #0f172a; color: #f8fafc; border: 2px solid #38bdf8;
+        border-radius: 14px; padding: 16px 18px;
+        box-shadow: 0 22px 54px rgba(0,0,0,0.72);
+      }
+      #map-picker-box h3 { margin: 0 0 4px; color: #fef08a; font-size: 16px; }
+      .mp-sub { font-size: 12px; color: #94a3b8; margin-bottom: 12px; }
+      .mp-grid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 10px;
+      }
+      .mp-card {
+        background: #1e293b; border: 2px solid #334155; border-radius: 10px;
+        overflow: hidden; cursor: pointer; transition: transform .12s, border-color .12s;
+      }
+      .mp-card:hover { transform: translateY(-2px); border-color: #7dd3fc; }
+      .mp-card.active { border-color: #facc15; box-shadow: 0 0 0 2px rgba(250,204,21,0.35); }
+      .mp-card img { display: block; width: 100%; height: 104px; object-fit: cover; background: #09090b; }
+      .mp-rand-art {
+        height: 104px; display: flex; align-items: center; justify-content: center;
+        font-size: 42px; background: linear-gradient(135deg, #4c1d95, #0284c7, #ea580c);
+      }
+      .mp-info { padding: 7px 9px; }
+      .mp-name { font-size: 12.5px; font-weight: 900; color: #f8fafc; }
+      .mp-tag { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+      .mp-footer {
+        display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        justify-content: space-between; margin-top: 14px; padding-top: 10px;
+        border-top: 1px solid #334155;
+      }
+      .mp-sizes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+      .mp-size-btn {
+        padding: 5px 10px; border-radius: 7px; border: 1px solid #475569;
+        background: #09090b; color: #e2e8f0; font-size: 11px; font-weight: 800; cursor: pointer;
+      }
+      .mp-size-btn.active { border-color: #38bdf8; background: #0c4a6e; color: #e0f2fe; }
+      #mp-close {
+        padding: 7px 16px; border-radius: 8px; border: 0;
+        background: #0284c7; color: #fff; font-weight: 900; cursor: pointer;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function refreshActiveCard() {
+    const panel = document.getElementById('map-picker-panel');
+    if (!panel) return;
+    panel.querySelectorAll('.mp-card').forEach(el => {
+      const id = el.dataset.id;
+      const isAct = (id === 'random' && CFG.randomEachMatch) || (!CFG.randomEachMatch && id === CFG.selectedId);
+      el.classList.toggle('active', isAct);
+    });
+    const curW = (window.ENDLESS_WIDE_CFG && window.ENDLESS_WIDE_CFG.width) || 1440;
+    panel.querySelectorAll('.mp-size-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.w) === curW);
+    });
+  }
+
+  function openModal() {
+    const panel = document.getElementById('map-picker-panel');
+    if (!panel) return;
+    const grid = panel.querySelector('.mp-grid');
+    if (grid && !grid.dataset.built) {
+      const thumbs = buildThumbnails();
+      grid.innerHTML = MAPS.map(m => `
+        <div class="mp-card" data-id="${m.id}">
+          <img src="${thumbs[m.id]}" alt="${m.name}" />
+          <div class="mp-info">
+            <div class="mp-name">${m.name}</div>
+            <div class="mp-tag">${m.tag}</div>
+          </div>
+        </div>
+      `).join('') + `
+        <div class="mp-card" data-id="random">
+          <div class="mp-rand-art">🎲</div>
+          <div class="mp-info">
+            <div class="mp-name">Ngẫu Nhiên Mỗi Trận</div>
+            <div class="mp-tag">Tự đổi giữa 6 map khi sang trận mới</div>
+          </div>
+        </div>
+      `;
+      grid.querySelectorAll('.mp-card').forEach(card => {
+        card.onclick = () => selectMap(card.dataset.id);
+      });
+      grid.dataset.built = '1';
+    }
+    refreshActiveCard();
+    panel.classList.add('open');
+  }
+
+  function mountUi() {
+    if (!CFG.showButton || document.getElementById('map-picker-btn')) return;
+    injectStyles();
+
+    const btn = document.createElement('button');
+    btn.id = 'map-picker-btn';
+    btn.type = 'button';
+    btn.onclick = openModal;
+
+    const panel = document.createElement('div');
+    panel.id = 'map-picker-panel';
+    panel.innerHTML = `
+      <div id="map-picker-box">
+        <h3>🗺️ CHỌN BẢN ĐỒ CHIẾN ĐẤU (ÁP DỤNG MỌI CHẾ ĐỘ)</h3>
+        <div class="mp-sub">Tự dùng chung cho 1v1 · 3v3 · Đấu Máy · 2 Người · ∞ Vô Hạn · Phím tắt: <b>M</b> mở bảng, <b>N</b> đổi nhanh</div>
+        <div class="mp-grid"></div>
+        <div class="mp-footer">
+          <div class="mp-sizes">
+            <span style="font-size:11px;color:#94a3b8;font-weight:800">Khổ sân:</span>
+            ${CFG.sizes.map(s => `<button type="button" class="mp-size-btn" data-w="${s.w}" data-h="${s.h}" data-gr="${s.groundRatio}">${s.label}</button>`).join('')}
+            <span id="mp-size-note" style="font-size:10px;color:#fbbf24"></span>
+          </div>
+          <button type="button" id="mp-close">✅ Xong</button>
+        </div>
+      </div>
+    `;
+
+    panel.addEventListener('click', e => { if (e.target === panel) panel.classList.remove('open'); });
+    document.body.appendChild(btn);
+    document.body.appendChild(panel);
+
+    panel.querySelector('#mp-close').onclick = () => panel.classList.remove('open');
+    panel.querySelectorAll('.mp-size-btn').forEach(sb => {
+      sb.onclick = () => {
+        const w = Number(sb.dataset.w), h = Number(sb.dataset.h), gr = Number(sb.dataset.gr);
+        if (window.ENDLESS_WIDE_CFG) {
+          window.ENDLESS_WIDE_CFG.width = w;
+          window.ENDLESS_WIDE_CFG.height = h;
+          window.ENDLESS_WIDE_CFG.groundRatio = gr;
+        }
+        saveCfg();
+        refreshActiveCard();
+        const note = document.getElementById('mp-size-note');
+        if (typeof window.applyArenaSize === 'function') {
+          window.applyArenaSize(w, h, gr);
+          if (note) note.textContent = 'Đã đổi khổ sân ngay!';
+        } else if (note) {
+          note.textContent = 'Đã lưu — tải lại trang (F5) để áp khổ sân mới';
+        }
+      };
+    });
+
+    syncEndlessCfg();
+    updateBtnLabel();
+  }
+
+  // Phím tắt mở bảng / đổi nhanh map
+  window.addEventListener('keydown', function onMapKey(e) {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    const panel = document.getElementById('map-picker-panel');
+    if (e.code === 'Escape' && panel && panel.classList.contains('open')) {
+      panel.classList.remove('open');
+    } else if (e.code === CFG.openKey) {
+      if (panel && panel.classList.contains('open')) panel.classList.remove('open');
+      else openModal();
+    } else if (e.code === CFG.nextKey) {
+      cycleNextMap();
+    }
+  });
+
+  if (document.body) mountUi();
+  else window.addEventListener('DOMContentLoaded', mountUi);
 })();
  // -------------------------------------------------------------------------
 // AUTO WATCH MODE (P1 TỰ ĐÁNH · KẾT HỢP 1P vs CPU = XEM AI vs AI)
