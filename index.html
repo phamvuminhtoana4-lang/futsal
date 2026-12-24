@@ -71922,5 +71922,285 @@ registerStrawHat('katakuri', {
 })();
 </script>
 </script>
+// -------------------------------------------------------------------------
+// BẢN VÁ TỰ ĐỘNG: ÉP ĐỔI MAP NGAY TRONG TRẬN + PHÓNG RỘNG GAME KÍN MÀN HÌNH
+// Dán ngay TRƯỚC thẻ </script> cuối cùng trong index.html (nhấn F5 là chạy!)
+// -------------------------------------------------------------------------
+window.MAP_WIDE_FIX_CFG = {
+  autoOverrideBg: true,   // Tự đè map mới lên nền cũ mỗi frame (không cần sửa Phần 4)
+  stretchMode: 'fit',     // 'fit' = rộng tối đa giữ đúng tỷ lệ | 'fill' = tràn ngang 98.5%
+  reserveTopPx: 48,       // Chừa chỗ cho hàng nút trên đầu
+  reserveBottomPx: 54     // Chừa chỗ cho thanh HUD 3v3 dưới đáy
+};
+
+(function installAutoMapAndWideFix() {
+  if (window.__OP_MAP_WIDE_FIX_DONE) return;
+  window.__OP_MAP_WIDE_FIX_DONE = true;
+
+  const CFG = window.MAP_WIDE_FIX_CFG;
+  let rafStamp = 0;
+  let lastDrawStamp = -1;
+  let lastMapFighter = null;
+  let autoTick = 0;
+  let lastFighterTick = -1;
+  let mainCanvas = null;
+
+  // Nhớ lựa chọn kiểu phóng rộng
+  try {
+    const saved = localStorage.getItem('op_wide_mode_v1');
+    if (saved === 'fit' || saved === 'fill') CFG.stretchMode = saved;
+  } catch (_) {}
+
+  // Gắn mốc frame nguyên tử theo requestAnimationFrame để chỉ vẽ map ĐÚNG 1 lần/frame
+  if (typeof window.requestAnimationFrame === 'function') {
+    const origRAF = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = function patchedRAF(cb) {
+      return origRAF(function (ts) {
+        rafStamp = ts || (rafStamp + 1);
+        cb(ts);
+      });
+    };
+  }
+
+  function isAnyoneUlting(f) {
+    if (f && f.state === 'ult') return true;
+    const rt = window.__T3_RT;
+    if (rt && rt.fighters) {
+      if (rt.fighters.p1 && rt.fighters.p1.state === 'ult') return true;
+      if (rt.fighters.p2 && rt.fighters.p2.state === 'ult') return true;
+    }
+    return false;
+  }
+
+  function shouldDrawMapNow(f) {
+    if (rafStamp > 0 && rafStamp !== lastDrawStamp) {
+      lastDrawStamp = rafStamp;
+      lastMapFighter = f;
+      return true;
+    }
+    // Phòng trường hợp Phần 4 dùng setInterval thay vì requestAnimationFrame
+    if (f === lastMapFighter) {
+      return true;
+    }
+    if (!lastMapFighter) {
+      lastMapFighter = f;
+      return true;
+    }
+    return false;
+  }
+
+  function drawMapBehind(ctx, f, W, H, GROUND_Y) {
+    if (!CFG.autoOverrideBg || !ctx || typeof window.drawSelectedMap !== 'function') return;
+    if (isAnyoneUlting(f)) return;
+    if (!shouldDrawMapNow(f)) return;
+
+    const cw = (W && W > 0) ? W : ((ctx.canvas && ctx.canvas.width) || 960);
+    const ch = (H && H > 0) ? H : ((ctx.canvas && ctx.canvas.height) || 540);
+    const gY = (GROUND_Y && GROUND_Y > 0) ? GROUND_Y : Math.round(ch * 0.80);
+
+    // Tự đổi map khi bắt đầu trận mới nếu đang bật NGẪU NHIÊN
+    const fTick = (f && typeof f.animTick === 'number') ? f.animTick : -1;
+    if (fTick >= 0 && fTick <= 2 && lastFighterTick > 15 && window.MAP_CFG && window.MAP_CFG.randomEachMatch && window.MAP_SELECTOR && window.MAP_SELECTOR.random) {
+      window.MAP_SELECTOR.random();
+    }
+    if (fTick >= 0) lastFighterTick = fTick;
+
+    // Vẽ đè nền cũ (kèm viền dự phòng chống hở đen khi màn hình rung!)
+    ctx.save();
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(-60, -60, cw + 120, ch + 120);
+    window.drawSelectedMap(ctx, cw, ch, gY, ++autoTick);
+    ctx.restore();
+  }
+
+  // ==================== 1. BỌC MỌI NHÂN VẬT ĐỂ TỰ ĐÈ MAP CŨ ====================
+  function patchRosterEntries() {
+    const mapObj = window.ROSTER_3V3_MAP;
+    if (!mapObj || typeof mapObj !== 'object') return;
+    Object.keys(mapObj).forEach(id => {
+      const entry = mapObj[id];
+      if (!entry || entry.__opMapPatched || typeof entry._balDrawField !== 'function') return;
+      entry.__opMapPatched = true;
+      const origBalDraw = entry._balDrawField;
+      entry._balDrawField = function autoMappedDrawField(ctx, f, W, H, GROUND_Y) {
+        drawMapBehind(ctx, f, W, H, GROUND_Y);
+        return origBalDraw.call(this, ctx, f, W, H, GROUND_Y);
+      };
+    });
+  }
+
+  function patchRegisterFn() {
+    if (typeof window.registerStrawHat !== 'function' || window.registerStrawHat.__opMapWrap) return;
+    const origReg = window.registerStrawHat;
+    const wrapped = function mapPatchedRegister(id, spec) {
+      if (spec && typeof spec === 'object' && !spec.__opMapPatched) {
+        spec.__opMapPatched = true;
+        const origDraw = spec.drawField;
+        spec.drawField = function autoSpecDrawField(ctx, f, W, H, GROUND_Y) {
+          drawMapBehind(ctx, f, W, H, GROUND_Y);
+          if (typeof origDraw === 'function') return origDraw.call(this, ctx, f, W, H, GROUND_Y);
+        };
+      }
+      const res = origReg(id, spec);
+      patchRosterEntries();
+      return res;
+    };
+    wrapped.__opMapWrap = true;
+    window.registerStrawHat = wrapped;
+    try { registerStrawHat = wrapped; } catch (_) {}
+  }
+
+  patchRosterEntries();
+  patchRegisterFn();
+  // Quét lại vài lần phòng trường hợp một số nhân vật nạp sau script này
+  setInterval(() => {
+    patchRosterEntries();
+    patchRegisterFn();
+  }, 800);
+
+  // ==================== 2. TỰ PHÓNG RỘNG GAME & GỠ KHUNG BÓ HẸP ====================
+  function findMainCanvas() {
+    const list = Array.from(document.querySelectorAll('canvas'));
+    let best = null, bestArea = 0;
+    for (const c of list) {
+      const area = (c.width || 0) * (c.height || 0);
+      if (c.width >= 300 && c.height >= 200 && area > bestArea) {
+        best = c;
+        bestArea = area;
+      }
+    }
+    return best;
+  }
+
+  function applyWideLayout() {
+    const canvas = mainCanvas && mainCanvas.isConnected ? mainCanvas : findMainCanvas();
+    if (!canvas) return;
+    mainCanvas = canvas;
+
+    const cw = canvas.width || 960;
+    const ch = canvas.height || 540;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const maxW = Math.max(320, Math.floor(vw * 0.985));
+    const maxH = Math.max(260, Math.floor(vh - CFG.reserveTopPx - CFG.reserveBottomPx));
+    const aspect = cw / ch;
+
+    let dispW, dispH;
+    if (CFG.stretchMode === 'fill') {
+      dispW = maxW;
+      dispH = maxH;
+    } else {
+      dispW = maxW;
+      dispH = Math.round(dispW / aspect);
+      if (dispH > maxH) {
+        dispH = maxH;
+        dispW = Math.round(dispH * aspect);
+      }
+    }
+
+    // Phóng rộng trực tiếp thẻ canvas
+    canvas.style.setProperty('display', 'block', 'important');
+    canvas.style.setProperty('margin', '0 auto', 'important');
+    canvas.style.setProperty('width', dispW + 'px', 'important');
+    canvas.style.setProperty('height', dispH + 'px', 'important');
+    canvas.style.setProperty('max-width', 'none', 'important');
+    canvas.style.setProperty('max-height', 'none', 'important');
+    canvas.style.setProperty('box-sizing', 'border-box', 'important');
+
+    // Gỡ max-width / width cứng ở các thẻ cha bọc ngoài canvas
+    let p = canvas.parentElement;
+    let depth = 0;
+    while (p && p !== document.documentElement && depth < 6) {
+      const cs = window.getComputedStyle(p);
+      const maxWNum = parseFloat(cs.maxWidth);
+      const wNum = parseFloat(cs.width);
+      if (Number.isFinite(maxWNum) && maxWNum < vw * 0.96) {
+        p.style.setProperty('max-width', '99vw', 'important');
+      }
+      if (p !== document.body && Number.isFinite(wNum) && wNum > 0 && wNum < dispW) {
+        p.style.setProperty('width', '100%', 'important');
+      }
+      p.style.setProperty('box-sizing', 'border-box', 'important');
+      p = p.parentElement;
+      depth++;
+    }
+    if (document.body) {
+      document.body.style.overflowX = 'hidden';
+    }
+
+    const status = document.getElementById('op-wide-status');
+    if (status) {
+      status.textContent = `Khổ logic: ${cw}×${ch} → Hiển thị trên màn hình: ${dispW}×${dispH}px`;
+    }
+  }
+
+  // ==================== 3. THÊM NÚT CHỈNH RỘNG VÀO BẢNG MAP ====================
+  function injectControlsIntoMapPanel() {
+    const box = document.getElementById('map-picker-box');
+    if (!box) return;
+    let row = document.getElementById('op-wide-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.id = 'op-wide-row';
+      row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:8px;background:#1e293b;border:1px solid #334155;font-size:11px;color:#e2e8f0;';
+      row.innerHTML = `
+        <b>↔️ Hiển thị rộng:</b>
+        <button type="button" id="op-mode-fit" style="padding:4px 10px;border-radius:6px;border:1px solid #38bdf8;background:#09090b;color:#e0f2fe;font-weight:800;cursor:pointer">Vừa màn (Giữ tỷ lệ)</button>
+        <button type="button" id="op-mode-fill" style="padding:4px 10px;border-radius:6px;border:1px solid #475569;background:#09090b;color:#e2e8f0;font-weight:800;cursor:pointer">Tràn ngang 98.5%</button>
+        <label style="display:inline-flex;gap:5px;align-items:center;margin-left:6px;cursor:pointer">
+          <input type="checkbox" id="op-auto-bg"> Tự đè map lên nền cũ
+        </label>
+        <span id="op-wide-status" style="margin-left:auto;color:#fbbf24;font-weight:700"></span>
+      `;
+      box.appendChild(row);
+
+      row.querySelector('#op-mode-fit').onclick = () => {
+        CFG.stretchMode = 'fit';
+        try { localStorage.setItem('op_wide_mode_v1', 'fit'); } catch (_) {}
+        syncRowUi(); applyWideLayout();
+      };
+      row.querySelector('#op-mode-fill').onclick = () => {
+        CFG.stretchMode = 'fill';
+        try { localStorage.setItem('op_wide_mode_v1', 'fill'); } catch (_) {}
+        syncRowUi(); applyWideLayout();
+      };
+      row.querySelector('#op-auto-bg').onchange = (e) => {
+        CFG.autoOverrideBg = !!e.target.checked;
+      };
+    }
+    syncRowUi();
+    applyWideLayout();
+  }
+
+  function syncRowUi() {
+    const fBtn = document.getElementById('op-mode-fit');
+    const flBtn = document.getElementById('op-mode-fill');
+    const cb = document.getElementById('op-auto-bg');
+    if (fBtn) {
+      fBtn.style.background = CFG.stretchMode === 'fit' ? '#0c4a6e' : '#09090b';
+      fBtn.style.borderColor = CFG.stretchMode === 'fit' ? '#38bdf8' : '#475569';
+    }
+    if (flBtn) {
+      flBtn.style.background = CFG.stretchMode === 'fill' ? '#0c4a6e' : '#09090b';
+      flBtn.style.borderColor = CFG.stretchMode === 'fill' ? '#38bdf8' : '#475569';
+    }
+    if (cb) cb.checked = !!CFG.autoOverrideBg;
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'map-picker-btn') {
+      setTimeout(injectControlsIntoMapPanel, 20);
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (window.MAP_CFG && e.code === window.MAP_CFG.openKey) {
+      setTimeout(injectControlsIntoMapPanel, 20);
+    }
+  });
+  window.addEventListener('resize', applyWideLayout);
+  if (document.body) { applyWideLayout(); setTimeout(applyWideLayout, 300); }
+  else window.addEventListener('DOMContentLoaded', () => { applyWideLayout(); setTimeout(applyWideLayout, 300); });
+  setInterval(applyWideLayout, 1000);
+})();
 </body>
 </html>
