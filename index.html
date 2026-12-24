@@ -74830,6 +74830,1289 @@ registerStrawHat('katakuri', {
     }
   });
 })();
+// -------------------------------------------------------------------------
+// LOKI DẠNG RỒNG — THẦN LONG HỦY DIỆT ELBAPH (loki_dragon)
+// • Hình thái Cự Long có cánh (~168px), sừng Viking quấn vàng, băng mắt rực đỏ
+// • Siêu trâu bò: 620 HP + 80 Giáp Vảy tái tạo + Giảm 38%-52% DMG + Siêu Giáp
+// • K phun Long Tức Lôi Viêm dài 760px quét 5 nhịp; U gầm Bá Thể nạp 50 Giáp
+// • Chiêu cuối 6 Hồi điện ảnh cực dài (420f = 7.0s) với hiệu ứng sakuga 2D
+// -------------------------------------------------------------------------
+(function registerLokiDragon() {
+  if (typeof registerStrawHat !== 'function') return;
+
+  if (window.BALANCE_CFG && window.BALANCE_CFG.manualTier) {
+    if (window.BALANCE_CFG.manualTier.loki_dragon === undefined) {
+      window.BALANCE_CFG.manualTier.loki_dragon = 4;
+    }
+  }
+
+  // ==================== TIỆN ÍCH CHUNG ====================
+  function fxText(api, x, y, txt, color, size) {
+    if (api && api.addFloatText) api.addFloatText(x, y, txt, color || '#fde047', size || 12.5);
+  }
+  function fxPart(api, x, y, color, count, speed) {
+    if (api && api.spawnParticles) api.spawnParticles(x, y, color || '#a855f7', count || 12, speed || 8);
+  }
+  function fxDash(api) {
+    if (api && api.SFX && api.SFX.dash) api.SFX.dash();
+  }
+  function getOppId(opp) {
+    return (opp && (opp._t3ActiveId || opp.id)) || '';
+  }
+  function canHitOpp(opp) {
+    return opp && opp.hp > 1 && opp.state !== 'ult' && opp.state !== 'ko' && opp.state !== 'dead' && !opp.__kdProtected;
+  }
+  function syncHpTrackers(obj, val) {
+    if (!obj || typeof obj !== 'object') return;
+    obj._balPrevHp = val;
+    const keys = Object.keys(obj);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].endsWith('PrevSelfHp') && typeof obj[keys[i]] === 'number') obj[keys[i]] = val;
+    }
+  }
+  function syncOppTrackers(attacker, oppVal) {
+    if (!attacker || typeof attacker !== 'object') return;
+    attacker._balPrevOppHp = oppVal;
+    const keys = Object.keys(attacker);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].endsWith('PrevOppHp') && typeof attacker[keys[i]] === 'number') attacker[keys[i]] = oppVal;
+    }
+  }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) {
+      ctx.roundRect(x, y, w, h, r);
+    } else {
+      const cr = Math.min(r || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+      ctx.moveTo(x + cr, y);
+      ctx.lineTo(x + w - cr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + cr);
+      ctx.lineTo(x + w, y + h - cr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - cr, y + h);
+      ctx.lineTo(x + cr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - cr);
+      ctx.lineTo(x, y + cr);
+      ctx.quadraticCurveTo(x, y, x + cr, y);
+    }
+  }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  // ==================== ĐỒ HỌA HIỆU ỨNG ====================
+  // Cột sét Thiên Lôi phân nhánh (không dùng shadowBlur để giữ mượt 60fps)
+  function drawDragonBolt(ctx, x, topY, groundY, width, a, seed, crimson) {
+    ctx.save();
+    ctx.globalAlpha = clamp01(a);
+    const segs = 10;
+    const pts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const py = topY + (groundY - topY) * t;
+      const jig = (i === 0 || i === segs) ? 0 : Math.sin(seed * 7.9 + i * 3.3) * (16 + width * 0.65);
+      pts.push([x + jig, py]);
+    }
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    };
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = crimson ? 'rgba(220,38,38,0.62)' : 'rgba(168,85,247,0.60)';
+    ctx.lineWidth = width * 2.7;
+    trace();
+    ctx.strokeStyle = crimson ? '#09090b' : '#facc15';
+    ctx.lineWidth = width * 1.25;
+    trace();
+    ctx.strokeStyle = '#fffbeb';
+    ctx.lineWidth = Math.max(2.5, width * 0.5);
+    trace();
+
+    // Nhánh sét phụ tách ra giữa không trung
+    ctx.strokeStyle = crimson ? 'rgba(248,113,113,0.75)' : 'rgba(253,224,71,0.78)';
+    ctx.lineWidth = Math.max(1.8, width * 0.28);
+    for (let b = 2; b <= 7; b += 3) {
+      const bp = pts[b];
+      const dir = (b % 2 === 0 ? 1 : -1);
+      ctx.beginPath();
+      ctx.moveTo(bp[0], bp[1]);
+      ctx.lineTo(bp[0] + dir * (30 + width * 1.1), bp[1] + 28);
+      ctx.lineTo(bp[0] + dir * (58 + width * 1.4), bp[1] + 68);
+      ctx.stroke();
+    }
+
+    const rx = Math.max(2, 30 + (1 - a) * 86);
+    ctx.strokeStyle = crimson ? '#ef4444' : '#fde047';
+    ctx.lineWidth = 4 * a + 1;
+    ctx.beginPath();
+    ctx.ellipse(x, groundY - 2, rx, Math.max(2, rx * 0.24), 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Sóng chấn động Bá Vương Hắc Long
+  function drawDragonHakiRing(ctx, x, y, p, maxR, goldOnly) {
+    ctx.save();
+    const r = Math.max(4, 24 + p * maxR);
+    ctx.globalAlpha = clamp01(1 - p);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = Math.max(2, 18 * (1 - p));
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = goldOnly ? '#facc15' : '#dc2626';
+    ctx.lineWidth = Math.max(1.5, 7.5 * (1 - p));
+    ctx.beginPath(); ctx.arc(x, y, r * 0.94, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = goldOnly ? '#fef08a' : '#a855f7';
+    ctx.lineWidth = Math.max(1, 3.6 * (1 - p));
+    ctx.beginPath(); ctx.arc(x, y, r * 0.74, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Vòng ma trận rune cổ đại xoay tròn
+  function drawRuneCircle(ctx, cx, cy, r, rot, color, alpha) {
+    if (r <= 2) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.strokeStyle = color || '#facc15';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2); ctx.stroke();
+    // Hình sao 8 cánh kiểu rune Bắc Âu
+    for (let s = 0; s < 2; s++) {
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const ang = (i * Math.PI) / 2 + s * (Math.PI / 4);
+        const px = Math.cos(ang) * r * 0.84;
+        const py = Math.sin(ang) * r * 0.84;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * Math.PI * 2) / 12;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * r * 0.85, Math.sin(ang) * r * 0.85);
+      ctx.lineTo(Math.cos(ang) * r * 1.0, Math.sin(ang) * r * 1.0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Luồng hơi thở Long Tức Lôi Viêm ngang sân (skill K)
+  function drawDragonBreathBeam(ctx, x, y, dir, len, h, a, tick, awakened) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(dir || 1, 1);
+    ctx.globalAlpha = clamp01(a);
+    const pulse = Math.sin(tick * 0.65) * 6;
+    const hh = Math.max(8, h + pulse);
+
+    // Miệng nguồn bùng sáng
+    ctx.fillStyle = awakened ? 'rgba(239,68,68,0.55)' : 'rgba(168,85,247,0.55)';
+    ctx.beginPath(); ctx.ellipse(0, 0, 34, hh * 0.88, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Tầng ngoài (đỏ-đen nếu Thức Tỉnh, tím đậm nếu thường)
+    const outerGrad = ctx.createLinearGradient(0, -hh * 0.72, 0, hh * 0.72);
+    outerGrad.addColorStop(0, 'rgba(9,9,11,0)');
+    outerGrad.addColorStop(0.22, awakened ? 'rgba(220,38,38,0.88)' : 'rgba(126,34,206,0.88)');
+    outerGrad.addColorStop(0.5, '#facc15');
+    outerGrad.addColorStop(0.78, awakened ? 'rgba(220,38,38,0.88)' : 'rgba(126,34,206,0.88)');
+    outerGrad.addColorStop(1, 'rgba(9,9,11,0)');
+    ctx.fillStyle = outerGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -hh * 0.42);
+    ctx.lineTo(len, -hh * 0.78);
+    ctx.lineTo(len + 36, 0);
+    ctx.lineTo(len, hh * 0.78);
+    ctx.lineTo(0, hh * 0.42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lõi trắng vàng chói lòa
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath();
+    ctx.moveTo(0, -hh * 0.16);
+    ctx.lineTo(len * 0.96, -hh * 0.28);
+    ctx.lineTo(len + 18, 0);
+    ctx.lineTo(len * 0.96, hh * 0.28);
+    ctx.lineTo(0, hh * 0.16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tia sét xoắn dọc thân luồng hơi thở
+    ctx.strokeStyle = awakened ? '#fde047' : '#e879f9';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    for (let px = 0; px <= len; px += 38) {
+      const py = Math.sin(px * 0.032 - tick * 0.6) * (hh * 0.34);
+      if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Vòng khí nén bay dọc theo tia
+    ctx.strokeStyle = 'rgba(254,240,138,0.82)';
+    ctx.lineWidth = 2.6;
+    for (let k = 0; k < 4; k++) {
+      const rx = ((tick * 34 + k * (len / 4)) % Math.max(80, len));
+      ctx.beginPath();
+      ctx.ellipse(rx, 0, 12, Math.max(6, hh * (0.48 + (rx / len) * 0.25)), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Ấn Rồng xoay quanh đối thủ (1..2 viên, đủ 3 tự nổ!)
+  function drawDragonMarks(ctx, ox, oy, count, tick) {
+    if (!count || count <= 0) return;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const ang = tick * 0.1 + (i * Math.PI * 2) / Math.max(1, count);
+      const sx = ox + Math.cos(ang) * 32;
+      const sy = oy - 60 + Math.sin(ang) * 11;
+      ctx.fillStyle = count === 2 ? '#ef4444' : '#a855f7';
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 9); ctx.lineTo(sx + 7, sy); ctx.lineTo(sx, sy + 9); ctx.lineTo(sx - 7, sy);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Vẽ đầu rồng lớn góc nghiêng (dùng trong Act 4 & Act 5 chiêu cuối)
+  function drawDragonHeadClose(ctx, jawOpen, tick, glowRed) {
+    ctx.save();
+    // Bờm/gáy vảy & sừng Viking cong lớn
+    ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-150, 95); ctx.quadraticCurveTo(-90, -10, -25, -48);
+    ctx.lineTo(25, -36); ctx.lineTo(-10, 88); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Sừng cong lớn quấn đai vàng
+    ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-18, -38); ctx.quadraticCurveTo(-92, -98, -124, -142);
+    ctx.quadraticCurveTo(-68, -110, -2, -52); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.fillRect(-98, -114, 18, 8);
+    ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(8, -42); ctx.quadraticCurveTo(-24, -108, -10, -158);
+    ctx.quadraticCurveTo(10, -106, 26, -46); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Hàm trên + nanh nhọn
+    ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(-25, -48);
+    ctx.lineTo(42, -54); ctx.lineTo(132, -26 - jawOpen * 18);
+    ctx.lineTo(148, -4 - jawOpen * 16);
+    ctx.lineTo(122, 6 - jawOpen * 12);
+    ctx.lineTo(24, 10); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Vảy sống mũi vàng
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(46, -44 - jawOpen * 6, 18, 7);
+    ctx.fillRect(78, -35 - jawOpen * 10, 16, 6);
+
+    // Ánh sáng nóng rực bên trong vòm họng
+    const throatGlow = ctx.createRadialGradient(54, 16, 6, 54, 16, 68 + jawOpen * 22);
+    throatGlow.addColorStop(0, '#fffbeb');
+    throatGlow.addColorStop(0.45, glowRed ? '#ef4444' : '#facc15');
+    throatGlow.addColorStop(1, 'rgba(126,34,206,0)');
+    ctx.fillStyle = throatGlow;
+    ctx.beginPath(); ctx.arc(54, 16, 68 + jawOpen * 22, 0, Math.PI * 2); ctx.fill();
+
+    // Hàm dưới mở rộng + răng nanh
+    ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 14);
+    ctx.lineTo(120, 20 + jawOpen * 42);
+    ctx.lineTo(106, 44 + jawOpen * 40);
+    ctx.lineTo(18, 42 + jawOpen * 14);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    for (let i = 0; i < 4; i++) {
+      const tx = 44 + i * 20;
+      ctx.beginPath();
+      ctx.moveTo(tx, 6 - jawOpen * (i * 2.5));
+      ctx.lineTo(tx + 7, 22 - jawOpen * (i * 2));
+      ctx.lineTo(tx + 14, 6 - jawOpen * (i * 2.5));
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(tx, 22 + jawOpen * (16 + i * 5));
+      ctx.lineTo(tx + 6, 6 + jawOpen * (14 + i * 4));
+      ctx.lineTo(tx + 12, 22 + jawOpen * (16 + i * 5));
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Dải băng trắng đặc trưng của Loki + con mắt rồng đỏ-vàng rực sáng!
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-26, -34); ctx.lineTo(52, -40); ctx.lineTo(48, -16); ctx.lineTo(-24, -10);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Dải băng bay tung theo gió phía sau
+    const wave = Math.sin(tick * 0.45) * 14;
+    ctx.beginPath();
+    ctx.moveTo(-26, -28);
+    ctx.quadraticCurveTo(-84, -36 + wave, -148, -10 - wave * 0.6);
+    ctx.lineTo(-142, 8 - wave * 0.6);
+    ctx.quadraticCurveTo(-80, -14 + wave, -24, -14);
+    ctx.closePath(); ctx.fill();
+
+    // Con mắt dọc đỏ-vàng xuyên qua băng bịt mắt
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.ellipse(24, -26, 17, 7.5, -0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.ellipse(25, -26, 10, 3.2, -0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(24, -31, 3, 10);
+    ctx.restore();
+  }
+
+  // Cự long có cánh uốn lượn toàn thân cho Act 3
+  function drawFullUltDragon(ctx, W, H, p, tick) {
+    ctx.save();
+    const cx = W * 0.5, cy = H * 0.44;
+    const flap = Math.sin(tick * 0.24) * 28;
+    const scale = 0.85 + p * 0.22;
+    ctx.translate(cx, cy + (1 - p) * 65);
+    ctx.scale(scale, scale);
+
+    // Đôi cánh dơi khổng lồ giang rộng che kín mặt trăng máu
+    const wingGrad = ctx.createLinearGradient(0, -120, 0, 80);
+    wingGrad.addColorStop(0, '#09090b');
+    wingGrad.addColorStop(0.55, '#3b0764');
+    wingGrad.addColorStop(1, '#7f1d1d');
+    ctx.fillStyle = wingGrad; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.6;
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(s * 18, -12);
+      ctx.quadraticCurveTo(s * 120, -118 - flap, s * 285, -90 - flap * 0.7);
+      ctx.quadraticCurveTo(s * 228, -24 - flap * 0.3, s * 255, 22);
+      ctx.quadraticCurveTo(s * 182, -2, s * 165, 38);
+      ctx.quadraticCurveTo(s * 104, 14, s * 86, 52);
+      ctx.quadraticCurveTo(s * 46, 20, s * 18, 22);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+
+    // Thân rồng uốn lượn hình chữ S + chóp đuôi nhọn
+    ctx.strokeStyle = '#09090b'; ctx.lineWidth = 44; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.bezierCurveTo(-110, 48, 125, 112, -32, 168);
+    ctx.stroke();
+    ctx.strokeStyle = '#312e81'; ctx.lineWidth = 34;
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15'; ctx.lineWidth = 6; ctx.setLineDash([12, 10]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Đầu rồng ngẩng cao + vương miện + mắt sáng
+    ctx.save();
+    ctx.translate(22, -62);
+    ctx.scale(0.56, 0.56);
+    drawDragonHeadClose(ctx, 0.45 + Math.sin(tick * 0.3) * 0.15, tick, true);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Banner + dải viền điện ảnh (letterbox)
+  function drawCineBanner(ctx, W, H, title, sub, color, p) {
+    ctx.save();
+    // Dải letterbox đen bóng
+    const barH = Math.round(H * 0.085);
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(0, 0, W, barH);
+    ctx.fillRect(0, H - barH - 40, W, barH + 40);
+
+    // Đường kẻ phát sáng vàng/đỏ
+    ctx.fillStyle = color || '#facc15';
+    ctx.fillRect(0, barH - 2, W, 2.5);
+    ctx.fillRect(0, H - barH - 40, W, 3);
+
+    const slide = clamp01(p * 3.5);
+    ctx.globalAlpha = slide;
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${Math.max(20, Math.round(W * 0.03))}px Arial Black, sans-serif`;
+    ctx.fillStyle = '#09090b';
+    ctx.fillText(title, W * 0.5 + 2, H - barH - 12 + 2);
+    ctx.fillStyle = color || '#fde047';
+    ctx.fillText(title, W * 0.5, H - barH - 12);
+
+    ctx.font = `700 ${Math.max(11, Math.round(W * 0.014))}px system-ui, sans-serif`;
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(sub, W * 0.5, H - barH + 14);
+    ctx.restore();
+  }
+
+  // Kích hoạt Long Vương Bất Tử (<= 50% HP hoặc sau Ulti)
+  function triggerDragonAwaken(f, opp, api, maxHp) {
+    if (f.lokiDrgAwaken) return;
+    f.lokiDrgAwaken = true;
+    f.lokiDrgDom = Math.max(f.lokiDrgDom || 0, 360); // 6s Bá Thể
+    f.lokiDrgShield = 80;                            // Nạp đầy 80 Giáp Vảy!
+    f.lokiDrgObsCd = 0;
+    f.hp = Math.min(maxHp, f.hp + 95);
+    if (typeof f.mp === 'number') f.mp = Math.min(f.maxMp || 100, f.mp + 45);
+    if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+    f.lokiDrgWaves.push({ x: f.x, y: f.y - 84, life: 36, maxLife: 36, maxR: 380, gold: false });
+    if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+    for (let i = -2; i <= 2; i++) {
+      f.lokiDrgBolts.push({ x: f.x + i * 74, width: i === 0 ? 30 : 18, life: 28, maxLife: 28, seed: i + 5.2, crimson: i !== 0 });
+    }
+    if (opp && Math.abs(opp.x - f.x) < 380 && canHitOpp(opp)) {
+      const dir = opp.x >= f.x ? 1 : -1;
+      opp.vx = dir * 18;
+      opp.vy = Math.min(opp.vy || 0, -6.5);
+      opp.hp = Math.max(1, opp.hp - 20);
+      if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 25);
+      syncHpTrackers(opp, opp.hp);
+    }
+    syncHpTrackers(f, f.hp);
+    syncOppTrackers(f, opp ? (opp.hp || 0) : 0);
+    fxPart(api, f.x, f.y - 88, '#facc15', 24, 11);
+    fxPart(api, f.x, f.y - 68, '#a855f7', 22, 10);
+    fxText(api, f.x, f.y - 204, '🐉 LONG VƯƠNG BẤT TỬ THỨC TỈNH!!', '#fde047', 15.5);
+    fxText(api, f.x, f.y - 182, '+95 HP · +80 GIÁP VẢY · +45 MP', '#86efac', 12.5);
+    fxDash(api);
+  }
+
+  // Cộng Ấn Rồng lên đối thủ — đủ 3 tự nổ Long Lôi Thiên Phạt!
+  function addDragonMark(f, opp, api, amount) {
+    if (!opp || !canHitOpp(opp)) return;
+    const oppId = getOppId(opp);
+    if (f.lokiDrgMarkTargetId && oppId && f.lokiDrgMarkTargetId !== oppId) f.lokiDrgMarks = 0;
+    f.lokiDrgMarkTargetId = oppId;
+    f.lokiDrgMarks = (f.lokiDrgMarks || 0) + (amount || 1);
+    f.lokiDrgMarkTimer = 450; // 7.5s
+
+    if (f.lokiDrgMarks >= 3) {
+      f.lokiDrgMarks = 0;
+      const dmg = f.lokiDrgAwaken ? 44 : 32;
+      opp.hp = Math.max(1, opp.hp - dmg);
+      if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 12);
+      opp.vy = Math.min(opp.vy || 0, -5.8);
+      if (typeof opp.hitstun === 'number') opp.hitstun = Math.max(opp.hitstun, 24);
+      f.hp = Math.min(f.maxHp || 620, f.hp + 18);
+      f.lokiDrgShield = Math.min(80, (f.lokiDrgShield || 0) + 15);
+      f.lokiDrgBurnDur = Math.max(f.lokiDrgBurnDur || 0, 300);
+      f.lokiDrgBurnTargetId = oppId;
+      if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+      f.lokiDrgBolts.push({ x: opp.x, width: 26, life: 24, maxLife: 24, seed: (f.animTick || 2) * 0.7, crimson: !!f.lokiDrgAwaken });
+      if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+      f.lokiDrgWaves.push({ x: opp.x, y: opp.y - 44, life: 20, maxLife: 20, maxR: 150, gold: true });
+      syncHpTrackers(opp, opp.hp);
+      syncHpTrackers(f, f.hp);
+      fxPart(api, opp.x, opp.y - 48, '#fde047', 16, 9);
+      fxText(api, opp.x, opp.y - 146, `⚡ LONG LÔI 3 ẤN! +${dmg} · +18 HP · +15 GIÁP`, '#fde047', 13);
+    }
+  }
+
+  // ==================== ĐĂNG KÝ LOKI DẠNG RỒNG ====================
+  registerStrawHat('loki_dragon', {
+    name: 'LOKI · THẦN LONG ELBAPH',
+    shortName: 'LOKI RỒNG',
+    role: 'Cổ Long Hủy Diệt · 620 HP · Giáp Vảy & Ulti 7s (~168px)',
+    themeColor: '#7e22ce',
+    secondaryColor: '#facc15',
+    speed: 10.2, jumpForce: 18.8, maxHp: 620,
+    skillLabels: { k: '🔥 LONG TỨC LÔI VIÊM', u: '🛡 BÁ THỂ HẮC LONG', i: '🐉 THẦN LONG GIÁNG LÂM' },
+    ultMeta: {
+      title: 'THẦN LONG GIÁNG LÂM',
+      shortTitle: 'Cổ Long Tận Thế Elbaph',
+      subtitle: 'LOKI · LÔI VIÊM LONG TỨC · THIÊU RỤI BẢO THỤ ADAM',
+      bg1: '#020617', bg2: '#3b0764'
+    },
+
+    onTick(f, opp, api) {
+      if (!opp) return;
+      const W = (api && api.W) ? api.W : 960;
+      const oppId = getOppId(opp);
+      const maxHp = f.maxHp || 620;
+
+      if (f._lokiDrgInit !== 'loki_dragon' || (f.animTick || 0) <= 1) {
+        f._lokiDrgInit = 'loki_dragon';
+        f.lokiDrgShield = 80;         // Giáp Vảy Long Lân (tối đa 80)
+        f.lokiDrgShieldCd = 90;       // +6 Giáp mỗi 1.5s
+        f.lokiDrgAwaken = false;      // Long Vương Bất Tử (<= 50% HP hoặc Ulti)
+        f.lokiDrgDom = 0;             // Bá Thể Hắc Long (frames)
+        f.lokiDrgObsCd = 0;           // Long Nhãn Phản Kích (192f = 3.2s)
+        f.lokiDrgRegenCd = 60;        // Hồi +5 / +8 HP mỗi giây
+        f.lokiDrgAuraCd = 120;        // Uy áp rút MP địch mỗi 2s
+        f.lokiDrgMarks = 0;           // Long Ấn (0..2, đủ 3 tự nổ!)
+        f.lokiDrgMarkTimer = 0;
+        f.lokiDrgMarkTargetId = '';
+        f.lokiDrgBurnDur = 0;         // Long Viêm Adam (-10 HP/s + -4 MP/s)
+        f.lokiDrgBurnTargetId = '';
+        f.lokiDrgLastSwing = '';
+        f.lokiDrgAtk2Cd = 0;
+        f.lokiDrgAtk3Cd = 0;
+        f.lokiDrgBeam = null;         // Tia Long Tức đang phun (K)
+        f.lokiDrgBolts = [];
+        f.lokiDrgWaves = [];
+        f.lokiDrgObsFx = null;
+        f.lokiDrgUltDone = false;
+        f.lokiDrgOppX = opp.x; f.lokiDrgOppY = opp.y;
+        f.lokiDrgPrevOppHp = opp.hp || 0;
+        f.lokiDrgPrevSelfHp = f.hp || maxHp;
+      }
+
+      // Reset khi sang hiệp / đổi nhân vật 3v3
+      if ((f.hp || 0) > f.lokiDrgPrevSelfHp + Math.max(200, Math.round(maxHp * 0.45)) ||
+          (opp.hp || 0) > f.lokiDrgPrevOppHp + Math.max(180, Math.round((opp.maxHp || 300) * 0.45))) {
+        f.lokiDrgShield = 80; f.lokiDrgAwaken = false; f.lokiDrgDom = 0;
+        f.lokiDrgObsCd = 0; f.lokiDrgMarks = 0; f.lokiDrgMarkTimer = 0;
+        f.lokiDrgBurnDur = 0; f.lokiDrgBeam = null; f.lokiDrgBolts = [];
+        f.lokiDrgWaves = []; f.lokiDrgObsFx = null; f.lokiDrgUltDone = false;
+      }
+
+      f.lokiDrgOppX = opp.x; f.lokiDrgOppY = opp.y;
+      if (f.lokiDrgDom > 0) f.lokiDrgDom--;
+      if (f.lokiDrgObsCd > 0) f.lokiDrgObsCd--;
+      if (f.lokiDrgAtk2Cd > 0) f.lokiDrgAtk2Cd--;
+      if (f.lokiDrgAtk3Cd > 0) f.lokiDrgAtk3Cd--;
+      if (f.lokiDrgObsFx) { f.lokiDrgObsFx.life--; if (f.lokiDrgObsFx.life <= 0) f.lokiDrgObsFx = null; }
+
+      // Siêu Giáp (Hyper Armor) khi còn Giáp Vảy hoặc đang bật Bá Thể
+      if (typeof f.hitstun === 'number' && f.hitstun > 10 && ((f.lokiDrgShield || 0) > 0 || f.lokiDrgDom > 0)) {
+        f.hitstun = 10;
+      }
+
+      // Tăng tốc mạnh khi Thức Tỉnh / Bá Thể
+      if (f.state === 'run' && typeof f.vx === 'number') {
+        if (f.lokiDrgAwaken && Math.abs(f.vx) < 18.6) f.vx *= 1.16;
+        else if (f.lokiDrgDom > 0 && Math.abs(f.vx) < 16.8) f.vx *= 1.10;
+      }
+
+      // Hồi phục sinh lực Long Huyết (+5 / +8 HP/s) & Giáp Vảy (+6/1.5s)
+      f.lokiDrgRegenCd--;
+      if (f.lokiDrgRegenCd <= 0) {
+        f.lokiDrgRegenCd = 60;
+        if (f.hp > 0 && f.hp < maxHp) {
+          f.hp = Math.min(maxHp, f.hp + (f.lokiDrgAwaken ? 8 : 5));
+          syncHpTrackers(f, f.hp);
+        }
+      }
+      f.lokiDrgShieldCd--;
+      if (f.lokiDrgShieldCd <= 0) {
+        f.lokiDrgShieldCd = 90;
+        if (f.hp > 0 && (f.lokiDrgShield || 0) < 80) {
+          f.lokiDrgShield = Math.min(80, (f.lokiDrgShield || 0) + 6);
+        }
+      }
+
+      // ---- NỘI TẠI 1: LONG NHÃN PHẢN KÍCH + VẢY CỔ LONG + GIÁP LONG LÂN ----
+      if (f.hp > 0 && f.hp < f.lokiDrgPrevSelfHp && !f.__kdProtected) {
+        const loss = f.lokiDrgPrevSelfHp - f.hp;
+        if (f.lokiDrgObsCd <= 0 && loss >= 6) {
+          const back = Math.min(loss - 1, Math.round(loss * 0.85));
+          f.hp = Math.min(maxHp, f.hp + back);
+          f.lokiDrgObsCd = 192; // 3.2s
+          f.lokiDrgObsFx = { x: f.x, y: f.y - 110, life: 24, maxLife: 24 };
+          if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+          f.lokiDrgWaves.push({ x: f.x, y: f.y - 84, life: 18, maxLife: 18, maxR: 165, gold: true });
+          syncHpTrackers(f, f.hp);
+          if (canHitOpp(opp)) {
+            opp.hp = Math.max(1, opp.hp - 18);
+            syncHpTrackers(opp, opp.hp);
+            if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+            f.lokiDrgBolts.push({ x: opp.x, width: 16, life: 18, maxLife: 18, seed: (f.animTick || 2) * 0.45, crimson: false });
+            addDragonMark(f, opp, api, 1);
+          }
+          fxPart(api, f.x, f.y - 122, '#fde047', 12, 8);
+          fxText(api, f.x, f.y - 196, `🐉 PHẢN KÍCH! -${back} DMG · SÉT +18`, '#fde047', 12.5);
+        } else if (loss >= 1) {
+          const dr = (f.lokiDrgAwaken || f.lokiDrgDom > 0 || (f.lokiDrgShield || 0) > 0) ? 0.52 : 0.38;
+          let eff = Math.max(1, Math.round(loss * (1 - dr)));
+          if ((f.lokiDrgShield || 0) > 0) {
+            const absorb = Math.min(f.lokiDrgShield, eff);
+            f.lokiDrgShield -= absorb;
+            eff -= absorb;
+            if (f.lokiDrgShield === 0) fxText(api, f.x, f.y - 188, 'VỠ GIÁP VẢY! (SẼ TÁI TẠO)', '#fca5a5', 11.5);
+          }
+          const refund = Math.max(0, Math.min(loss, loss - eff));
+          f.hp = Math.min(maxHp, f.hp + refund);
+          syncHpTrackers(f, f.hp);
+        }
+      }
+
+      // ---- NỘI TẠI 2: TỰ BÙNG LONG VƯƠNG BẤT TỬ KHI <= 50% HP ----
+      if (!f.lokiDrgAwaken && f.hp > 0 && f.hp <= Math.round(maxHp * 0.50)) {
+        triggerDragonAwaken(f, opp, api, maxHp);
+      }
+
+      // ---- NỘI TẠI 3: UY ÁP RỒNG CỔ ĐẠI RÚT MP ----
+      f.lokiDrgAuraCd--;
+      const auraR = (f.lokiDrgAwaken || f.lokiDrgDom > 0) ? W : 300;
+      if (f.lokiDrgAuraCd <= 0 && Math.abs(opp.x - f.x) <= auraR && canHitOpp(opp)) {
+        f.lokiDrgAuraCd = f.lokiDrgAwaken ? 100 : 120;
+        if (typeof opp.mp === 'number' && opp.mp > 0) {
+          opp.mp = Math.max(0, opp.mp - 7);
+          fxText(api, opp.x, opp.y - 118, 'LONG UY -7 MP', '#c084fc', 10);
+        }
+      }
+
+      // ---- NỘI TẠI 4: LONG VIÊM ADAM (-10 HP/s + -4 MP/s) ----
+      if (f.lokiDrgBurnDur > 0) {
+        f.lokiDrgBurnDur--;
+        if (oppId && f.lokiDrgBurnTargetId && oppId !== f.lokiDrgBurnTargetId) {
+          f.lokiDrgBurnDur = 0; f.lokiDrgBurnTargetId = '';
+        } else if (f.lokiDrgBurnDur % 60 === 0 && canHitOpp(opp)) {
+          opp.hp = Math.max(1, opp.hp - 10);
+          if (typeof opp.mp === 'number' && opp.mp > 0) opp.mp = Math.max(0, opp.mp - 4);
+          syncHpTrackers(opp, opp.hp);
+          fxPart(api, opp.x, opp.y - 46, '#fb923c', 7, 5.8);
+          fxText(api, opp.x, opp.y - 126, '🔥 LONG VIÊM -10', '#fdba74', 10.5);
+        }
+      }
+
+      // Xóa Long Ấn khi hết giờ hoặc đổi người 3v3
+      if (f.lokiDrgMarkTimer > 0) {
+        f.lokiDrgMarkTimer--;
+        if (oppId && f.lokiDrgMarkTargetId && oppId !== f.lokiDrgMarkTargetId) {
+          f.lokiDrgMarks = 0; f.lokiDrgMarkTimer = 0;
+        } else if (f.lokiDrgMarkTimer === 0) {
+          f.lokiDrgMarks = 0;
+        }
+      }
+
+      // ---- ĐÁNH TRÚNG ĐÒN J / U -> ĐÚNG 1 ẤN / MỖI NHÁT + BONUS BÁ THỂ ----
+      const st = f.state || 'idle';
+      if ((f.stateTick || 0) <= 1) f.lokiDrgLastSwing = '';
+      if ((opp.hp || 0) < f.lokiDrgPrevOppHp && f.lokiDrgLastSwing !== st &&
+          (st.startsWith('attack') || st === 'skill2') && canHitOpp(opp)) {
+        f.lokiDrgLastSwing = st;
+        if (f.lokiDrgDom > 0 || f.lokiDrgAwaken) {
+          opp.hp = Math.max(1, opp.hp - 12);
+          syncHpTrackers(opp, opp.hp);
+        }
+        addDragonMark(f, opp, api, 1);
+      }
+
+      // ---- HIỆU ỨNG J2 & J3 (LONG TRẢO PHÁ THIÊN) ----
+      if (st === 'attack2' && (f.stateTick || 0) === 4 && f.lokiDrgAtk2Cd <= 0) {
+        f.lokiDrgAtk2Cd = 18;
+        const bx = Math.max(40, Math.min(W - 40, f.x + (f.facing || 1) * 165));
+        if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+        f.lokiDrgBolts.push({ x: bx, width: 13, life: 16, maxLife: 16, seed: (f.animTick || 2) * 0.6, crimson: false });
+      }
+      if (st === 'attack3' && (f.stateTick || 0) === 4 && f.lokiDrgAtk3Cd <= 0) {
+        f.lokiDrgAtk3Cd = 22;
+        const bx = Math.max(40, Math.min(W - 40, Math.abs(opp.x - f.x) <= 360 ? opp.x : f.x + (f.facing || 1) * 215));
+        if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+        f.lokiDrgBolts.push({ x: bx, width: 22, life: 22, maxLife: 22, seed: (f.animTick || 4) * 0.8, crimson: !!f.lokiDrgAwaken });
+        if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+        f.lokiDrgWaves.push({ x: bx, y: opp.y - 26, life: 20, maxLife: 20, maxR: 170, gold: false });
+        if (Math.abs(opp.x - bx) <= 105 && canHitOpp(opp)) {
+          const sDmg = f.lokiDrgAwaken ? 24 : 16;
+          opp.hp = Math.max(1, opp.hp - sDmg);
+          f.lokiDrgBurnDur = Math.max(f.lokiDrgBurnDur || 0, 300);
+          f.lokiDrgBurnTargetId = oppId;
+          syncHpTrackers(opp, opp.hp);
+          fxText(api, opp.x, opp.y - 138, `⚡ LONG TRẢO +${sDmg}`, '#fde047', 12.5);
+        }
+      }
+
+      // ---- TIA LONG TỨC LÔI VIÊM (K - 5 NHỊP QUÉT DÀI 760px) ----
+      if (f.lokiDrgBeam) {
+        const bm = f.lokiDrgBeam;
+        bm.life--;
+        bm.x = f.x + bm.dir * 52;
+        bm.y = f.y - 118;
+        if (f.state === 'ko' || f.state === 'dead' || bm.life <= 0) {
+          f.lokiDrgBeam = null;
+        } else if (bm.life === 30 || bm.life === 24 || bm.life === 18 || bm.life === 12 || bm.life === 6) {
+          const dx = (opp.x - bm.x) * bm.dir;
+          if (dx >= -40 && dx <= bm.len + 30 && Math.abs(opp.y - f.y) <= 165 && canHitOpp(opp)) {
+            const raw = f.lokiDrgAwaken ? 20 : 14;
+            const dealt = opp.state === 'guard' ? Math.round(raw * 0.90) : raw;
+            opp.hp = Math.max(1, opp.hp - dealt);
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 5);
+            opp.vx = bm.dir * 7.5;
+            if (typeof opp.hitstun === 'number') opp.hitstun = Math.max(opp.hitstun, 14);
+            f.lokiDrgBurnDur = Math.max(f.lokiDrgBurnDur || 0, 300);
+            f.lokiDrgBurnTargetId = oppId;
+            syncHpTrackers(opp, opp.hp);
+            fxPart(api, opp.x, opp.y - 56, '#fde047', 8, 7.5);
+            fxText(api, opp.x, opp.y - 134, `🔥 LÔI VIÊM +${dealt}`, '#fde047', 12);
+            if (bm.life === 18) addDragonMark(f, opp, api, 1);
+          }
+        }
+      }
+
+      // Cập nhật sét & vòng sóng
+      if (f.lokiDrgBolts) {
+        for (let i = f.lokiDrgBolts.length - 1; i >= 0; i--) {
+          f.lokiDrgBolts[i].life--;
+          if (f.lokiDrgBolts[i].life <= 0) f.lokiDrgBolts.splice(i, 1);
+        }
+      }
+      if (f.lokiDrgWaves) {
+        for (let i = f.lokiDrgWaves.length - 1; i >= 0; i--) {
+          f.lokiDrgWaves[i].life--;
+          if (f.lokiDrgWaves[i].life <= 0) f.lokiDrgWaves.splice(i, 1);
+        }
+      }
+
+      // ---- CHIÊU CUỐI: THẦN LONG GIÁNG LÂM (420f = 7.0s) ----
+      if (st === 'ult') {
+        if ((f.stateTick || 0) <= 2) {
+          f.lokiDrgUltDone = false;
+          fxText(api, f.x, f.y - 204, 'DUHAHAHA! THẦN LONG SẼ HỦY DIỆT BẦU TRỜI!!', '#fde047', 15);
+        }
+        if ((f.stateTick || 0) >= 392 && !f.lokiDrgUltDone) {
+          f.lokiDrgUltDone = true;
+          if (!f.lokiDrgAwaken) triggerDragonAwaken(f, opp, api, maxHp);
+          f.hp = Math.min(maxHp, f.hp + 95);
+          f.lokiDrgShield = 80;
+          f.lokiDrgDom = 300;
+          f.lokiDrgObsCd = 0;
+          if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+          f.lokiDrgWaves.push({ x: opp.x, y: opp.y - 54, life: 40, maxLife: 40, maxR: 420, gold: false });
+          if (!f.lokiDrgBolts) f.lokiDrgBolts = [];
+          for (let b = -3; b <= 3; b++) {
+            f.lokiDrgBolts.push({
+              x: Math.max(40, Math.min(W - 40, opp.x + b * 62)),
+              width: b === 0 ? 34 : 20, life: 34, maxLife: 34, seed: b + 8.3, crimson: Math.abs(b) % 2 === 1
+            });
+          }
+          if (canHitOpp(opp)) {
+            f.lokiDrgBurnDur = 480; // 8s thiêu cháy Bảo Thụ Adam!
+            f.lokiDrgBurnTargetId = oppId;
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 50);
+          }
+          syncHpTrackers(f, f.hp);
+          fxText(api, f.x, f.y - 198, '+95 HP · FULL 80 GIÁP · LONG VIÊM 8s!', '#86efac', 13);
+        }
+      }
+
+      f.lokiDrgPrevOppHp = opp.hp || 0;
+      f.lokiDrgPrevSelfHp = f.hp || 0;
+    },
+
+    drawField(ctx, f, W, H, GROUND_Y) {
+      if (!f || f.state === 'ko' || f.state === 'dead') return;
+      const gY = GROUND_Y || Math.round(H * 0.80);
+      const tick = f.animTick || 0;
+
+      // Vòng rune Hoàng Kim dưới chân khi Thức Tỉnh / Bá Thể
+      if (f.lokiDrgAwaken || (f.lokiDrgDom || 0) > 0) {
+        ctx.save();
+        ctx.strokeStyle = f.lokiDrgAwaken ? 'rgba(239,68,68,0.72)' : 'rgba(168,85,247,0.7)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.ellipse(f.x, gY - 2, 74 + Math.sin(tick * 0.16) * 6, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(250,204,21,0.58)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(f.x, gY - 2, 54, 9, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Hào quang Giáp Vảy Long Lân mảnh quanh thân
+      if ((f.lokiDrgShield || 0) > 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(250,204,21,0.34)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y - 82, 56, 76, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Sóng chấn động & phản kích
+      (f.lokiDrgWaves || []).forEach(w => {
+        drawDragonHakiRing(ctx, w.x, w.y, 1 - w.life / w.maxLife, w.maxR || 200, !!w.gold);
+      });
+      if (f.lokiDrgObsFx) {
+        const ob = f.lokiDrgObsFx;
+        const p = 1 - ob.life / ob.maxLife;
+        ctx.save();
+        ctx.globalAlpha = 1 - p;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4 * (1 - p) + 1;
+        ctx.beginPath(); ctx.arc(ob.x, ob.y, 32 + p * 72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Cột sét Thiên Lôi phân nhánh
+      (f.lokiDrgBolts || []).forEach(b => {
+        drawDragonBolt(ctx, b.x, 0, gY, b.width || 18, b.life / b.maxLife, b.seed || 1, b.crimson);
+      });
+
+      // Luồng hơi thở Long Tức Lôi Viêm (K)
+      if (f.lokiDrgBeam) {
+        const bm = f.lokiDrgBeam;
+        const fade = bm.life < 6 ? bm.life / 6 : 1;
+        drawDragonBreathBeam(ctx, bm.x, bm.y, bm.dir, bm.len, 68, fade, tick, !!f.lokiDrgAwaken);
+      }
+
+      // Ấn Rồng xoay quanh địch + Ngọn lửa Long Viêm
+      if (typeof f.lokiDrgOppX === 'number') {
+        const ox = f.lokiDrgOppX, oy = f.lokiDrgOppY || gY;
+        if ((f.lokiDrgMarks || 0) > 0) drawDragonMarks(ctx, ox, oy, f.lokiDrgMarks, tick);
+        if ((f.lokiDrgBurnDur || 0) > 0) {
+          ctx.save();
+          for (let i = -1; i <= 1; i++) {
+            const flH = 24 + Math.sin(tick * 0.36 + i * 2) * 9;
+            ctx.fillStyle = i === 0 ? 'rgba(250,204,21,0.85)' : 'rgba(168,85,247,0.72)';
+            ctx.beginPath();
+            ctx.moveTo(ox + i * 18 - 8, oy);
+            ctx.quadraticCurveTo(ox + i * 18, oy - flH * 1.45, ox + i * 18 + 8, oy);
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Thanh Giáp Vảy Long Lân mini + trạng thái trên đầu rồng
+      ctx.save();
+      const barW = 76, bx = f.x - barW * 0.5, by = f.y - 190;
+      const ratio = clamp01((f.lokiDrgShield || 0) / 80);
+      ctx.fillStyle = 'rgba(9,9,11,0.78)';
+      rr(ctx, bx, by, barW, 6, 3); ctx.fill();
+      if (ratio > 0) {
+        ctx.fillStyle = f.lokiDrgAwaken ? '#f59e0b' : '#facc15';
+        rr(ctx, bx + 1, by + 1, (barW - 2) * ratio, 4, 2); ctx.fill();
+      }
+      ctx.font = '900 8.5px Arial Black, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = f.lokiDrgAwaken ? '#fca5a5' : '#fde047';
+      const label = f.lokiDrgAwaken
+        ? '🐉 LONG VƯƠNG BẤT TỬ'
+        : ((f.lokiDrgDom || 0) > 0 ? `🛡 BÁ THỂ ${Math.ceil(f.lokiDrgDom / 60)}s` : `🛡 GIÁP ${Math.round(f.lokiDrgShield || 0)}/80`);
+      ctx.fillText(label, f.x, by - 4);
+      if ((f.lokiDrgObsCd || 0) <= 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(f.x, by - 22); ctx.lineTo(f.x + 7, by - 16);
+        ctx.lineTo(f.x, by - 10); ctx.lineTo(f.x - 7, by - 16);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    },
+
+    moves: {
+      attack1: { dur: 10, active: [2, 6], dmg: 26, reach: 205, lunge: 7.4, kbX: 5.4, kbY: -2.6, mpGain: 12, hitstop: 3, shake: 7,  next: 'attack2' },
+      attack2: { dur: 11, active: [3, 7], dmg: 32, reach: 225, lunge: 8.4, kbX: 7.2, kbY: -3.6, mpGain: 14, hitstop: 4, shake: 10, next: 'attack3' },
+      attack3: { dur: 14, active: [3, 10], dmg: 42, reach: 260, lunge: 10.2, kbX: 13.5, kbY: -6.4, mpGain: 16, hitstop: 5, shake: 14, next: null },
+
+      // K: LONG TỨC · LÔI VIÊM PHÁ (phun tia năng lượng dài 760px quét 5 nhịp!)
+      skill1: {
+        dur: 22, active: [4, 16], dmg: 28, reach: 245, lunge: 4.5, kbX: 8.2, kbY: -3.8,
+        mpCost: 22, mpGain: 10, hitstop: 4, shake: 13, next: 'attack1',
+        label: 'LONG TỨC LÔI VIÊM',
+        onStart(f, opp, api) {
+          const dir = opp ? (opp.x >= f.x ? 1 : -1) : (f.facing || 1);
+          f.facing = dir;
+          f.hp = Math.min(f.maxHp || 620, f.hp + 22);
+          f.lokiDrgShield = Math.min(80, (f.lokiDrgShield || 0) + 15);
+          f.lokiDrgBeam = { x: f.x + dir * 52, y: f.y - 118, dir, len: 760, life: 34 };
+          addDragonMark(f, opp, api, 1);
+          syncHpTrackers(f, f.hp);
+          fxText(api, f.x, f.y - 202, 'LONG TỨC — LÔI VIÊM PHÁ!!', '#fde047', 13.5);
+          fxDash(api);
+        }
+      },
+
+      // U: BÁ THỂ · HẮC LONG BẢO HỘ (+42 HP +50 Giáp Vảy + Bá Thể 5s + -38 MP địch + Reset Phản Kích)
+      skill2: {
+        dur: 16, active: [3, 10], dmg: 26, reach: 240, lunge: 13.5, kbX: 12.6, kbY: -5.4,
+        mpCost: 22, mpGain: 10, hitstop: 5, shake: 14, next: 'attack1',
+        label: 'BÁ THỂ HẮC LONG',
+        onStart(f, opp, api) {
+          f.hp = Math.min(f.maxHp || 620, f.hp + 42);
+          f.lokiDrgShield = Math.min(80, (f.lokiDrgShield || 0) + 50);
+          f.lokiDrgDom = 300; // 5s Bá Thể
+          f.lokiDrgObsCd = 0; // Reset Phản Kích tức thì
+          if (!f.lokiDrgWaves) f.lokiDrgWaves = [];
+          f.lokiDrgWaves.push({ x: f.x, y: f.y - 84, life: 28, maxLife: 28, maxR: 295, gold: false });
+          if (opp && Math.abs(opp.x - f.x) < 310 && canHitOpp(opp)) {
+            if (typeof opp.mp === 'number') opp.mp = Math.max(0, opp.mp - 38);
+            if (typeof opp.hitstun === 'number') opp.hitstun = Math.max(opp.hitstun, 30);
+            opp.hp = Math.max(1, opp.hp - 20);
+            syncHpTrackers(opp, opp.hp);
+            fxText(api, opp.x, opp.y - 138, 'LONG UY! -38 MP · +20', '#fca5a5', 12.5);
+          }
+          syncHpTrackers(f, f.hp);
+          fxText(api, f.x, f.y - 202, '+42 HP · +50 GIÁP · BÁ THỂ 5s!', '#fde047', 12);
+          fxDash(api);
+        }
+      },
+
+      // I: THẦN LONG GIÁNG LÂM (420f = 7.0 giây, 280 DMG, 6 nhịp nổ điện ảnh!)
+      ult: { dmg: 280, kbX: 48, kbY: -22, mpCost: 65, ultDuration: 420, hitFrames: [148, 206, 262, 318, 366, 404] }
+    },
+
+    drawPortrait(ctx) {
+      // Nền bão đêm tím đen + chớp sét vàng đỏ
+      ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, 64, 64);
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(0, 22, 64, 42);
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(8, 2); ctx.lineTo(22, 22); ctx.lineTo(14, 34); ctx.lineTo(28, 62); ctx.stroke();
+
+      // Đôi cánh dơi sau lưng
+      ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(0, 42); ctx.lineTo(14, 18); ctx.lineTo(28, 42); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(64, 42); ctx.lineTo(50, 18); ctx.lineTo(36, 42); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Đầu rồng tím đen giáp vàng góc nghiêng
+      ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(12, 54); ctx.lineTo(16, 22); ctx.lineTo(38, 18);
+      ctx.lineTo(58, 32); ctx.lineTo(52, 42); ctx.lineTo(30, 40);
+      ctx.lineTo(48, 52); ctx.lineTo(38, 58); ctx.lineTo(12, 58); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Hàm rồng hé sáng & nanh trắng
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.moveTo(32, 41); ctx.lineTo(49, 44); ctx.lineTo(44, 50); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(36, 39); ctx.lineTo(39, 45); ctx.lineTo(42, 39); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(45, 39); ctx.lineTo(48, 45); ctx.lineTo(51, 39); ctx.closePath(); ctx.fill();
+
+      // Sừng Viking cong lớn quấn vàng & Vương miện 3 chóp
+      ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(18, 22); ctx.quadraticCurveTo(4, 14, 10, 2); ctx.quadraticCurveTo(16, 10, 24, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(34, 20); ctx.quadraticCurveTo(46, 10, 44, 2); ctx.quadraticCurveTo(40, 12, 36, 18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.moveTo(20, 18); ctx.lineTo(24, 7); ctx.lineTo(28, 14); ctx.lineTo(31, 5); ctx.lineTo(34, 14); ctx.lineTo(38, 18); ctx.closePath(); ctx.fill();
+
+      // Băng gạc trắng của Loki + mắt rồng đỏ-vàng dọc rực cháy
+      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+      ctx.fillRect(16, 25, 28, 8); ctx.strokeRect(16, 25, 28, 8);
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.ellipse(34, 29, 6.5, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.fillRect(32.5, 26.5, 3, 5);
+    },
+
+    drawSprite(ctx, f) {
+      const t = f.animTick || 0, st = f.state || 'idle';
+      const hover = st === 'run' ? Math.sin(t * 0.34) * 5 - 8 : Math.sin(t * 0.11) * 5 - 10;
+      const flap = Math.sin(t * 0.22) * (st === 'skill1' || st === 'skill2' ? 16 : 20);
+      const atk = st.startsWith('attack') || st === 'skill1' || st === 'skill2';
+      const jawOpen = (st === 'skill1' || f.lokiDrgBeam) ? 0.95 : (atk ? 0.55 : 0.12);
+      const glow = !!(f.lokiDrgAwaken || (f.lokiDrgDom || 0) > 0);
+
+      // Vòng rune sấm xoay sau lưng rồng
+      drawRuneCircle(ctx, -4, -104 + hover, glow ? 56 : 46, t * 0.025, glow ? '#ef4444' : '#facc15', glow ? 0.72 : 0.38);
+
+      // Cánh sau khổng lồ
+      ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = glow ? '#ef4444' : '#a855f7'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, -102 + hover);
+      ctx.quadraticCurveTo(-56, -158 - flap + hover, -102, -130 - flap * 0.7 + hover);
+      ctx.quadraticCurveTo(-78, -94 + hover, -86, -68 + hover);
+      ctx.quadraticCurveTo(-48, -76 + hover, -18, -64 + hover);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Đuôi rồng cổ đại uốn lượn + gai lưng + mũi tên vàng
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 20; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-16, -48 + hover); ctx.bezierCurveTo(-58, -32 + hover, -74, -68 + hover, -104, -52 + hover); ctx.stroke();
+      ctx.strokeStyle = '#312e81'; ctx.lineWidth = 14; ctx.stroke();
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-98, -56 + hover); ctx.lineTo(-118, -60 + hover); ctx.lineTo(-102, -42 + hover); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Đôi chân rồng chắc khỏe + móng bạc
+      const leg = st === 'run' ? Math.sin(t * 0.34) * 10 : 0;
+      ctx.fillStyle = '#1e1b4b'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2;
+      ctx.fillRect(-20 - leg, -48 + hover * 0.5, 18, 38); ctx.strokeRect(-20 - leg, -48 + hover * 0.5, 18, 38);
+      ctx.fillRect(6 + leg, -48 + hover * 0.5, 18, 38); ctx.strokeRect(6 + leg, -48 + hover * 0.5, 18, 38);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-20 - leg, -22 + hover * 0.5, 18, 5); ctx.fillRect(6 + leg, -22 + hover * 0.5, 18, 5);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-22 - leg, -10 + hover * 0.5, 24, 6); ctx.fillRect(6 + leg, -10 + hover * 0.5, 24, 6);
+
+      // Thân rồng vảy tím đen + giáp bụng vàng cổ đại
+      ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2.4;
+      rr(ctx, -26, -110 + hover, 56, 68, 16); ctx.fill(); ctx.stroke();
+      // Phiến bụng vàng có rune phát sáng
+      ctx.fillStyle = '#f59e0b';
+      for (let py = -100; py <= -56; py += 12) {
+        rr(ctx, 2, py + hover, 22, 9, 4); ctx.fill();
+      }
+      if (glow) {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(10, -82 + hover, 8 + Math.sin(t * 0.35) * 2, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Cánh trước rộng uy nghi đập nhịp
+      ctx.fillStyle = '#2e1065'; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-4, -98 + hover);
+      ctx.quadraticCurveTo(-48, -148 + flap + hover, -90, -112 + flap * 0.8 + hover);
+      ctx.quadraticCurveTo(-60, -84 + hover, -66, -58 + hover);
+      ctx.quadraticCurveTo(-30, -68 + hover, -8, -58 + hover);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Tay trước có móng vuốt phóng điện Ragnir
+      ctx.save();
+      ctx.translate(atk ? 28 : 20, -82 + hover);
+      ctx.rotate(atk ? 0.35 : -0.18);
+      ctx.fillStyle = '#312e81'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 2;
+      ctx.fillRect(0, -6, 28, 14); ctx.strokeRect(0, -6, 28, 14);
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.moveTo(28, -5); ctx.lineTo(40, -10); ctx.moveTo(28, 2); ctx.lineTo(42, 2); ctx.moveTo(28, 7); ctx.lineTo(38, 13); ctx.stroke();
+      ctx.restore();
+
+      // Cổ rồng cong + bờm gai vàng + Đầu Cự Long (~168px!)
+      ctx.strokeStyle = '#09090b'; ctx.lineWidth = 28; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(8, -106 + hover); ctx.quadraticCurveTo(22, -134 + hover, 18, -148 + hover); ctx.stroke();
+      ctx.strokeStyle = '#312e81'; ctx.lineWidth = 21; ctx.stroke();
+
+      ctx.save();
+      ctx.translate(22, -148 + hover);
+      ctx.scale(0.32, 0.32);
+      drawDragonHeadClose(ctx, jawOpen, t, glow);
+      ctx.restore();
+
+      // Vương miện vàng nổi trên đỉnh sừng
+      ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#09090b'; ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(10, -168 + hover); ctx.lineTo(13, -179 + hover); ctx.lineTo(17, -172 + hover);
+      ctx.lineTo(20, -183 + hover); ctx.lineTo(23, -172 + hover); ctx.lineTo(27, -179 + hover);
+      ctx.lineTo(30, -168 + hover); ctx.closePath(); ctx.fill(); ctx.stroke();
+    },
+
+    // =========================================================================
+    // CHIÊU CUỐI 6 HỒI ĐIỆN ẢNH CỰC DÀI & CUỐN (420f = 7.0 giây!)
+    // Hồi 1 (0.00-0.16): Trời đêm sụp đổ, bóng Bảo Thụ Adam & Nhật thực máu
+    // Hồi 2 (0.16-0.33): Cận cảnh xé băng mở Long Nhãn đỏ-vàng rực cháy
+    // Hồi 3 (0.33-0.50): Cự long khổng lồ giang cánh quấn sét Ragnir
+    // Hồi 4 (0.50-0.67): Ma trận Rune & Long Cầu Singularity tụ năng lượng
+    // Hồi 5 (0.67-0.84): Long Tức Lôi Viêm khổng lồ xé ngang cả bầu trời
+    // Hồi 6 (0.84-1.00): 7 cột Thiên Lôi + Đại dương lửa Adam & Hào quang kết
+    // =========================================================================
+    drawUltScene(ctx, caster, target, p, tick, W, H) {
+      ctx.save();
+      // Rung camera điện ảnh mạnh nhất ở Hồi 4, 5, 6
+      const shakeAmt = p >= 0.67 && p < 0.84 ? 10 : (p >= 0.84 ? 8 * (1 - (p - 0.84) / 0.16) : (p >= 0.50 ? 4 : 0));
+      const sx = shakeAmt ? Math.sin(tick * 1.9) * shakeAmt : 0;
+      const sy = shakeAmt ? Math.cos(tick * 2.4) * shakeAmt * 0.7 : 0;
+      ctx.translate(sx, sy);
+
+      // Nền bão đêm sâu thẳm phủ tràn để không hở viền khi rung
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(-24, -24, W + 48, H + 48);
+
+      if (p < 0.16) {
+        // ---------- HỒI 1: TRỜI ĐÊM SỤP ĐỔ & BẢO THỤ ADAM ----------
+        const cp = p / 0.16;
+        const sky = ctx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#09090b');
+        sky.addColorStop(0.55, '#2e1065');
+        sky.addColorStop(1, '#450a0a');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+        // Mặt trăng máu nhật thực dâng lên
+        const moonR = Math.min(W, H) * (0.14 + cp * 0.04);
+        const mg = ctx.createRadialGradient(W * 0.5, H * 0.36, moonR * 0.5, W * 0.5, H * 0.36, moonR * 2.1);
+        mg.addColorStop(0, 'rgba(220,38,38,0.85)');
+        mg.addColorStop(0.5, 'rgba(126,34,206,0.3)');
+        mg.addColorStop(1, 'rgba(2,6,23,0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.36, moonR * 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#09090b'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.36, moonR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+        // Bóng cây Bảo Thụ Adam khổng lồ & núi Elbaph
+        ctx.fillStyle = '#050816';
+        ctx.fillRect(W * 0.43, H * 0.25, W * 0.14, H * 0.65);
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.24, W * 0.28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.78); ctx.lineTo(W * 0.18, H * 0.60); ctx.lineTo(W * 0.35, H * 0.75);
+        ctx.lineTo(W * 0.68, H * 0.74); ctx.lineTo(W * 0.85, H * 0.58); ctx.lineTo(W, H * 0.76);
+        ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+        // Mưa xiên & sét xa trên mây
+        ctx.strokeStyle = 'rgba(226,232,240,0.22)'; ctx.lineWidth = 1.3;
+        for (let i = 0; i < 36; i++) {
+          const rx = ((i * 83 + tick * 9) % W);
+          const ry = ((i * 61 + tick * 18) % H);
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 12, ry + 28); ctx.stroke();
+        }
+        if (Math.sin(tick * 0.32) > 0.4) {
+          drawDragonBolt(ctx, W * 0.22, 0, H * 0.66, 10, 0.75, tick * 0.1, false);
+          drawDragonBolt(ctx, W * 0.78, 0, H * 0.64, 10, 0.68, tick * 0.1 + 4, true);
+        }
+        drawCineBanner(ctx, W, H, 'MẶT TRỜI TẮT LỊM', 'BẦU TRỜI ELBAPH BỊ BÓNG TỐI CỔ LONG NUỐT CHỬNG', '#c084fc', cp);
+
+      } else if (p < 0.33) {
+        // ---------- HỒI 2: XÉ BĂNG MỞ LONG NHÃN RỰC CHÁY ----------
+        const cp = (p - 0.16) / 0.17;
+        const bg = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.45, W * 0.62);
+        bg.addColorStop(0, '#450a0a'); bg.addColorStop(0.55, '#1e1b4b'); bg.addColorStop(1, '#020617');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        // Đường tốc độ anime tỏa tròn
+        ctx.strokeStyle = 'rgba(250,204,21,0.22)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 28; i++) {
+          const ang = (i * Math.PI * 2) / 28 + tick * 0.015;
+          ctx.beginPath();
+          ctx.moveTo(W * 0.5 + Math.cos(ang) * 90, H * 0.44 + Math.sin(ang) * 60);
+          ctx.lineTo(W * 0.5 + Math.cos(ang) * W * 0.7, H * 0.44 + Math.sin(ang) * H * 0.7);
+          ctx.stroke();
+        }
+        drawDragonHakiRing(ctx, W * 0.5, H * 0.44, (cp * 1.8) % 1, 340, false);
+
+        // Dải băng bịt mắt rách đôi bay sang hai bên
+        const split = cp * 120;
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(W * 0.5 - 240 - split, H * 0.40, 238, 38);
+        ctx.fillRect(W * 0.5 + 2 + split, H * 0.40, 238, 38);
+
+        // Đôi Long Nhãn đỏ-vàng dọc rực sáng
+        const eyeScale = Math.min(1, cp * 2.2);
+        for (const s of [-1, 1]) {
+          const ex = W * 0.5 + s * (W * 0.14), ey = H * 0.44;
+          const eg = ctx.createRadialGradient(ex, ey, 6, ex, ey, 72);
+          eg.addColorStop(0, '#fef08a'); eg.addColorStop(0.45, 'rgba(239,68,68,0.75)'); eg.addColorStop(1, 'rgba(239,68,68,0)');
+          ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, ey, 72, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.ellipse(ex, ey, 46, Math.max(2, 17 * eyeScale), s * -0.14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath(); ctx.ellipse(ex, ey, 26, Math.max(2, 11 * eyeScale), s * -0.14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(ex - 4, ey - 16 * eyeScale, 8, Math.max(4, 32 * eyeScale));
+        }
+        drawCineBanner(ctx, W, H, 'HUYẾT LONG THỨC TỈNH', 'DUHAHAHA!! HÃY CHIÊM NGƯỠNG HÌNH THÁI THẦN THÁNH!!', '#fca5a5', cp);
+
+      } else if (p < 0.50) {
+        // ---------- HỒI 3: CỰ LONG GIANG CÁNH QUẤN SÉT RAGNIR ----------
+        const cp = (p - 0.33) / 0.17;
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#1e1b4b'); g.addColorStop(0.5, '#581c87'); g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+        // Mặt trăng vàng đỏ khổng lồ phía sau cánh rồng
+        ctx.fillStyle = 'rgba(250,204,21,0.22)';
+        ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, Math.min(W, H) * 0.34, 0, Math.PI * 2); ctx.fill();
+        drawRuneCircle(ctx, W * 0.5, H * 0.44, Math.min(W, H) * 0.37, tick * 0.02, '#fde047', 0.55);
+
+        // Cự long khổng lồ bay lên
+        drawFullUltDragon(ctx, W, H, cp, tick);
+
+        // Cột sét bảo hộ hai bên & hạt lửa bay lên
+        drawDragonBolt(ctx, W * 0.14, 0, H * 0.88, 16, 0.85, tick * 0.2, false);
+        drawDragonBolt(ctx, W * 0.86, 0, H * 0.88, 16, 0.85, tick * 0.2 + 3.1, true);
+        ctx.fillStyle = '#fde047';
+        for (let i = 0; i < 24; i++) {
+          const px = (i * 59 + Math.sin(tick * 0.1 + i) * 30) % W;
+          const py = H - ((tick * 5 + i * 37) % H);
+          ctx.beginPath(); ctx.arc(px, py, 2.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+        }
+        drawCineBanner(ctx, W, H, 'THẦN LONG ELBAPH', 'CHÚA TỂ CỔ LONG NGỰ TRỊ TRÊN ĐỈNH BẢO THỤ ADAM', '#fde047', cp);
+
+      } else if (p < 0.67) {
+        // ---------- HỒI 4: TỤ LONG CẦU RAGNIR (SINGULARITY ORB) ----------
+        const cp = (p - 0.50) / 0.17;
+        ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, W, H);
+        const og = ctx.createRadialGradient(W * 0.52, H * 0.48, 20, W * 0.52, H * 0.48, W * 0.55);
+        og.addColorStop(0, 'rgba(250,204,21,0.55)'); og.addColorStop(0.45, 'rgba(126,34,206,0.45)'); og.addColorStop(1, 'rgba(2,6,23,0)');
+        ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
+
+        // Đầu rồng khổng lồ bên trái há miệng tích lực
+        ctx.save();
+        ctx.translate(W * 0.22, H * 0.46);
+        ctx.scale(Math.min(W, H) / 480, Math.min(W, H) / 480);
+        drawDragonHeadClose(ctx, 0.55 + cp * 0.45, tick, true);
+        ctx.restore();
+
+        // Ma trận Rune & Long Cầu khổng lồ hút dòng sét vào tâm
+        const ox = W * 0.56, oy = H * 0.48;
+        const orbR = 26 + cp * 66 + Math.sin(tick * 0.7) * 5;
+        drawRuneCircle(ctx, ox, oy, orbR * 2.1, -tick * 0.06, '#facc15', 0.85);
+        drawRuneCircle(ctx, ox, oy, orbR * 1.45, tick * 0.08, '#ef4444', 0.85);
+
+        // Dòng năng lượng xoắn hút vào Long Cầu
+        for (let i = 0; i < 14; i++) {
+          const ang = (i * Math.PI * 2) / 14 + tick * 0.12;
+          const dist = (1 - ((cp + i * 0.13) % 1)) * 220 + orbR;
+          ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#c084fc';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(ox + Math.cos(ang) * dist, oy + Math.sin(ang) * dist);
+          ctx.lineTo(ox + Math.cos(ang) * (dist - 44), oy + Math.sin(ang) * (dist - 44));
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#09090b'; ctx.beginPath(); ctx.arc(ox, oy, orbR + 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a855f7'; ctx.beginPath(); ctx.arc(ox, oy, orbR, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(ox, oy, orbR * 0.72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.arc(ox, oy, orbR * 0.42, 0, Math.PI * 2); ctx.fill();
+
+        drawCineBanner(ctx, W, H, 'THẦN CHÙY HỢP LONG', 'NGƯNG TỤ LÔI VIÊM HỦY DIỆT TOÀN BỘ THẾ GIỚI', '#facc15', cp);
+
+      } else if (p < 0.84) {
+        // ---------- HỒI 5: LONG TỨC XÉ TOẠC BẦU TRỜI ----------
+        const cp = (p - 0.67) / 0.17;
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#1e1b4b'); bg.addColorStop(0.5, '#7f1d1d'); bg.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        // Tia Long Tức khổng lồ bắn chéo toàn màn hình!
+        ctx.save();
+        ctx.translate(W * 0.16, H * 0.42);
+        ctx.rotate(0.08);
+        drawDragonBreathBeam(ctx, 0, 0, 1, W * 0.96, 138 + Math.sin(tick * 0.8) * 14, 1, tick, true);
+        ctx.restore();
+
+        // Đầu rồng bên trái đang phun lửa cực đại
+        ctx.save();
+        ctx.translate(W * 0.10, H * 0.40);
+        ctx.scale(Math.min(W, H) / 510, Math.min(W, H) / 510);
+        drawDragonHeadClose(ctx, 1.0, tick, true);
+        ctx.restore();
+
+        // Tia sét ngang dọc & vụ nổ đầu tia
+        drawDragonHakiRing(ctx, W * 0.82, H * 0.48, (cp * 2.5) % 1, 260, true);
+        if (Math.sin(cp * 36) > 0.86) {
+          ctx.fillStyle = 'rgba(255,251,235,0.22)';
+          ctx.fillRect(0, 0, W, H);
+        }
+        drawCineBanner(ctx, W, H, 'LÔI VIÊM LONG TỨC', 'XÉ RÁCH BẦU TRỜI · THIÊU RỤI MỌI VẬT CẢN', '#fde047', cp);
+
+      } else {
+        // ---------- HỒI 6: TẬN THẾ RAGNAROK & 7 CỘT THIÊN LÔI ----------
+        const cp = (p - 0.84) / 0.16;
+        const g = ctx.createLinearGradient(0, H, 0, 0);
+        g.addColorStop(0, 'rgba(234,88,12,0.88)');
+        g.addColorStop(0.45, 'rgba(185,28,28,0.52)');
+        g.addColorStop(0.8, 'rgba(59,7,100,0.65)');
+        g.addColorStop(1, '#09090b');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+        // Chữ X Hắc Lôi lớn & Vòm Siêu Tân Tinh giữa sân
+        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = Math.max(4, 24 * (1 - cp * 0.4));
+        ctx.beginPath(); ctx.moveTo(0, H * 0.12); ctx.lineTo(W, H * 0.78); ctx.moveTo(W, H * 0.12); ctx.lineTo(0, H * 0.78); ctx.stroke();
+        ctx.strokeStyle = '#fde047'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(0, H * 0.12); ctx.lineTo(W, H * 0.78); ctx.moveTo(W, H * 0.12); ctx.lineTo(0, H * 0.78); ctx.stroke();
+
+        // 7 cột sét hoàng kim & đỏ đen giáng xuống đồng loạt
+        const xs = [0.10, 0.23, 0.36, 0.50, 0.64, 0.77, 0.90];
+        xs.forEach((rx, idx) => {
+          drawDragonBolt(ctx, W * rx, 0, H * 0.86, idx === 3 ? 40 : 22, 1 - cp * 0.35, idx * 2.1 + 1.4, idx % 2 === 0);
+        });
+        drawDragonHakiRing(ctx, W * 0.5, H * 0.48, cp, Math.max(W, H) * 0.48, true);
+
+        // Hào quang vương miện kết màn
+        if (cp > 0.45) {
+          const ga = clamp01((cp - 0.45) / 0.35);
+          ctx.fillStyle = `rgba(255,251,235,${ga * 0.28})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+        drawCineBanner(ctx, W, H, 'TẬN THẾ ELBAPH', '+95 HP · FULL 80 GIÁP · -50 MP · LONG VIÊM 8s', '#86efac', cp);
+      }
+
+      ctx.restore();
+    }
+  });
+})();
 // ==================== HẾT PHẦN 3/4 — DÁN PHẦN 4/4 (CUỐI) NGAY DƯỚI DÒNG NÀY ====================
  // =========================================================================
 // =========================================================================
