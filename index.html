@@ -2363,6 +2363,354 @@
   if (document.body) mount();
   else document.addEventListener('DOMContentLoaded', mount, { once: true });
 })();
+// -------------------------------------------------------------------------
+// HỆ THỐNG CÂN BẰNG ĐỘNG TOÀN GAME: TĂNG HP · NỘ THEO HẠNG · YẾU ĐÁNH BẠI MẠNH
+// Đặt ngay sau hàm registerStrawHat(...) và TRƯỚC toàn bộ nhân vật!
+// -------------------------------------------------------------------------
+window.BALANCE_CFG = {
+  enabled: true,
+  showBadge: true, // Hiện nhãn hạng (C/B/A/S/SS) & hiệu ứng VƯỢT CẤP trên đầu
+
+  // [Tier 1: C, Tier 2: B, Tier 3: A, Tier 4: S, Tier 5: SS]
+  hpMult:        [2.35, 2.15, 1.98, 1.88, 1.80],
+  mpGainMult:    [1.55, 1.30, 1.08, 0.78, 0.56],
+  ultCost:       [52,   58,   66,   78,   90],
+  hurtToMpRatio: [0.55, 0.38, 0.24, 0.14, 0.08],
+  passiveMpTick: [72,   108,  168,  0,    0], // Frame hồi +1 MP (60f = 1s), 0 = tắt
+
+  // Tham số cơ chế Yếu đánh bại Mạnh (khi gap = oppTier - selfTier > 0)
+  giantSlayerPerGap: 0.17,   // +17% DMG mỗi bậc chênh lệch (tối đa +68%!)
+  armorPerGap:       0.08,   // Giảm 8% DMG nhận vào mỗi bậc (tối đa 32%, bật Vượt Cấp tới 45%)
+  antiSnowballGap:   0.30,   // Kẻ mạnh hơn máu >= 30% -> bị giảm thêm 35% tốc độ tích Nộ
+  antiSnowballMult:  0.65,
+  awakenHpPct:       0.45,   // Dưới 45% HP tự bộc phát VƯỢT CẤP (1 lần/hiệp)
+  awakenDurFrames:   480,    // 8.0s bộc phát
+  clutchMinPrevPct:  0.24,   // Chống ép 1 HP khi trước đó vẫn còn > 24% HP (1 lần/hiệp)
+
+  // Gán cứng hạng nếu muốn tự chỉnh (1=C, 2=B, 3=A, 4=S, 5=SS)
+  manualTier: {
+    kizaru_v3: 5,
+    zoro_king_of_hell: 5
+  }
+};
+
+(function installBalanceEngine() {
+  if (window.__BAL_INSTALLED) return;
+  if (typeof registerStrawHat !== 'function') return;
+  window.__BAL_INSTALLED = true;
+
+  const CFG = window.BALANCE_CFG;
+  const TIER_NAMES = ['', 'C', 'B', 'A', 'S', 'SS'];
+  const TIER_COLORS = ['', '#94a3b8', '#38bdf8', '#a855f7', '#f97316', '#facc15'];
+  const TIER_MAP = window.__BAL_TIER_MAP = {};
+  const ORIG_REGISTER = registerStrawHat;
+
+  function calcPowerScore(id, spec) {
+    const rawHp = Number(spec.maxHp) || 220;
+    const spd = Number(spec.speed) || 9.0;
+    const mv = spec.moves || {};
+    const a1 = (mv.attack1 && Number(mv.attack1.dmg)) || 10;
+    const a2 = (mv.attack2 && Number(mv.attack2.dmg)) || 12;
+    const a3 = (mv.attack3 && Number(mv.attack3.dmg)) || 16;
+    const s1 = (mv.skill1 && Number(mv.skill1.dmg)) || 18;
+    const s2 = (mv.skill2 && Number(mv.skill2.dmg)) || 18;
+    const uDmg = (mv.ult && Number(mv.ult.dmg)) || 60;
+    const uDur = (mv.ult && Number(mv.ult.ultDuration)) || 180;
+    const key = `${id || ''} ${spec.name || ''} ${spec.role || ''}`.toLowerCase();
+
+    let score = rawHp * 1.15
+      + spd * 10
+      + (a1 + a2 + a3) * 2.2
+      + (s1 + s2) * 1.4
+      + uDmg * 0.9
+      + Math.min(180, uDur * 0.25);
+
+    if (/(v3|king_of_hell|diêm vương|hầu vương|brook_vs_imu|thức tỉnh|awakened|gear\s*5|nika|imu)/.test(key)) score += 95;
+    else if (/(v2|admiral|đô đốc|yonko|tứ hoàng|katakuri|kaido|shanks|mihawk|kizaru|aokiji|akainu)/.test(key)) score += 50;
+    return Math.round(score);
+  }
+
+  function scoreToTier(score) {
+    if (score >= 1100) return 5;
+    if (score >= 920)  return 4;
+    if (score >= 780)  return 3;
+    if (score >= 640)  return 2;
+    return 1;
+  }
+
+  function estimateTierFromHp(maxHp) {
+    const h = Number(maxHp) || 470;
+    if (h >= 630) return 5;
+    if (h >= 595) return 4;
+    if (h >= 560) return 3;
+    if (h >= 510) return 2;
+    return 1;
+  }
+
+  function getOppTier(opp) {
+    if (!opp) return 3;
+    if (opp.__balTier >= 1 && opp.__balTier <= 5) return opp.__balTier;
+    if (opp.id && TIER_MAP[opp.id]) return TIER_MAP[opp.id];
+    return estimateTierFromHp(opp.maxHp);
+  }
+
+  // Đồng bộ các biến theo dõi HP của nhân vật V3 để tránh nhận nhầm là reset hiệp!
+  function syncTrackerKeys(obj, suffix, val) {
+    if (!obj || typeof obj !== 'object') return;
+    const keys = Object.keys(obj);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k.endsWith(suffix) && typeof obj[k] === 'number') {
+        obj[k] = val;
+      }
+    }
+  }
+
+  function addMpDirect(f, amount) {
+    if (typeof f.mp !== 'number' || amount <= 0) return;
+    const maxMp = f.maxMp || 100;
+    f.mp = Math.min(maxMp, Math.max(0, f.mp + amount));
+    f._balPrevMp = f.mp;
+  }
+
+  function wrappedRegisterStrawHat(id, spec) {
+    if (!CFG.enabled || !spec || typeof spec !== 'object') {
+      return ORIG_REGISTER(id, spec);
+    }
+
+    const score = calcPowerScore(id, spec);
+    const manual = CFG.manualTier && CFG.manualTier[id];
+    const tier = (manual >= 1 && manual <= 5) ? manual : scoreToTier(score);
+    const tIdx = tier - 1;
+    TIER_MAP[id] = tier;
+
+    // 1. TĂNG MÁU TOÀN BỘ NHÂN VẬT (giữ chênh lệch hợp lý giữa mạnh và yếu)
+    const baseHp = Number(spec.maxHp) || 220;
+    spec.maxHp = Math.round(baseHp * CFG.hpMult[tIdx]);
+
+    // 2. ĐIỀU CHỈNH NGƯỠNG NỘ CHIÊU CUỐI (Ult)
+    if (spec.moves && spec.moves.ult) {
+      spec.moves.ult.mpCost = CFG.ultCost[tIdx];
+    }
+
+    const origOnTick = spec.onTick;
+    const origDrawField = spec.drawField;
+
+    // 3. BỌC onTick ĐỂ XỬ LÝ TÍCH NỘ THEO HẠNG & CƠ CHẾ YẾU ĐÁNH BẠI MẠNH
+    spec.onTick = function balancedOnTick(f, opp, api) {
+      if (typeof origOnTick === 'function') origOnTick(f, opp, api);
+      if (!f || !opp) return;
+
+      f.__balTier = tier;
+      f.__balScore = score;
+      const oppTier = getOppTier(opp);
+      const gap = oppTier - tier; // > 0: mình YẾU hơn | < 0: mình MẠNH hơn
+
+      const maxHp = f.maxHp || spec.maxHp || 500;
+      const oppMaxHp = opp.maxHp || 500;
+      const maxMp = f.maxMp || 100;
+      const st = f.state || 'idle';
+      const tick = f.animTick || 0;
+
+      // Khởi tạo / reset khi sang hiệp mới
+      const isFresh = tick <= 2 || !f._balInit;
+      const isRoundReset = !isFresh && (
+        (f.hp || 0) > f._balPrevHp + Math.max(120, Math.round(maxHp * 0.35)) ||
+        (opp.hp || 0) > f._balPrevOppHp + Math.max(120, Math.round(oppMaxHp * 0.35)) ||
+        (f._balPrevHp <= 1 && (f.hp || 0) >= Math.round(maxHp * 0.5))
+      );
+      if (isFresh || isRoundReset) {
+        f._balInit = true;
+        f._balPrevHp = f.hp || maxHp;
+        f._balPrevOppHp = opp.hp || oppMaxHp;
+        f._balPrevMp = typeof f.mp === 'number' ? f.mp : 0;
+        f._balMpFrac = 0;
+        f._balAwakened = false;
+        f._balAwakenBuff = 0;
+        f._balClutchSaved = false;
+        f._balSiphonCd = 0;
+        f._balFxCd = 0;
+        f._balUltTextShown = false;
+        return;
+      }
+
+      if (f._balAwakenBuff > 0) f._balAwakenBuff--;
+      if (f._balSiphonCd > 0) f._balSiphonCd--;
+      if (f._balFxCd > 0) f._balFxCd--;
+      const awakenOn = f._balAwakenBuff > 0;
+      const alive = f.hp > 0 && st !== 'ko' && st !== 'dead';
+
+      // --- A. TỐI ƯU TỐC ĐỘ TÍCH NỘ (Dùng số dư thập phân để không mất nộ lẻ!) ---
+      if (alive && typeof f.mp === 'number') {
+        const curMp = f.mp;
+        if (curMp > f._balPrevMp) {
+          const rawGain = curMp - f._balPrevMp;
+          let mult = CFG.mpGainMult[tIdx];
+
+          // Giảm snowball khi kẻ mạnh đang dẫn máu quá xa (>= 30%)
+          if (gap < 0) {
+            const selfPct = f.hp / maxHp;
+            const oppPct = (opp.hp || 0) / oppMaxHp;
+            if (selfPct - oppPct >= CFG.antiSnowballGap) mult *= CFG.antiSnowballMult;
+          }
+
+          const exact = rawGain * mult + (f._balMpFrac || 0);
+          const adjusted = Math.floor(exact);
+          f._balMpFrac = exact - adjusted;
+          f.mp = Math.min(maxMp, Math.max(0, f._balPrevMp + adjusted));
+        }
+
+        // Hồi Nộ thụ động cho hạng yếu (C / B / A)
+        const pTick = CFG.passiveMpTick[tIdx];
+        if (pTick > 0 && st !== 'ult' && tick % pTick === 0 && f.mp < maxMp) {
+          addMpDirect(f, 1);
+        }
+      }
+
+      // --- B. KHI MÌNH BỊ MẤT MÁU: ĐỔI THÀNH NỘ + GIÁP Ý CHÍ + CHỐNG ÉP 1 HP ---
+      const selfHp = f.hp || 0;
+      if (alive && selfHp < f._balPrevHp) {
+        const loss = f._balPrevHp - selfHp;
+
+        // Đổi sát thương nhận vào thành Nộ (hạng yếu tích cực nhanh!)
+        if (typeof f.mp === 'number' && st !== 'ult' && loss >= 1 && loss < maxHp * 0.85) {
+          const rageGain = loss * CFG.hurtToMpRatio[tIdx] + (f._balMpFrac || 0);
+          const whole = Math.floor(rageGain);
+          f._balMpFrac = rageGain - whole;
+          if (whole > 0) addMpDirect(f, whole);
+        }
+
+        if (gap > 0 && !f.__kdProtected && st !== 'ult') {
+          // Chống bị tất sát ép 1 HP (vd từ 4/4 Ấn hoặc Ult <= 52% HP) — 1 lần/hiệp!
+          const suddenExecute = selfHp <= 1 && f._balPrevHp > Math.round(maxHp * CFG.clutchMinPrevPct);
+          if (suddenExecute && !f._balClutchSaved) {
+            f._balClutchSaved = true;
+            const savePct = Math.min(0.32, 0.20 + gap * 0.03);
+            f.hp = Math.max(2, Math.round(maxHp * savePct));
+            addMpDirect(f, 22);
+            syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+            syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+            if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#facc15', 34, 10.5);
+            if (api && api.addFloatText) api.addFloatText(f.x, f.y - 172, '🔥 Ý CHÍ BẤT KHUẤT! CHỐNG TẤT SÁT +22 MP', '#fde047', 14);
+          } else if (loss >= 4 && selfHp > 1) {
+            // Giáp Ý Chí giảm % sát thương nhận từ kẻ mạnh hơn
+            const dr = Math.min(0.45, gap * CFG.armorPerGap + (awakenOn ? 0.15 : 0));
+            const refund = Math.min(loss - 1, Math.round(loss * dr));
+            if (refund > 0) {
+              f.hp = Math.min(maxHp, selfHp + refund);
+              syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+              syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+              if (f._balFxCd <= 0 && refund >= 6 && api && api.addFloatText) {
+                f._balFxCd = 22;
+                api.addFloatText(f.x, f.y - 144, `🛡️ Ý CHÍ -${refund}`, '#7dd3fc', 10.5);
+              }
+            }
+          }
+        }
+      }
+
+      // --- C. BỘC PHÁT VƯỢT CẤP (1 lần/hiệp khi kẻ yếu xuống <= 45% HP) ---
+      if (gap > 0 && alive && !f._balAwakened && f.hp <= Math.round(maxHp * CFG.awakenHpPct) && st !== 'ult') {
+        f._balAwakened = true;
+        f._balAwakenBuff = CFG.awakenDurFrames;
+        const healAmt = Math.round(maxHp * Math.min(0.20, 0.08 + gap * 0.03));
+        f.hp = Math.min(maxHp, f.hp + healAmt);
+        const mpBoost = 18 + gap * 9;
+        addMpDirect(f, mpBoost);
+        syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+        syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+        if (api && api.spawnParticles) api.spawnParticles(f.x, f.y - 52, '#f97316', 38, 11);
+        if (api && api.addFloatText) {
+          api.addFloatText(f.x, f.y - 178, `⚡ CHIẾN Ý VƯỢT CẤP! +${healAmt} HP · +${mpBoost} MP · 8s`, '#fb923c', 14);
+        }
+      }
+
+      // Tăng nhẹ tốc độ chạy khi kẻ yếu đang bật VƯỢT CẤP
+      if (awakenOn && st === 'run' && typeof f.vx === 'number' && Math.abs(f.vx) < 16) {
+        f.vx *= 1.05;
+      }
+
+      // --- D. KHI KẺ YẾU ĐÁNH TRÚNG KẺ MẠNH: SÁT THƯƠNG VƯỢT CẤP + HÚT HP NHỎ ---
+      const oppHp = opp.hp || 0;
+      if (gap > 0 && alive && oppHp > 1 && oppHp < f._balPrevOppHp && opp.state !== 'ult' && opp.state !== 'ko' && opp.state !== 'dead' && !opp.__kdProtected) {
+        const oppLoss = f._balPrevOppHp - oppHp;
+        if (oppLoss >= 3 && oppLoss < oppMaxHp * 0.75) {
+          const bonusPct = gap * CFG.giantSlayerPerGap + (awakenOn ? 0.20 : 0);
+          const cap = awakenOn ? 52 : 42;
+          const bonusDmg = Math.min(cap, Math.round(oppLoss * bonusPct));
+          if (bonusDmg > 0) {
+            opp.hp = Math.max(1, oppHp - bonusDmg);
+            syncTrackerKeys(opp, 'PrevSelfHp', opp.hp);
+            syncTrackerKeys(f, 'PrevOppHp', opp.hp);
+            if (f._balFxCd <= 0 && bonusDmg >= 4 && api && api.addFloatText) {
+              f._balFxCd = 16;
+              api.addFloatText(opp.x, opp.y - 134, `💥 KHẮC CHẾ +${bonusDmg}`, '#fb923c', 11.5);
+            }
+          }
+          // Thưởng hút HP nhỏ khi chênh từ 2 bậc trở lên để khuyến khích áp sát
+          if (gap >= 2 && f._balSiphonCd <= 0 && f.hp < maxHp) {
+            f._balSiphonCd = 27;
+            f.hp = Math.min(maxHp, f.hp + (2 + gap));
+            syncTrackerKeys(f, 'PrevSelfHp', f.hp);
+            syncTrackerKeys(opp, 'PrevOppHp', f.hp);
+          }
+        }
+      }
+
+      f._balPrevHp = f.hp || 0;
+      f._balPrevOppHp = opp.hp || 0;
+      f._balPrevMp = typeof f.mp === 'number' ? f.mp : 0;
+    };
+
+    // 4. HIỂN THỊ NHÃN HẠNG (C/B/A/S/SS) & HÀO QUANG VƯỢT CẤP (Không đè thanh kỹ năng V3!)
+    spec.drawField = function balancedDrawField(ctx, f, W, H, GROUND_Y) {
+      if (typeof origDrawField === 'function') origDrawField(ctx, f, W, H, GROUND_Y);
+      if (!f || !CFG.showBadge || f.state === 'ko' || f.state === 'dead') return;
+
+      const awakenOn = (f._balAwakenBuff || 0) > 0;
+      const tick = f.animTick || 0;
+
+      // Vòng hào quang cam vàng dưới chân khi bật VƯỢT CẤP
+      if (awakenOn) {
+        ctx.save();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 3.5;
+        ctx.globalAlpha = 0.72 + Math.sin(tick * 0.25) * 0.2;
+        ctx.beginPath();
+        ctx.ellipse(f.x, GROUND_Y - 2, 68 + Math.sin(tick * 0.3) * 8, 15, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Nhãn hạng nhỏ gọn đặt phía trên cao (y - 178) tránh đụng thanh nộ V3
+      const bx = f.x;
+      const by = Math.max(44, (f.y || GROUND_Y) - 178);
+      const label = awakenOn
+        ? `⚡ VƯỢT CẤP ${Math.ceil(f._balAwakenBuff / 60)}s · ${TIER_NAMES[tier]}`
+        : `${TIER_NAMES[tier]} · ULT ${CFG.ultCost[tIdx]}`;
+
+      ctx.save();
+      ctx.font = '900 8px Arial Black, sans-serif';
+      const tw = ctx.measureText(label).width + 12;
+      ctx.fillStyle = 'rgba(9,9,11,0.82)';
+      ctx.strokeStyle = awakenOn ? '#fb923c' : TIER_COLORS[tier];
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.roundRect(bx - tw * 0.5, by - 9, tw, 13, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = awakenOn ? '#fed7aa' : TIER_COLORS[tier];
+      ctx.fillText(label, bx, by + 0.5);
+      ctx.restore();
+    };
+
+    return ORIG_REGISTER(id, spec);
+  }
+
+  window.registerStrawHat = wrappedRegisterStrawHat;
+  try { registerStrawHat = wrappedRegisterStrawHat; } catch (_) {}
+})();
  // -------------------------------------------------------------------------
 // AUTO WATCH MODE (P1 TỰ ĐÁNH · KẾT HỢP 1P vs CPU = XEM AI vs AI)
 // -------------------------------------------------------------------------
